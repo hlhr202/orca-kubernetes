@@ -31,7 +31,7 @@
       {
         "id": "kubernetes-status",
         "text": "Kubernetes",
-        "icon": "server",
+        "icon": "blocks",
         "tone": "neutral",
         "tooltip": "Kubernetes active context, namespace, and session summary",
         "command": "kubernetes.refresh"

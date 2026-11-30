@@ -42,7 +42,7 @@ This document freezes the **Orca Plugin Platform (Manifest v2, Host API `1.10`, 
 2. **`statusBarItems` (1 item; keeps `trusted-worker` alive for active streams/terminals/port-forwards)**:
    - `id`: `"kubernetes-status"`
    - `text`: `"Kubernetes"` (≤ 64 chars; updated dynamically via `statusBar.update`)
-   - `icon`: `"server"` (valid Orca built-in `IconName`)
+   - `icon`: `"blocks"` (valid Orca built-in `IconName`)
    - `tone`: `"neutral"` (`"neutral" | "accent" | "success" | "warning" | "danger"`)
    - `tooltip`: `"Kubernetes active context, namespace, and session summary"` (≤ 256 chars)
    - `command`: `"kubernetes.refresh"`

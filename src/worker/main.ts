@@ -226,7 +226,7 @@ async function syncStatusBar(state: WorkerRuntimeState): Promise<void> {
     await state.orca.host.call('statusBar.update', {
       id: STATUS_BAR_ITEM_ID,
       text,
-      icon: 'server',
+      icon: 'blocks',
       tone,
       tooltip,
       visible: true,

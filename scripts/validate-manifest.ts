@@ -14,12 +14,12 @@ const ALLOWED_CAPABILITIES = new Set(['storage:own', 'settings:own', 'notificati
 const ALLOWED_TONES = new Set(['neutral', 'accent', 'success', 'warning', 'danger']);
 const ALLOWED_ICONS = new Set([
   'activity', 'alert-circle', 'alert-triangle', 'archive', 'arrow-down', 'arrow-left',
-  'arrow-right', 'arrow-up', 'bell', 'book', 'bookmark', 'box', 'branch', 'bug', 'calendar',
+  'arrow-right', 'arrow-up', 'bar-chart-3', 'bell', 'blocks', 'book', 'bookmark', 'bot', 'box', 'branch', 'bug', 'calendar',
   'check', 'check-circle', 'chevron-down', 'chevron-left', 'chevron-right', 'chevron-up',
   'clock', 'cloud', 'code', 'command', 'cpu', 'database', 'download', 'edit', 'external-link',
   'eye', 'file', 'filter', 'flame', 'folder', 'git-branch', 'git-commit', 'git-merge',
   'git-pull-request', 'globe', 'hard-drive', 'home', 'info', 'key', 'layers', 'link', 'list',
-  'lock', 'package', 'play', 'plus', 'refresh-cw', 'search', 'server', 'settings', 'shield',
+  'lock', 'package', 'play', 'plus', 'refresh-cw', 'search', 'settings', 'shield',
   'sliders', 'sparkles', 'terminal', 'trash', 'unlock', 'upload', 'user', 'users', 'wrench',
   'x', 'x-circle', 'zap',
 ]);
