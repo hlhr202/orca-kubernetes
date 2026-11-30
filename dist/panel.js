@@ -6915,7 +6915,11 @@
       if (serialized === void 0) {
         return { ok: false, error: "Payload cannot be serialized to JSON." };
       }
-      return { ok: true, bytes: encoder.encode(serialized).byteLength };
+      return {
+        ok: true,
+        bytes: encoder.encode(serialized).byteLength,
+        clean: JSON.parse(serialized)
+      };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
@@ -7030,10 +7034,15 @@
         };
       }
       try {
-        const response = await this.orca.plugin.request(name, input, {
-          signal: options?.signal,
-          timeoutMs: options?.timeoutMs
-        });
+        const reqOptions = {};
+        if (options?.signal !== void 0) reqOptions.signal = options.signal;
+        if (options?.timeoutMs !== void 0) reqOptions.timeoutMs = options.timeoutMs;
+        const hasOptions = reqOptions.signal !== void 0 || reqOptions.timeoutMs !== void 0;
+        const response = await this.orca.plugin.request(
+          name,
+          measured.clean,
+          hasOptions ? reqOptions : void 0
+        );
         const latestScopeGen = this.scopeGenerations.get(scope);
         const generationSuperseded = latestScopeGen !== reqGen;
         const epochSuperseded = Boolean(options?.bindEpoch) && startEpoch !== void 0 && this.identityEpoch !== startEpoch;

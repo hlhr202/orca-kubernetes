@@ -451,6 +451,43 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     assert.equal(await bridge.openExternal('https://example.com'), false);
     assert.equal(bridge.canSaveAs(), false);
     assert.equal(await bridge.saveAs({ data: 'kind: Pod' }), false);
+
+    // 6. Strict plain-JSON sanitization strips undefined keys before calling orca.plugin.request
+    let capturedInput: unknown;
+    let capturedOpts: unknown;
+    const strictOrca = {
+      api: { major: 1, minor: 10 },
+      locale: 'en-US',
+      host: { has: () => false, call: async () => undefined },
+      plugin: {
+        request: async (_name: string, input: unknown, opts?: unknown) => {
+          capturedInput = input;
+          capturedOpts = opts;
+          return okResponse({ ok: true }, 'k8s-epoch-strict');
+        },
+        on: (): Disposable => ({ dispose: () => {} }),
+      },
+      storage: {} as OrcaFrameApi['storage'],
+      settings: {} as OrcaFrameApi['settings'],
+      on: (): Disposable => ({ dispose: () => {} }),
+    } as unknown as OrcaFrameApi;
+    const strictBridge = new PanelBridge(strictOrca);
+    await strictBridge.op({
+      op: 'logs.start',
+      context: 'prod',
+      namespace: 'default',
+      params: {
+        podName: 'api-0',
+        podUid: undefined,
+        sinceSeconds: undefined,
+        tailLines: 200,
+      },
+    });
+    const sentParams = (capturedInput as { params?: Record<string, unknown> })?.params ?? {};
+    assert.equal('podUid' in sentParams, false);
+    assert.equal('sinceSeconds' in sentParams, false);
+    assert.equal(sentParams.tailLines, 200);
+    assert.equal(capturedOpts, undefined);
   });
 
   it('mounts panel app with theme, typography, RTL locale sync, and worker bootstrap', async () => {

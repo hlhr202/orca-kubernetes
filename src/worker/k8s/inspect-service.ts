@@ -569,7 +569,31 @@ export class InspectService {
       });
     }
 
-    const definitions = await this.loadOpenApiDefinitions(snapshot, params.context, signal);
+    let definitions: Awaited<ReturnType<InspectService['loadOpenApiDefinitions']>>;
+    try {
+      definitions = await this.loadOpenApiDefinitions(snapshot, params.context, signal);
+    } catch (err) {
+      if (err instanceof K8sTransportError && err.code === 'TOO_LARGE') {
+        try {
+          const cliRes = await this.cliAdapter.explain(snapshot, params.context, fieldPath, {
+            kubectlPath: params.kubectlPath,
+            signal,
+          });
+          return this.fitExplainToBudget({
+            context: params.context,
+            fieldPath,
+            source: 'kubectl',
+            description: '',
+            fields: [],
+            rawText: cliRes.stdout,
+            fetchedAt: this.now(),
+          });
+        } catch {
+          throw err;
+        }
+      }
+      throw err;
+    }
     const resolved = this.resolveOpenApiPath(definitions, fieldPath);
     if (!resolved) {
       throw new K8sTransportError(

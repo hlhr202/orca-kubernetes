@@ -27,13 +27,19 @@ export interface StaleGuardedResult<T> {
   response: ApiResponse<T>;
 }
 
-export function measureJsonBytes(payload: unknown): { ok: true; bytes: number } | { ok: false; error: string } {
+export function measureJsonBytes(
+  payload: unknown
+): { ok: true; bytes: number; clean: unknown } | { ok: false; error: string } {
   try {
     const serialized = JSON.stringify(payload ?? {});
     if (serialized === undefined) {
       return { ok: false, error: 'Payload cannot be serialized to JSON.' };
     }
-    return { ok: true, bytes: encoder.encode(serialized).byteLength };
+    return {
+      ok: true,
+      bytes: encoder.encode(serialized).byteLength,
+      clean: JSON.parse(serialized) as unknown,
+    };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
@@ -176,10 +182,16 @@ export class PanelBridge {
     }
 
     try {
-      const response = (await this.orca.plugin.request(name, input, {
-        signal: options?.signal,
-        timeoutMs: options?.timeoutMs,
-      })) as ApiResponse<unknown>;
+      const reqOptions: PluginRequestOptions = {};
+      if (options?.signal !== undefined) reqOptions.signal = options.signal;
+      if (options?.timeoutMs !== undefined) reqOptions.timeoutMs = options.timeoutMs;
+      const hasOptions = reqOptions.signal !== undefined || reqOptions.timeoutMs !== undefined;
+
+      const response = (await this.orca.plugin.request(
+        name,
+        measured.clean as PluginRequests[K]['input'],
+        hasOptions ? reqOptions : undefined
+      )) as ApiResponse<unknown>;
 
       const latestScopeGen = this.scopeGenerations.get(scope);
       const generationSuperseded = latestScopeGen !== reqGen;
