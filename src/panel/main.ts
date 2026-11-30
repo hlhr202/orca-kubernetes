@@ -164,6 +164,39 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
         {
           type: 'button',
           className: 'k8s-icon-btn',
+          title: t(locale, 'toolbar.createResource'),
+          attrs: { 'aria-label': t(locale, 'toolbar.createResource') },
+          onClick: () => explorer.openCreateDialog(),
+        },
+        createIcon('plus', '', 14)
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'k8s-icon-btn',
+          title: t(locale, 'toolbar.multiDoc'),
+          attrs: { 'aria-label': t(locale, 'toolbar.multiDoc') },
+          onClick: () => explorer.openMultiDocModal('apply'),
+        },
+        createIcon('upload', '', 14)
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'k8s-icon-btn',
+          title: t(locale, 'toolbar.kubeconfig'),
+          attrs: { 'aria-label': t(locale, 'toolbar.kubeconfig') },
+          onClick: () => explorer.openKubeconfigManager(),
+        },
+        createIcon('sliders', '', 14)
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'k8s-icon-btn',
           title: t(locale, 'inspector.tabWatches'),
           attrs: { 'aria-label': t(locale, 'inspector.tabWatches') },
           onClick: () => {
@@ -231,6 +264,7 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
     bridge.onEvent('k8s:settings', ({ settings }) => {
       currentSettings = settings;
       readOnlyBadge.hidden = !settings.readOnlyMode;
+      explorer.setReadOnlyMode(settings.readOnlyMode);
       explorer.inspector.syncWatchSetting(settings.enableWatchStream);
     })
   );
@@ -238,6 +272,7 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
   disposables.push(
     bridge.onEvent('k8s:status', (status) => {
       readOnlyBadge.hidden = !status.readOnlyMode;
+      explorer.setReadOnlyMode(status.readOnlyMode);
       if (status.activeContext) {
         contextBadge.hidden = false;
         contextBadge.textContent = status.activeNamespace

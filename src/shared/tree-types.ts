@@ -69,7 +69,20 @@ export type ExplorerActionId =
   | 'follow-events'
   | 'explain'
   | 'cluster-info'
-  | 'add-watch';
+  | 'add-watch'
+  | 'diff'
+  | 'apply'
+  | 'delete'
+  | 'deleteNow'
+  | 'scale'
+  | 'expose'
+  | 'runCronJobNow'
+  | 'addKey'
+  | 'deleteKey'
+  | 'useContext'
+  | 'deleteContext'
+  | 'useNamespace'
+  | 'deleteNamespace';
 
 export type ExplorerGroupKey =
   | 'namespaces'

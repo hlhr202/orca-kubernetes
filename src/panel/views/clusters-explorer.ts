@@ -5,6 +5,7 @@ import {
   type PluginSettings,
 } from '../../protocol.ts';
 import { t } from '../../shared/i18n.ts';
+import type { KubeconfigMutationResult } from '../../shared/mutation-types.ts';
 import {
   EXPLORER_GROUP_SPECS,
   type ExplorerNodeDto,
@@ -20,6 +21,18 @@ import { type ToastManager } from '../ui/primitives.ts';
 import type { SplitView } from '../ui/split-view.ts';
 import { Tree, type TreeAction, type TreeNodeData } from '../ui/tree.ts';
 import { InspectorPane } from './inspector-pane.ts';
+import { openCreateResourceDialog, openMultiDocDialog } from './manifest-editor.ts';
+import {
+  openAddKeyDialog,
+  openDeleteContextDialog,
+  openDeleteKeyDialog,
+  openDeleteNamespaceDialog,
+  openDeleteResourceDialog,
+  openExposeDialog,
+  openKubeconfigManagerDialog,
+  openRunCronJobDialog,
+  openScaleDialog,
+} from './mutation-dialogs.ts';
 
 const SPLIT_RATIO_STORAGE_KEY = 'ui.splitRatio';
 
@@ -63,7 +76,9 @@ export class ClustersExplorer {
   private selectedNodeId: string | null = null;
   private currentInfo: NodeInfoSummary | null = null;
   private warningsDismissed = false;
+  private readOnlyMode = false;
   private switchModal: Modal | null = null;
+  private activeDialog: Modal | null = null;
 
   constructor(options: ClustersExplorerOptions) {
     this.bridge = options.bridge;
@@ -84,6 +99,9 @@ export class ClustersExplorer {
         void this.refreshBranch(nodeId);
       },
       onCopyNodeName: (dto) => this.copyNodeName(dto),
+      onMutationApplied: (dto) => {
+        this.refreshParentOrBranch(dto);
+      },
     });
     this.inspectorHost = h('div', { className: 'k8s-pane-scroll' }, this.inspector.element);
 
@@ -237,6 +255,7 @@ export class ClustersExplorer {
 
     const payload = result.response.data;
     this.lastBootstrap = payload;
+    this.setReadOnlyMode(payload.settings.readOnlyMode);
     this.onSettingsSynced?.(payload.settings);
     this.onBootstrapSynced?.(payload);
 
@@ -388,11 +407,196 @@ export class ClustersExplorer {
     }
   }
 
+  public setReadOnlyMode(readOnly: boolean): void {
+    this.readOnlyMode = readOnly;
+    this.inspector.setReadOnlyMode(readOnly);
+  }
+
+  public getActiveContext(): string {
+    return this.lastBootstrap?.activeContext ?? '';
+  }
+
+  public openCreateDialog(): void {
+    const context = this.getActiveContext();
+    if (!context) {
+      this.toasts.show({ message: t(this.getLocale(), 'app.noContextsTitle'), tone: 'warning' });
+      return;
+    }
+    this.activeDialog?.close();
+    this.activeDialog = openCreateResourceDialog({
+      bridge: this.bridge,
+      toasts: this.toasts,
+      locale: this.getLocale(),
+      context,
+      namespace: this.lastBootstrap?.activeNamespace,
+      readOnlyMode: this.readOnlyMode,
+      onSuccess: () => {
+        void this.refreshExplorer(true);
+      },
+    });
+  }
+
+  public openMultiDocModal(initialOperation: 'apply' | 'create' | 'delete' = 'apply'): void {
+    const context = this.getActiveContext();
+    if (!context) {
+      this.toasts.show({ message: t(this.getLocale(), 'app.noContextsTitle'), tone: 'warning' });
+      return;
+    }
+    this.activeDialog?.close();
+    this.activeDialog = openMultiDocDialog({
+      bridge: this.bridge,
+      toasts: this.toasts,
+      locale: this.getLocale(),
+      context,
+      readOnlyMode: this.readOnlyMode,
+      initialOperation,
+      onSuccess: () => {
+        void this.refreshExplorer(true);
+      },
+    });
+  }
+
+  public openKubeconfigManager(): void {
+    this.activeDialog?.close();
+    this.activeDialog = openKubeconfigManagerDialog({
+      bridge: this.bridge,
+      toasts: this.toasts,
+      locale: this.getLocale(),
+      readOnlyMode: this.readOnlyMode,
+      currentSources: this.lastBootstrap?.kubeconfigSources ?? [],
+      onChanged: (nextEpoch) => {
+        this.loadedNodeIds.clear();
+        this.tree.collapseAll();
+        if (nextEpoch) {
+          this.bridge.resetBoundary(nextEpoch);
+        }
+        void this.refreshExplorer(true);
+      },
+    });
+  }
+
+  public async useContext(contextName: string): Promise<void> {
+    const locale = this.getLocale();
+    if (this.readOnlyMode) {
+      this.toasts.show({ message: t(locale, 'editor.readOnlyNotice'), tone: 'warning' });
+      return;
+    }
+    const res = await this.bridge.op<KubeconfigMutationResult>(
+      {
+        op: 'kubeconfig.useContext',
+        params: { contextName },
+      },
+      { scope: 'kubeconfig:useContext', bindEpoch: false }
+    );
+    if (res.stale) return;
+    if (!res.response.ok) {
+      this.toasts.show({ message: res.response.error.message, tone: 'error' });
+      return;
+    }
+    this.loadedNodeIds.clear();
+    this.tree.collapseAll();
+    if (res.response.data.identityEpoch) {
+      this.bridge.resetBoundary(res.response.data.identityEpoch);
+    }
+    this.toasts.show({ message: t(locale, 'app.contextSwitched', contextName), tone: 'success' });
+    await this.refreshExplorer(false);
+  }
+
+  /**
+   * Switches the active namespace for `contextName` via `kubeconfig.useNamespace`.
+   * When changed, clears stale rows/cursors/watches, resets epoch, refreshes root,
+   * and reopens previously open built-in lists (groups & subgroups) in their exact order.
+   */
+  public async useNamespace(contextName: string, namespace: string): Promise<void> {
+    const locale = this.getLocale();
+    if (this.readOnlyMode) {
+      this.toasts.show({ message: t(locale, 'editor.readOnlyNotice'), tone: 'warning' });
+      return;
+    }
+
+    // Snapshot ordered open built-in group/subgroup node IDs BEFORE switching
+    const openBuiltinIds: string[] = [];
+    const collectOpenBuiltins = (nodes?: ExplorerNodeDto[]): void => {
+      if (!nodes) return;
+      for (const n of nodes) {
+        const isOpen = this.tree.isExpanded(n.id) || Boolean(n.expanded);
+        if (isOpen && (n.kind === 'group' || n.kind === 'subgroup') && n.context === contextName) {
+          openBuiltinIds.push(n.id);
+        }
+        if (isOpen && n.children) {
+          collectOpenBuiltins(n.children);
+        }
+      }
+    };
+    collectOpenBuiltins(this.rootDtos);
+
+    const res = await this.bridge.op<KubeconfigMutationResult>(
+      {
+        op: 'kubeconfig.useNamespace',
+        context: contextName,
+        params: { context: contextName, namespace },
+      },
+      { scope: 'kubeconfig:useNamespace', bindEpoch: false }
+    );
+    if (res.stale) return;
+    if (!res.response.ok) {
+      this.toasts.show({ message: res.response.error.message, tone: 'error' });
+      return;
+    }
+
+    if (res.response.data.noOp) {
+      this.toasts.show({
+        message: t(locale, 'kubeconfig.namespaceUnchanged', namespace),
+        tone: 'info',
+      });
+      return;
+    }
+
+    // Tear down all stale rows/cursors/watches and rotate epoch cleanly
+    this.loadedNodeIds.clear();
+    this.tree.collapseAll();
+    if (res.response.data.identityEpoch) {
+      this.bridge.resetBoundary(res.response.data.identityEpoch);
+    }
+
+    await this.refreshExplorer(false);
+
+    // Reopen previously open built-in branches in exact order with fresh worker fetches
+    for (const branchId of openBuiltinIds) {
+      const targetDto = this.dtoById.get(branchId);
+      if (targetDto && targetDto.expandable) {
+        this.tree.setExpanded(targetDto.id, true, false);
+        await this.loadBranch(targetDto, true);
+      }
+    }
+
+    this.toasts.show({
+      message: t(locale, 'kubeconfig.namespaceSwitched', namespace),
+      tone: 'success',
+    });
+  }
+
   public dispose(): void {
     this.switchModal?.close();
     this.switchModal = null;
+    this.activeDialog?.close();
+    this.activeDialog = null;
     this.inspector.dispose();
     this.tree.dispose();
+  }
+
+  private refreshParentOrBranch(dto: ExplorerNodeDto): void {
+    const parentId = this.parentById.get(dto.id);
+    if (parentId && this.dtoById.has(parentId)) {
+      const parent = this.dtoById.get(parentId)!;
+      if (parent.expandable) {
+        void this.refreshBranch(parent.id);
+        return;
+      }
+    }
+    if (dto.expandable) {
+      void this.refreshBranch(dto.id);
+    }
   }
 
   private deriveRootDtos(payload: BootstrapPayload): ExplorerNodeDto[] {
@@ -419,8 +623,8 @@ export class ClustersExplorer {
         namespace: effectiveNs,
         resource: { kind: 'Context', name: ctx.name, namespace: effectiveNs },
         actions: ctx.isCurrent
-          ? ['refresh-branch', 'cluster-info', 'show-events', 'follow-events', 'explain', 'copy-name', 'show-info']
-          : ['copy-name', 'show-info'],
+          ? ['refresh-branch', 'cluster-info', 'show-events', 'follow-events', 'explain', 'deleteContext', 'copy-name', 'show-info']
+          : ['useContext', 'deleteContext', 'copy-name', 'show-info'],
         children: ctx.isCurrent
           ? EXPLORER_GROUP_SPECS.map((g) => ({
               id: `${ctx.name}:group:${g.key}`,
@@ -796,6 +1000,230 @@ export class ClustersExplorer {
           label: t(locale, 'action.addWatch'),
           icon: 'watch',
           onSelect: () => openInspector(() => void this.inspector.addWatch(dto)),
+        });
+      } else if (actionId === 'diff') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'diff',
+          label: t(locale, 'action.diff'),
+          icon: 'diff',
+          onSelect: () => openInspector(() => void this.inspector.openDiff(dto)),
+        });
+      } else if (actionId === 'apply') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'apply',
+          label: t(locale, 'action.apply'),
+          icon: 'edit',
+          disabled: this.readOnlyMode,
+          onSelect: () => openInspector(() => void this.inspector.openEditDraft(dto)),
+        });
+      } else if (actionId === 'scale') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'scale',
+          label: t(locale, 'action.scale'),
+          icon: 'scale',
+          disabled: this.readOnlyMode,
+          onSelect: () => {
+            this.activeDialog?.close();
+            this.activeDialog = openScaleDialog({
+              bridge: this.bridge,
+              toasts: this.toasts,
+              locale,
+              readOnlyMode: this.readOnlyMode,
+              node: dto,
+              onSuccess: () => this.refreshParentOrBranch(dto),
+            });
+          },
+        });
+      } else if (actionId === 'expose') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'expose',
+          label: t(locale, 'action.expose'),
+          icon: 'service',
+          disabled: this.readOnlyMode,
+          onSelect: () => {
+            this.activeDialog?.close();
+            this.activeDialog = openExposeDialog({
+              bridge: this.bridge,
+              toasts: this.toasts,
+              locale,
+              readOnlyMode: this.readOnlyMode,
+              node: dto,
+              onSuccess: () => {
+                const svcSub = `${dto.context}:subgroup:services`;
+                if (this.dtoById.has(svcSub)) void this.refreshBranch(svcSub);
+              },
+            });
+          },
+        });
+      } else if (actionId === 'runCronJobNow') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'runCronJobNow',
+          label: t(locale, 'action.runCronJobNow'),
+          icon: 'play',
+          disabled: this.readOnlyMode,
+          onSelect: () => {
+            this.activeDialog?.close();
+            this.activeDialog = openRunCronJobDialog({
+              bridge: this.bridge,
+              toasts: this.toasts,
+              locale,
+              readOnlyMode: this.readOnlyMode,
+              node: dto,
+              onSuccess: () => {
+                const jobsSub = `${dto.context}:subgroup:jobs`;
+                if (this.dtoById.has(jobsSub)) void this.refreshBranch(jobsSub);
+              },
+            });
+          },
+        });
+      } else if (actionId === 'addKey') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'addKey',
+          label: t(locale, 'action.addKey'),
+          icon: 'plus',
+          disabled: this.readOnlyMode,
+          onSelect: () => {
+            this.activeDialog?.close();
+            this.activeDialog = openAddKeyDialog({
+              bridge: this.bridge,
+              toasts: this.toasts,
+              locale,
+              readOnlyMode: this.readOnlyMode,
+              node: dto,
+              onSuccess: () => {
+                if (dto.expandable) void this.refreshBranch(dto.id);
+              },
+            });
+          },
+        });
+      } else if (actionId === 'deleteKey') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'deleteKey',
+          label: t(locale, 'action.deleteKey'),
+          icon: 'trash',
+          danger: true,
+          disabled: this.readOnlyMode,
+          onSelect: () => {
+            void openDeleteKeyDialog({
+              bridge: this.bridge,
+              toasts: this.toasts,
+              locale,
+              readOnlyMode: this.readOnlyMode,
+              node: dto,
+              onSuccess: () => this.refreshParentOrBranch(dto),
+            });
+          },
+        });
+      } else if (actionId === 'delete') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'delete',
+          label: t(locale, 'action.delete'),
+          icon: 'trash',
+          danger: true,
+          disabled: this.readOnlyMode,
+          onSelect: () => {
+            void openDeleteResourceDialog({
+              bridge: this.bridge,
+              toasts: this.toasts,
+              locale,
+              readOnlyMode: this.readOnlyMode,
+              node: dto,
+              deleteNow: false,
+              onSuccess: () => this.refreshParentOrBranch(dto),
+            });
+          },
+        });
+      } else if (actionId === 'deleteNow') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'deleteNow',
+          label: t(locale, 'action.deleteNow'),
+          icon: 'zap',
+          danger: true,
+          disabled: this.readOnlyMode,
+          onSelect: () => {
+            void openDeleteResourceDialog({
+              bridge: this.bridge,
+              toasts: this.toasts,
+              locale,
+              readOnlyMode: this.readOnlyMode,
+              node: dto,
+              deleteNow: true,
+              onSuccess: () => this.refreshParentOrBranch(dto),
+            });
+          },
+        });
+      } else if (actionId === 'useContext') {
+        out.push({
+          id: 'useContext',
+          label: t(locale, 'action.useContext'),
+          icon: 'check',
+          disabled: this.readOnlyMode,
+          onSelect: () => {
+            void this.useContext(dto.context);
+          },
+        });
+      } else if (actionId === 'deleteContext') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'deleteContext',
+          label: t(locale, 'action.deleteContext'),
+          icon: 'trash',
+          danger: true,
+          disabled: this.readOnlyMode,
+          onSelect: () => {
+            this.activeDialog?.close();
+            this.activeDialog = openDeleteContextDialog({
+              bridge: this.bridge,
+              toasts: this.toasts,
+              locale,
+              readOnlyMode: this.readOnlyMode,
+              contextName: dto.context,
+              onSuccess: (res) => {
+                this.loadedNodeIds.clear();
+                this.tree.collapseAll();
+                if (res.identityEpoch) this.bridge.resetBoundary(res.identityEpoch);
+                void this.refreshExplorer(false);
+              },
+            });
+          },
+        });
+      } else if (actionId === 'useNamespace') {
+        out.push({
+          id: 'useNamespace',
+          label: t(locale, 'action.useNamespace'),
+          icon: 'check',
+          disabled: this.readOnlyMode,
+          onSelect: () => {
+            void this.useNamespace(dto.context, dto.resource?.name ?? dto.copyValue);
+          },
+        });
+      } else if (actionId === 'deleteNamespace') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'deleteNamespace',
+          label: t(locale, 'action.deleteNamespace'),
+          icon: 'trash',
+          danger: true,
+          disabled: this.readOnlyMode,
+          onSelect: () => {
+            void openDeleteNamespaceDialog({
+              bridge: this.bridge,
+              toasts: this.toasts,
+              locale,
+              readOnlyMode: this.readOnlyMode,
+              node: dto,
+              onSuccess: () => this.refreshParentOrBranch(dto),
+            });
+          },
         });
       } else if (actionId === 'copy-name') {
         if (!dto.copyValue) continue;

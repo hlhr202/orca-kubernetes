@@ -66,6 +66,19 @@ export interface K8sRequestOptions {
   budgetStage?: string;
 }
 
+export interface K8sMutateOptions {
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  path: string;
+  query?: Record<string, string | number | boolean | undefined>;
+  body?: unknown;
+  contentType?: string;
+  accept?: string;
+  maxBytes?: number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  extraSecrets?: readonly string[];
+}
+
 export interface K8sJsonResponse<T> {
   statusCode: number;
   headers: http.IncomingHttpHeaders;
@@ -254,6 +267,120 @@ export class K8sTransport {
       data: parsed,
       bytesReceived: raw.bytesReceived,
       isPartialMetadata: kind === 'PartialObjectMetadataList' || kind === 'PartialObjectMetadata',
+    };
+  }
+
+  /**
+   * Executes a single non-retried Kubernetes write request (`POST` / `PUT` / `PATCH` / `DELETE`)
+   * with explicit `Content-Type`, strict `3xx` redirect refusal, `401` credential cache invalidation
+   * WITHOUT replaying the write, and three-layer secret redaction on all errors/URLs.
+   */
+  public async requestMutate<T = Record<string, unknown>>(
+    snapshot: KubeconfigSnapshot,
+    contextName: string,
+    options: K8sMutateOptions
+  ): Promise<K8sJsonResponse<T>> {
+    const extraSecrets = options.extraSecrets ?? [];
+    let auth: ResolvedClusterAuth;
+    try {
+      auth = await this.authResolver.resolveAuth(snapshot, contextName, options.signal);
+    } catch (err) {
+      if (err instanceof KubeAuthError) {
+        throw new K8sTransportError(
+          err.code,
+          redactErrorMessage(err.message, extraSecrets),
+          undefined,
+          err.details
+        );
+      }
+      throw new K8sTransportError('UNAUTHORIZED', redactErrorMessage(err, extraSecrets));
+    }
+
+    const allSecrets =
+      extraSecrets.length > 0 ? [...auth.secretValues, ...extraSecrets] : auth.secretValues;
+    const url = buildTargetUrl(auth.server, options.path, options.query);
+    const maxBytes = options.maxBytes ?? this.maxResponseBytes;
+    const timeoutMs = options.timeoutMs ?? this.defaultTimeoutMs;
+
+    let bodyBuffer: Buffer | undefined;
+    let contentType = options.contentType;
+    if (options.body !== undefined) {
+      if (Buffer.isBuffer(options.body)) {
+        bodyBuffer = options.body;
+        contentType = contentType ?? 'application/octet-stream';
+      } else if (typeof options.body === 'string') {
+        bodyBuffer = Buffer.from(options.body, 'utf8');
+        contentType = contentType ?? 'application/yaml';
+      } else {
+        bodyBuffer = Buffer.from(JSON.stringify(options.body), 'utf8');
+        contentType = contentType ?? 'application/json';
+      }
+    }
+
+    const headers: Record<string, string> = {
+      Accept: options.accept ?? 'application/json',
+      'Accept-Encoding': 'gzip, deflate',
+      'User-Agent': 'orca-kubernetes/1.0.0',
+      ...auth.headers,
+      ...(contentType ? { 'Content-Type': contentType } : {}),
+      ...(bodyBuffer ? { 'Content-Length': String(bodyBuffer.byteLength) } : {}),
+    };
+
+    // Zero automatic retries on writes!
+    const raw = await this.executeRequest(url, auth, {
+      method: options.method,
+      headers,
+      body: bodyBuffer,
+      maxBytes,
+      timeoutMs,
+      signal: options.signal,
+      extraSecrets: allSecrets,
+    });
+
+    if (raw.statusCode === 401) {
+      // Strictly invalidate cached credentials WITHOUT replaying the failed write
+      this.authResolver.invalidate(auth.cacheKey);
+      const msg = redactErrorMessage(
+        extractK8sStatusMessage(raw.body, raw.statusCode),
+        allSecrets
+      );
+      throw new K8sTransportError('UNAUTHORIZED', msg, 401, {
+        endpoint: redactUrl(url.toString()),
+      });
+    }
+
+    if (raw.statusCode < 200 || raw.statusCode >= 300) {
+      const code = mapStatusToErrorCode(raw.statusCode);
+      const msg = redactErrorMessage(
+        extractK8sStatusMessage(raw.body, raw.statusCode),
+        allSecrets
+      );
+      throw new K8sTransportError(code, msg, raw.statusCode, {
+        endpoint: redactUrl(url.toString()),
+      });
+    }
+
+    let parsed: T;
+    if (!raw.body.trim()) {
+      parsed = {} as T;
+    } else {
+      try {
+        parsed = JSON.parse(raw.body) as T;
+      } catch {
+        throw new K8sTransportError(
+          'UNAVAILABLE',
+          `Kubernetes API returned invalid JSON for ${redactUrl(url.toString())}`,
+          raw.statusCode
+        );
+      }
+    }
+
+    return {
+      statusCode: raw.statusCode,
+      headers: raw.headers,
+      data: parsed,
+      bytesReceived: raw.bytesReceived,
+      isPartialMetadata: false,
     };
   }
 
@@ -524,10 +651,12 @@ export class K8sTransport {
     params: {
       method: string;
       headers: Record<string, string>;
+      body?: Buffer;
       maxBytes: number;
       timeoutMs: number;
       signal?: AbortSignal;
       budgetStage?: string;
+      extraSecrets?: readonly string[];
     }
   ): Promise<{
     statusCode: number;
@@ -656,7 +785,7 @@ export class K8sTransport {
             finishError(
               new K8sTransportError(
                 'UNAVAILABLE',
-                `Failed reading Kubernetes API response: ${redactErrorMessage(err, auth.secretValues)}`,
+                `Failed reading Kubernetes API response: ${redactErrorMessage(err, params.extraSecrets ?? auth.secretValues)}`,
                 statusCode
               )
             );
@@ -671,7 +800,7 @@ export class K8sTransport {
             finishError(
               new K8sTransportError(
                 'UNAVAILABLE',
-                `Failed reading Kubernetes API response: ${redactErrorMessage(err, auth.secretValues)}`,
+                `Failed reading Kubernetes API response: ${redactErrorMessage(err, params.extraSecrets ?? auth.secretValues)}`,
                 statusCode
               )
             );
@@ -711,7 +840,7 @@ export class K8sTransport {
           finishError(
             new K8sTransportError(
               'UNAVAILABLE',
-              `Failed reading Kubernetes API response: ${redactErrorMessage(err, auth.secretValues)}`,
+              `Failed reading Kubernetes API response: ${redactErrorMessage(err, params.extraSecrets ?? auth.secretValues)}`,
               statusCode
             )
           );
@@ -754,7 +883,7 @@ export class K8sTransport {
 
       req.on('error', (err: Error) => {
         if (settled) return;
-        const msg = redactErrorMessage(err, auth.secretValues);
+        const msg = redactErrorMessage(err, params.extraSecrets ?? auth.secretValues);
         finishError(
           new K8sTransportError(
             'UNAVAILABLE',
@@ -763,6 +892,9 @@ export class K8sTransport {
         );
       });
 
+      if (params.body && params.body.byteLength > 0) {
+        req.write(params.body);
+      }
       req.end();
     });
   }

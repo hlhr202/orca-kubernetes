@@ -385,7 +385,7 @@ export async function listCrdInstances(
           creationTimestamp: meta.creationTimestamp,
           namespaced: isNamespaced,
         },
-        actions: ['load', 'get', 'describe', 'show-events', 'add-watch', 'explain', 'copy-name', 'show-info'],
+        actions: ['load', 'diff', 'apply', 'get', 'describe', 'show-events', 'add-watch', 'explain', 'delete', 'deleteNow', 'copy-name', 'show-info'],
       };
     })
     .filter((n): n is ExplorerNodeDto => n !== null);

@@ -141,24 +141,24 @@ Because Orca plugins run as isolated right-sidebar HTML panels + `trusted-worker
 
 ### Phase 3 — Resource Editing, Diff/Apply, Workload Operations & Kubeconfig Management (+20 → 35 / 63 Commands)
 
-- [ ] **P3.1 Shared Worker Write Gate**:
+- [x] **P3.1 Shared Worker Write Gate**:
   - Centralized mutation pipeline enforcing `readOnlyMode` (`403 FORBIDDEN`), `identityEpoch` verification (`410 EXPIRED`), fresh target UID + `resourceVersion` check (`409 RESOURCE_CHANGED`), strict runtime input schema validation, zero automatic retries on writes, explicit confirmation token binding, and immediate scope cache invalidation on confirmed success.
-- [ ] **P3.2 Manifest Editing, Diff, Apply, Create & Delete**:
+- [x] **P3.2 Manifest Editing, Diff, Apply, Create & Delete**:
   - Strict separation of Live Document, Editing Draft, and Exported File (`Save Draft` ≠ `Apply`).
   - Client-side YAML/JSON LCS Hunk `Diff` (unified & side-by-side at `≥ 960px`) without triggering write dry-runs.
   - `Apply` (permitted server-side / strategic / merge patch per object type), `Create`, `Delete` (exact resource name confirmation), and `Delete Now` (`gracePeriodSeconds=0`, explicitly distinct from force delete).
   - Multi-document `Apply File` / `Create File` / `Delete Uri` (via in-panel multi-doc YAML paste/upload/editor or explicit worker-validated file path; up to 16 documents, ≤ 1 MiB each, per-document preview, chunked IPC transfer for > 60 KiB edits, and per-operation outcome reporting).
-- [ ] **P3.3 Workload & Configuration Mutations**:
+- [x] **P3.3 Workload & Configuration Mutations**:
   - `Scale` (`Deployments`, `StatefulSets`, `ReplicaSets`, `Jobs`, `ReplicationControllers`) with replica count validation and target confirmation.
   - `Run CronJob Now` (creates manual Job bound to CronJob template & UID).
   - `Expose` (creates Service targeting `Deployments`, `Pods`, or `Services` with validated port/targetPort/type).
   - `Add Key` / `Delete Key` on ConfigMaps and Secrets preserving all sibling keys, checking overwrite conflicts before confirmation, and never echoing Secret values into logs.
-- [ ] **P3.4 Kubeconfig, Context & Namespace Management**:
+- [x] **P3.4 Kubeconfig, Context & Namespace Management**:
   - `Set Kubeconfig` (manage explicit ordered kubeconfig source paths in `settings.kubeconfigPath` / `storage:own`; never store file contents).
   - `Use Context` (updates only `current-context` in first existing source file; menu click is explicit intent; verified readback before refreshing).
   - `Use Namespace` (updates only the file defining the active context; no-op when already selected; reopens previously open built-in lists in order without reusing stale rows, cursors, or watches).
   - `Delete Context` (checks shared cluster/user references before removal), `Delete Namespace` (reports partial/dependent steps separately), `Merge into Kubeconfig`, and `Save Kubeconfig` (real path, symlink, mtime/version, and plugin-local lock verified).
-- [ ] **P3.5 Gate**: Pass consolidated `tests/mutations-kubeconfig.test.ts` verifying write-gate enforcement, `readOnlyMode`, stale UID/`identityEpoch` rejection, multi-doc Apply chunking, and atomic synthetic kubeconfig writes inside Docker.
+- [x] **P3.5 Gate**: Pass consolidated `tests/mutations-kubeconfig.test.ts` verifying write-gate enforcement, `readOnlyMode`, stale UID/`identityEpoch` rejection, multi-doc Apply chunking, and atomic synthetic kubeconfig writes inside Docker.
 
 ---
 
@@ -237,26 +237,26 @@ Because Orca plugins run as isolated right-sidebar HTML panels + `trusted-worker
 - [x] `extension.vsKubernetesDeleteWatch` (`Delete Watch`)
 
 #### Resource, Document & Kubeconfig Operations (Phase 3 — 20)
-- [ ] `editor.k8s-resource.save` (`Save Draft`)
-- [ ] `extension.vsKubernetesDiff` (`Diff`)
-- [ ] `extension.vsKubernetesApply` (`Apply`)
-- [ ] `extension.vsKubernetesApplyFile` (`Apply File` — in-panel multi-doc YAML / path input)
-- [ ] `extension.vsKubernetesCreate` (`Create`)
-- [ ] `extension.vsKubernetesCreateFile` (`Create File` — in-panel multi-doc YAML / path input)
-- [ ] `extension.vsKubernetesDelete` (`Delete`)
-- [ ] `extension.vsKubernetesDeleteNow` (`Delete Now`, `gracePeriodSeconds=0`)
-- [ ] `extension.vsKubernetesDeleteUri` (`Delete File / URI`)
-- [ ] `extension.vsKubernetesScale` (`Scale` — Deployment, StatefulSet, ReplicaSet, Job, ReplicationController)
-- [ ] `extension.vsKubernetesExpose` (`Expose` — Deployment, Pod, Service)
-- [ ] `extension.vsKubernetesCronJobRunNow` (`Run CronJob Now`)
-- [ ] `extension.vsKubernetesAddFile` (`Add ConfigMap / Secret Key`)
-- [ ] `extension.vsKubernetesDeleteFile` (`Delete ConfigMap / Secret Key`)
-- [ ] `extension.vsKubernetesUseContext` (`Use Context`)
-- [ ] `extension.vsKubernetesDeleteContext` (`Delete Context`)
-- [ ] `extension.vsKubernetesUseNamespace` (`Use Namespace`)
-- [ ] `extension.vsKubernetesUseKubeconfig` (`Set Kubeconfig`)
-- [ ] `kubernetes.cloudExplorer.mergeIntoKubeconfig` (`Merge into Kubeconfig`)
-- [ ] `kubernetes.cloudExplorer.saveKubeconfig` (`Save Kubeconfig`)
+- [x] `editor.k8s-resource.save` (`Save Draft`)
+- [x] `extension.vsKubernetesDiff` (`Diff`)
+- [x] `extension.vsKubernetesApply` (`Apply`)
+- [x] `extension.vsKubernetesApplyFile` (`Apply File` — in-panel multi-doc YAML / path input)
+- [x] `extension.vsKubernetesCreate` (`Create`)
+- [x] `extension.vsKubernetesCreateFile` (`Create File` — in-panel multi-doc YAML / path input)
+- [x] `extension.vsKubernetesDelete` (`Delete`)
+- [x] `extension.vsKubernetesDeleteNow` (`Delete Now`, `gracePeriodSeconds=0`)
+- [x] `extension.vsKubernetesDeleteUri` (`Delete File / URI`)
+- [x] `extension.vsKubernetesScale` (`Scale` — Deployment, StatefulSet, ReplicaSet, Job, ReplicationController)
+- [x] `extension.vsKubernetesExpose` (`Expose` — Deployment, Pod, Service)
+- [x] `extension.vsKubernetesCronJobRunNow` (`Run CronJob Now`)
+- [x] `extension.vsKubernetesAddFile` (`Add ConfigMap / Secret Key`)
+- [x] `extension.vsKubernetesDeleteFile` (`Delete ConfigMap / Secret Key`)
+- [x] `extension.vsKubernetesUseContext` (`Use Context`)
+- [x] `extension.vsKubernetesDeleteContext` (`Delete Context`)
+- [x] `extension.vsKubernetesUseNamespace` (`Use Namespace`)
+- [x] `extension.vsKubernetesUseKubeconfig` (`Set Kubeconfig`)
+- [x] `kubernetes.cloudExplorer.mergeIntoKubeconfig` (`Merge into Kubeconfig`)
+- [x] `kubernetes.cloudExplorer.saveKubeconfig` (`Save Kubeconfig`)
 
 #### Terminal, Exec, Port Forward & Dashboard (Phase 4 — 5)
 - [ ] `extension.vsKubernetesTerminal` (`Terminal` — interactive PTY via K8s WebSocket + `xterm.js`)

@@ -228,6 +228,34 @@ export const PHASE2_OPS = Object.freeze([
 
 export type Phase2OpName = (typeof PHASE2_OPS)[number];
 
+export const PHASE3_OPS = Object.freeze([
+  'mutations.uploadChunk',
+  'mutations.previewMultiDoc',
+  'mutations.apply',
+  'mutations.create',
+  'mutations.delete',
+  'mutations.applyMultiDoc',
+  'mutations.createMultiDoc',
+  'mutations.deleteMultiDoc',
+  'mutations.scale',
+  'mutations.expose',
+  'mutations.runCronJobNow',
+  'mutations.addConfigKey',
+  'mutations.deleteConfigKey',
+  'mutations.deleteNamespace',
+  'kubeconfig.setPaths',
+  'kubeconfig.useContext',
+  'kubeconfig.useNamespace',
+  'kubeconfig.planDeleteContext',
+  'kubeconfig.deleteContext',
+  'kubeconfig.merge',
+  'kubeconfig.save',
+] as const);
+
+export type Phase3OpName = (typeof PHASE3_OPS)[number];
+
+export const MAX_UPLOAD_CHUNK_BYTES = 60 * 1024;
+
 export function okResponse<T>(data: T, identityEpoch?: string): ApiResponse<T> {
   return identityEpoch ? { ok: true, data, identityEpoch } : { ok: true, data };
 }

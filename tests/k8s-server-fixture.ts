@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { TLSSocket } from 'node:tls';
 import { gzipSync } from 'node:zlib';
+import { MockMutationStore } from './k8s-server-mutations.ts';
 
 // ---------------------------------------------------------------------------
 // Minimal Pure-TS X.509 v3 Certificate Generator (ECDSA P-256 + SHA-256)
@@ -320,11 +321,13 @@ export interface MockK8sFaultConfig {
   watchEmitPodFailure?: boolean;
   watchEmitEvent?: boolean;
   watchKeepOpen?: boolean;
+  enableStatefulMutations?: boolean;
 }
 
 export class MockK8sServer {
   public readonly pki: EphemeralPki;
   public readonly requests: RecordedRequest[] = [];
+  public readonly mutations = new MockMutationStore();
   public faults: MockK8sFaultConfig;
   private server: Server | null = null;
   private port = 0;
@@ -344,6 +347,7 @@ export class MockK8sServer {
   public reset(): void {
     this.requests.length = 0;
     this.crdReadCounts.clear();
+    this.mutations.reset();
   }
 
   public async start(): Promise<string> {
@@ -510,6 +514,24 @@ export class MockK8sServer {
     }
 
     const wantsPartial = accept.includes('PartialObjectMetadataList');
+
+    // Stateful Phase 3 mutation routes (and stateful GETs when enabled)
+    const upperMethod = (req.method ?? 'GET').toUpperCase();
+    if (
+      this.faults.enableStatefulMutations ||
+      upperMethod === 'POST' ||
+      upperMethod === 'PUT' ||
+      upperMethod === 'PATCH' ||
+      upperMethod === 'DELETE'
+    ) {
+      if (
+        this.mutations.tryHandle(req, res, pathname, searchParams, (r, s, b) =>
+          this.sendJson(r, s, b)
+        )
+      ) {
+        return;
+      }
+    }
 
     // Built-in fixtures
     const podsFixture: Array<Record<string, unknown>> = [

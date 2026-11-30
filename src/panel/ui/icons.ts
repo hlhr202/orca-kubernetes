@@ -49,7 +49,13 @@ export type IconName =
   | 'play'
   | 'stop'
   | 'table'
-  | 'trash';
+  | 'trash'
+  | 'plus'
+  | 'edit'
+  | 'upload'
+  | 'scale'
+  | 'sliders'
+  | 'zap';
 
 interface IconShape {
   viewBox?: string;
@@ -209,6 +215,24 @@ const ICON_SHAPES: Record<IconName, IconShape> = {
   },
   trash: {
     paths: ['M3.5 4.5H12.5', 'M6 4.5V3H10V4.5', 'M5 4.5V13H11V4.5', 'M7 7V11', 'M9 7V11'],
+  },
+  plus: {
+    paths: ['M8 3V13', 'M3 8H13'],
+  },
+  edit: {
+    paths: ['M11.2 2.8L13.2 4.8L5.5 12.5L3 13L3.5 10.5L11.2 2.8Z'],
+  },
+  upload: {
+    paths: ['M8 10.5V3', 'M5 5.5L8 2.5L11 5.5', 'M3 13H13'],
+  },
+  scale: {
+    paths: ['M3 6.5V3H6.5', 'M3 3L7 7', 'M13 9.5V13H9.5', 'M13 13L9 9'],
+  },
+  sliders: {
+    paths: ['M3 4.5H13', 'M3 8H13', 'M3 11.5H13', 'M6 3V6', 'M10.5 6.5V9.5', 'M5 10V13'],
+  },
+  zap: {
+    paths: ['M9 2L3.5 9H8L7 14L12.5 7H8L9 2Z'],
   },
 };
 

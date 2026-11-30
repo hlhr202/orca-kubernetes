@@ -241,8 +241,8 @@ export class ClustersTreeService {
         namespace: effectiveNs,
         resource: { kind: 'Context', name: ctx.name, namespace: effectiveNs },
         actions: isCurrent
-          ? ['refresh-branch', 'cluster-info', 'show-events', 'follow-events', 'explain', 'copy-name', 'show-info']
-          : ['copy-name', 'show-info'],
+          ? ['refresh-branch', 'cluster-info', 'show-events', 'follow-events', 'explain', 'deleteContext', 'copy-name', 'show-info']
+          : ['useContext', 'deleteContext', 'copy-name', 'show-info'],
         children: isCurrent ? this.buildGroupNodes(ctx.name, effectiveNs) : undefined,
       });
     }
@@ -516,7 +516,9 @@ export class ClustersTreeService {
             creationTimestamp: meta.creationTimestamp,
             namespaced: false,
           },
-          actions: ['load', 'get', 'describe', 'show-events', 'follow-events', 'add-watch', 'explain', 'copy-name', 'show-info'],
+          actions: isActive
+            ? ['load', 'diff', 'apply', 'get', 'describe', 'show-events', 'follow-events', 'add-watch', 'explain', 'deleteNamespace', 'copy-name', 'show-info']
+            : ['useNamespace', 'load', 'diff', 'apply', 'get', 'describe', 'show-events', 'follow-events', 'add-watch', 'explain', 'deleteNamespace', 'copy-name', 'show-info'],
         };
       })
       .filter((n): n is ExplorerNodeDto => n !== null);
@@ -571,7 +573,7 @@ export class ClustersTreeService {
             creationTimestamp: meta.creationTimestamp,
             namespaced: false,
           },
-          actions: ['refresh-branch', 'load', 'get', 'describe', 'show-events', 'add-watch', 'explain', 'copy-name', 'show-info'],
+          actions: ['refresh-branch', 'load', 'diff', 'apply', 'get', 'describe', 'show-events', 'add-watch', 'explain', 'delete', 'deleteNow', 'copy-name', 'show-info'],
         };
       })
       .filter((n): n is ExplorerNodeDto => n !== null);
@@ -603,11 +605,18 @@ export class ClustersTreeService {
     const items = sortByName(list.items ?? [], (item) => getMetadata(item).name ?? '');
     const supportsLogs =
       cfg.nodeKind === 'statefulset' || cfg.nodeKind === 'daemonset' || cfg.nodeKind === 'job';
-    const actions: ExplorerActionId[] = cfg.expandable
-      ? supportsLogs
-        ? ['refresh-branch', 'load', 'get', 'describe', 'logs', 'show-events', 'add-watch', 'explain', 'copy-name', 'show-info']
-        : ['refresh-branch', 'load', 'get', 'describe', 'show-events', 'add-watch', 'explain', 'copy-name', 'show-info']
-      : ['load', 'get', 'describe', 'show-events', 'add-watch', 'explain', 'copy-name', 'show-info'];
+    const supportsScale = cfg.nodeKind === 'statefulset' || cfg.nodeKind === 'job';
+    const supportsCronRun = cfg.nodeKind === 'cronjob';
+    const supportsAddKey = cfg.nodeKind === 'configmap' || cfg.nodeKind === 'secret';
+
+    const actions: ExplorerActionId[] = [];
+    if (cfg.expandable) actions.push('refresh-branch');
+    actions.push('load', 'diff', 'apply', 'get', 'describe');
+    if (supportsLogs) actions.push('logs');
+    if (supportsScale) actions.push('scale');
+    if (supportsCronRun) actions.push('runCronJobNow');
+    if (supportsAddKey) actions.push('addKey');
+    actions.push('show-events', 'add-watch', 'explain', 'delete', 'deleteNow', 'copy-name', 'show-info');
 
     const nodes = items
       .map((item): ExplorerNodeDto | null => {
@@ -705,7 +714,7 @@ export class ClustersTreeService {
             selector: sel.valid ? sel.selector : undefined,
             selectorError: sel.valid ? undefined : sel.reason,
           },
-          actions: ['refresh-branch', 'load', 'get', 'describe', 'logs', 'show-events', 'add-watch', 'explain', 'copy-name', 'show-info'],
+          actions: ['refresh-branch', 'load', 'diff', 'apply', 'get', 'describe', 'logs', 'scale', 'expose', 'show-events', 'add-watch', 'explain', 'delete', 'deleteNow', 'copy-name', 'show-info'],
         };
       })
       .filter((n): n is ExplorerNodeDto => n !== null);
@@ -776,7 +785,7 @@ export class ClustersTreeService {
             selector: sel.valid ? sel.selector : undefined,
             selectorError: sel.valid ? undefined : sel.reason,
           },
-          actions: ['refresh-branch', 'load', 'get', 'describe', 'logs', 'show-events', 'add-watch', 'explain', 'copy-name', 'show-info'],
+          actions: ['refresh-branch', 'load', 'diff', 'apply', 'get', 'describe', 'logs', 'expose', 'show-events', 'add-watch', 'explain', 'delete', 'deleteNow', 'copy-name', 'show-info'],
         };
       })
       .filter((n): n is ExplorerNodeDto => n !== null);
@@ -1022,7 +1031,7 @@ export class ClustersTreeService {
       context: contextName,
       namespace,
       resource: { kind: displayKind, name, namespace, key, uid: keyMeta.uid },
-      actions: ['load-config-key', 'copy-name', 'show-info'],
+      actions: ['load-config-key', 'deleteKey', 'copy-name', 'show-info'],
     }));
 
     return { nodes, fetchedAt: this.now() };

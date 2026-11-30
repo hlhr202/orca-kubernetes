@@ -21,6 +21,8 @@ const BUILTIN_BY_PLURAL: Record<string, BuiltinGvr> = {
   nodes: { group: '', version: 'v1', plural: 'nodes', kind: 'Node', namespaced: false },
   pods: { group: '', version: 'v1', plural: 'pods', kind: 'Pod', namespaced: true },
   deployments: { group: 'apps', version: 'v1', plural: 'deployments', kind: 'Deployment', namespaced: true },
+  replicasets: { group: 'apps', version: 'v1', plural: 'replicasets', kind: 'ReplicaSet', namespaced: true },
+  replicationcontrollers: { group: '', version: 'v1', plural: 'replicationcontrollers', kind: 'ReplicationController', namespaced: true },
   statefulsets: { group: 'apps', version: 'v1', plural: 'statefulsets', kind: 'StatefulSet', namespaced: true },
   daemonsets: { group: 'apps', version: 'v1', plural: 'daemonsets', kind: 'DaemonSet', namespaced: true },
   jobs: { group: 'batch', version: 'v1', plural: 'jobs', kind: 'Job', namespaced: true },
@@ -33,7 +35,17 @@ const BUILTIN_BY_PLURAL: Record<string, BuiltinGvr> = {
   storageclasses: { group: 'storage.k8s.io', version: 'v1', plural: 'storageclasses', kind: 'StorageClass', namespaced: false },
   configmaps: { group: '', version: 'v1', plural: 'configmaps', kind: 'ConfigMap', namespaced: true },
   secrets: { group: '', version: 'v1', plural: 'secrets', kind: 'Secret', namespaced: true },
+  serviceaccounts: { group: '', version: 'v1', plural: 'serviceaccounts', kind: 'ServiceAccount', namespaced: true },
   events: { group: '', version: 'v1', plural: 'events', kind: 'Event', namespaced: true },
+  roles: { group: 'rbac.authorization.k8s.io', version: 'v1', plural: 'roles', kind: 'Role', namespaced: true },
+  rolebindings: { group: 'rbac.authorization.k8s.io', version: 'v1', plural: 'rolebindings', kind: 'RoleBinding', namespaced: true },
+  clusterroles: { group: 'rbac.authorization.k8s.io', version: 'v1', plural: 'clusterroles', kind: 'ClusterRole', namespaced: false },
+  clusterrolebindings: { group: 'rbac.authorization.k8s.io', version: 'v1', plural: 'clusterrolebindings', kind: 'ClusterRoleBinding', namespaced: false },
+  networkpolicies: { group: 'networking.k8s.io', version: 'v1', plural: 'networkpolicies', kind: 'NetworkPolicy', namespaced: true },
+  horizontalpodautoscalers: { group: 'autoscaling', version: 'v2', plural: 'horizontalpodautoscalers', kind: 'HorizontalPodAutoscaler', namespaced: true },
+  poddisruptionbudgets: { group: 'policy', version: 'v1', plural: 'poddisruptionbudgets', kind: 'PodDisruptionBudget', namespaced: true },
+  resourcequotas: { group: '', version: 'v1', plural: 'resourcequotas', kind: 'ResourceQuota', namespaced: true },
+  limitranges: { group: '', version: 'v1', plural: 'limitranges', kind: 'LimitRange', namespaced: true },
   customresourcedefinitions: {
     group: 'apiextensions.k8s.io',
     version: 'v1',
@@ -119,6 +131,80 @@ export function resolveGvr(resource?: ResourceRef, nodeKind?: ExplorerNodeKind):
   throw new K8sTransportError(
     'INVALID_PARAMS',
     `Unable to resolve Kubernetes API path for resource "${resource?.kind ?? nodeKind ?? 'unknown'}".`
+  );
+}
+
+const CLUSTER_SCOPED_KINDS = new Set([
+  'namespace',
+  'node',
+  'persistentvolume',
+  'storageclass',
+  'customresourcedefinition',
+  'clusterrole',
+  'clusterrolebinding',
+]);
+
+export function parseApiVersion(apiVersion: string): { group: string; version: string } {
+  const trimmed = apiVersion.trim();
+  const slashIdx = trimmed.indexOf('/');
+  if (slashIdx === -1) {
+    return { group: '', version: trimmed };
+  }
+  return {
+    group: trimmed.slice(0, slashIdx),
+    version: trimmed.slice(slashIdx + 1),
+  };
+}
+
+export function resolveGvrFromManifest(
+  apiVersion: string,
+  kind: string,
+  hint?: ResourceRef
+): BuiltinGvr {
+  const { group, version } = parseApiVersion(apiVersion);
+  const kindLower = kind.trim().toLowerCase();
+  const known = BUILTIN_BY_KIND[kindLower];
+  if (known && (known.group === group || (!group && known.group === ''))) {
+    return {
+      ...known,
+      version: version || known.version,
+    };
+  }
+  if (hint?.plural && (!hint.kind || hint.kind.toLowerCase() === kindLower)) {
+    return {
+      group,
+      version: version || hint.version || 'v1',
+      plural: hint.plural,
+      kind: kind.trim(),
+      namespaced: hint.namespaced ?? !CLUSTER_SCOPED_KINDS.has(kindLower),
+    };
+  }
+  if (known) {
+    return {
+      ...known,
+      group,
+      version: version || known.version,
+    };
+  }
+  // Best-effort pluralization for custom resources when apiVersion has explicit group/version
+  if (group && version && /^[A-Za-z][A-Za-z0-9]*$/.test(kind.trim())) {
+    const base = kindLower;
+    const plural = base.endsWith('s')
+      ? `${base}es`
+      : base.endsWith('y') && !/[aeiou]y$/.test(base)
+        ? `${base.slice(0, -1)}ies`
+        : `${base}s`;
+    return {
+      group,
+      version,
+      plural,
+      kind: kind.trim(),
+      namespaced: hint?.namespaced ?? !CLUSTER_SCOPED_KINDS.has(kindLower),
+    };
+  }
+  throw new K8sTransportError(
+    'INVALID_PARAMS',
+    `Unsupported or unrecognized Kubernetes resource "${apiVersion} ${kind}".`
   );
 }
 

@@ -108,17 +108,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path4) {
-      const ctrl = callVisitor(key, node, visitor, path4);
+    function visit_(key, node, visitor, path6) {
+      const ctrl = callVisitor(key, node, visitor, path6);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path4, ctrl);
-        return visit_(key, ctrl, visitor, path4);
+        replaceNode(key, path6, ctrl);
+        return visit_(key, ctrl, visitor, path6);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path4 = Object.freeze(path4.concat(node));
+          path6 = Object.freeze(path6.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path4);
+            const ci = visit_(i, node.items[i], visitor, path6);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -129,13 +129,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path4 = Object.freeze(path4.concat(node));
-          const ck = visit_("key", node.key, visitor, path4);
+          path6 = Object.freeze(path6.concat(node));
+          const ck = visit_("key", node.key, visitor, path6);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path4);
+          const cv = visit_("value", node.value, visitor, path6);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -156,17 +156,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path4) {
-      const ctrl = await callVisitor(key, node, visitor, path4);
+    async function visitAsync_(key, node, visitor, path6) {
+      const ctrl = await callVisitor(key, node, visitor, path6);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path4, ctrl);
-        return visitAsync_(key, ctrl, visitor, path4);
+        replaceNode(key, path6, ctrl);
+        return visitAsync_(key, ctrl, visitor, path6);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path4 = Object.freeze(path4.concat(node));
+          path6 = Object.freeze(path6.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path4);
+            const ci = await visitAsync_(i, node.items[i], visitor, path6);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -177,13 +177,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path4 = Object.freeze(path4.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path4);
+          path6 = Object.freeze(path6.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path6);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path4);
+          const cv = await visitAsync_("value", node.value, visitor, path6);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -210,23 +210,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path4) {
+    function callVisitor(key, node, visitor, path6) {
       if (typeof visitor === "function")
-        return visitor(key, node, path4);
+        return visitor(key, node, path6);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path4);
+        return visitor.Map?.(key, node, path6);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path4);
+        return visitor.Seq?.(key, node, path6);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path4);
+        return visitor.Pair?.(key, node, path6);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path4);
+        return visitor.Scalar?.(key, node, path6);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path4);
+        return visitor.Alias?.(key, node, path6);
       return void 0;
     }
-    function replaceNode(key, path4, node) {
-      const parent = path4[path4.length - 1];
+    function replaceNode(key, path6, node) {
+      const parent = path6[path6.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -838,10 +838,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path4, value) {
+    function collectionFromPath(schema, path6, value) {
       let v = value;
-      for (let i = path4.length - 1; i >= 0; --i) {
-        const k = path4[i];
+      for (let i = path6.length - 1; i >= 0; --i) {
+        const k = path6[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -860,7 +860,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path4) => path4 == null || typeof path4 === "object" && !!path4[Symbol.iterator]().next().done;
+    var isEmptyPath = (path6) => path6 == null || typeof path6 === "object" && !!path6[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -890,11 +890,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path4, value) {
-        if (isEmptyPath(path4))
+      addIn(path6, value) {
+        if (isEmptyPath(path6))
           this.add(value);
         else {
-          const [key, ...rest] = path4;
+          const [key, ...rest] = path6;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -908,8 +908,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path4) {
-        const [key, ...rest] = path4;
+      deleteIn(path6) {
+        const [key, ...rest] = path6;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -923,8 +923,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path4, keepScalar) {
-        const [key, ...rest] = path4;
+      getIn(path6, keepScalar) {
+        const [key, ...rest] = path6;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -942,8 +942,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path4) {
-        const [key, ...rest] = path4;
+      hasIn(path6) {
+        const [key, ...rest] = path6;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -953,8 +953,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path4, value) {
-        const [key, ...rest] = path4;
+      setIn(path6, value) {
+        const [key, ...rest] = path6;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3469,9 +3469,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path4, value) {
+      addIn(path6, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path4, value);
+          this.contents.addIn(path6, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3546,14 +3546,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path4) {
-        if (Collection.isEmptyPath(path4)) {
+      deleteIn(path6) {
+        if (Collection.isEmptyPath(path6)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path4) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path6) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3568,10 +3568,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path4, keepScalar) {
-        if (Collection.isEmptyPath(path4))
+      getIn(path6, keepScalar) {
+        if (Collection.isEmptyPath(path6))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path4, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path6, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3582,10 +3582,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path4) {
-        if (Collection.isEmptyPath(path4))
+      hasIn(path6) {
+        if (Collection.isEmptyPath(path6))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path4) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path6) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3602,13 +3602,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path4, value) {
-        if (Collection.isEmptyPath(path4)) {
+      setIn(path6, value) {
+        if (Collection.isEmptyPath(path6)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path4), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path6), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path4, value);
+          this.contents.setIn(path6, value);
         }
       }
       /**
@@ -5569,9 +5569,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path4) => {
+    visit.itemAtPath = (cst, path6) => {
       let item = cst;
-      for (const [field, index] of path4) {
+      for (const [field, index] of path6) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5580,23 +5580,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path4) => {
-      const parent = visit.itemAtPath(cst, path4.slice(0, -1));
-      const field = path4[path4.length - 1][0];
+    visit.parentCollection = (cst, path6) => {
+      const parent = visit.itemAtPath(cst, path6.slice(0, -1));
+      const field = path6[path6.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path4, item, visitor) {
-      let ctrl = visitor(item, path4);
+    function _visit(path6, item, visitor) {
+      let ctrl = visitor(item, path6);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path4.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path6.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5607,10 +5607,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path4);
+            ctrl = ctrl(item, path6);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path4) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path6) : ctrl;
     }
     exports.visit = visit;
   }
@@ -7228,7 +7228,7 @@ var require_public_api = __commonJS({
       const lineCounter$1 = options.lineCounter || prettyErrors && new lineCounter.LineCounter() || null;
       return { lineCounter: lineCounter$1, prettyErrors };
     }
-    function parseAllDocuments(source, options = {}) {
+    function parseAllDocuments2(source, options = {}) {
       const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options);
       const parser$1 = new parser.Parser(lineCounter2?.addNewLine);
       const composer$1 = new composer.Composer(options);
@@ -7303,7 +7303,7 @@ var require_public_api = __commonJS({
       return new Document.Document(value, _replacer, options).toString(options);
     }
     exports.parse = parse;
-    exports.parseAllDocuments = parseAllDocuments;
+    exports.parseAllDocuments = parseAllDocuments2;
     exports.parseDocument = parseDocument;
     exports.stringify = stringify;
   }
@@ -7427,6 +7427,30 @@ var PHASE2_OPS = Object.freeze([
   "watch.delete",
   "watch.list"
 ]);
+var PHASE3_OPS = Object.freeze([
+  "mutations.uploadChunk",
+  "mutations.previewMultiDoc",
+  "mutations.apply",
+  "mutations.create",
+  "mutations.delete",
+  "mutations.applyMultiDoc",
+  "mutations.createMultiDoc",
+  "mutations.deleteMultiDoc",
+  "mutations.scale",
+  "mutations.expose",
+  "mutations.runCronJobNow",
+  "mutations.addConfigKey",
+  "mutations.deleteConfigKey",
+  "mutations.deleteNamespace",
+  "kubeconfig.setPaths",
+  "kubeconfig.useContext",
+  "kubeconfig.useNamespace",
+  "kubeconfig.planDeleteContext",
+  "kubeconfig.deleteContext",
+  "kubeconfig.merge",
+  "kubeconfig.save"
+]);
+var MAX_UPLOAD_CHUNK_BYTES = 60 * 1024;
 function okResponse(data, identityEpoch) {
   return identityEpoch ? { ok: true, data, identityEpoch } : { ok: true, data };
 }
@@ -8087,6 +8111,104 @@ var K8sTransport = class {
     };
   }
   /**
+   * Executes a single non-retried Kubernetes write request (`POST` / `PUT` / `PATCH` / `DELETE`)
+   * with explicit `Content-Type`, strict `3xx` redirect refusal, `401` credential cache invalidation
+   * WITHOUT replaying the write, and three-layer secret redaction on all errors/URLs.
+   */
+  async requestMutate(snapshot, contextName, options) {
+    const extraSecrets = options.extraSecrets ?? [];
+    let auth;
+    try {
+      auth = await this.authResolver.resolveAuth(snapshot, contextName, options.signal);
+    } catch (err) {
+      if (err instanceof KubeAuthError) {
+        throw new K8sTransportError(
+          err.code,
+          redactErrorMessage(err.message, extraSecrets),
+          void 0,
+          err.details
+        );
+      }
+      throw new K8sTransportError("UNAUTHORIZED", redactErrorMessage(err, extraSecrets));
+    }
+    const allSecrets = extraSecrets.length > 0 ? [...auth.secretValues, ...extraSecrets] : auth.secretValues;
+    const url = buildTargetUrl(auth.server, options.path, options.query);
+    const maxBytes = options.maxBytes ?? this.maxResponseBytes;
+    const timeoutMs = options.timeoutMs ?? this.defaultTimeoutMs;
+    let bodyBuffer;
+    let contentType = options.contentType;
+    if (options.body !== void 0) {
+      if (Buffer.isBuffer(options.body)) {
+        bodyBuffer = options.body;
+        contentType = contentType ?? "application/octet-stream";
+      } else if (typeof options.body === "string") {
+        bodyBuffer = Buffer.from(options.body, "utf8");
+        contentType = contentType ?? "application/yaml";
+      } else {
+        bodyBuffer = Buffer.from(JSON.stringify(options.body), "utf8");
+        contentType = contentType ?? "application/json";
+      }
+    }
+    const headers = {
+      Accept: options.accept ?? "application/json",
+      "Accept-Encoding": "gzip, deflate",
+      "User-Agent": "orca-kubernetes/1.0.0",
+      ...auth.headers,
+      ...contentType ? { "Content-Type": contentType } : {},
+      ...bodyBuffer ? { "Content-Length": String(bodyBuffer.byteLength) } : {}
+    };
+    const raw = await this.executeRequest(url, auth, {
+      method: options.method,
+      headers,
+      body: bodyBuffer,
+      maxBytes,
+      timeoutMs,
+      signal: options.signal,
+      extraSecrets: allSecrets
+    });
+    if (raw.statusCode === 401) {
+      this.authResolver.invalidate(auth.cacheKey);
+      const msg = redactErrorMessage(
+        extractK8sStatusMessage(raw.body, raw.statusCode),
+        allSecrets
+      );
+      throw new K8sTransportError("UNAUTHORIZED", msg, 401, {
+        endpoint: redactUrl(url.toString())
+      });
+    }
+    if (raw.statusCode < 200 || raw.statusCode >= 300) {
+      const code = mapStatusToErrorCode(raw.statusCode);
+      const msg = redactErrorMessage(
+        extractK8sStatusMessage(raw.body, raw.statusCode),
+        allSecrets
+      );
+      throw new K8sTransportError(code, msg, raw.statusCode, {
+        endpoint: redactUrl(url.toString())
+      });
+    }
+    let parsed;
+    if (!raw.body.trim()) {
+      parsed = {};
+    } else {
+      try {
+        parsed = JSON.parse(raw.body);
+      } catch {
+        throw new K8sTransportError(
+          "UNAVAILABLE",
+          `Kubernetes API returned invalid JSON for ${redactUrl(url.toString())}`,
+          raw.statusCode
+        );
+      }
+    }
+    return {
+      statusCode: raw.statusCode,
+      headers: raw.headers,
+      data: parsed,
+      bytesReceived: raw.bytesReceived,
+      isPartialMetadata: false
+    };
+  }
+  /**
    * Opens a direct HTTPS/TLS/mTLS streaming response (used by Pod Logs and Watch streams).
    * Enforces strict 3xx refusal, 401 auth cache invalidation without replay, and deterministic
    * request/response/decompressor teardown on close, error, or AbortSignal.
@@ -8416,7 +8538,7 @@ var K8sTransport = class {
             finishError(
               new K8sTransportError(
                 "UNAVAILABLE",
-                `Failed reading Kubernetes API response: ${redactErrorMessage(err, auth.secretValues)}`,
+                `Failed reading Kubernetes API response: ${redactErrorMessage(err, params.extraSecrets ?? auth.secretValues)}`,
                 statusCode
               )
             );
@@ -8431,7 +8553,7 @@ var K8sTransport = class {
             finishError(
               new K8sTransportError(
                 "UNAVAILABLE",
-                `Failed reading Kubernetes API response: ${redactErrorMessage(err, auth.secretValues)}`,
+                `Failed reading Kubernetes API response: ${redactErrorMessage(err, params.extraSecrets ?? auth.secretValues)}`,
                 statusCode
               )
             );
@@ -8468,7 +8590,7 @@ var K8sTransport = class {
           finishError(
             new K8sTransportError(
               "UNAVAILABLE",
-              `Failed reading Kubernetes API response: ${redactErrorMessage(err, auth.secretValues)}`,
+              `Failed reading Kubernetes API response: ${redactErrorMessage(err, params.extraSecrets ?? auth.secretValues)}`,
               statusCode
             )
           );
@@ -8505,7 +8627,7 @@ var K8sTransport = class {
       };
       req.on("error", (err) => {
         if (settled) return;
-        const msg = redactErrorMessage(err, auth.secretValues);
+        const msg = redactErrorMessage(err, params.extraSecrets ?? auth.secretValues);
         finishError(
           new K8sTransportError(
             "UNAVAILABLE",
@@ -8513,6 +8635,9 @@ var K8sTransport = class {
           )
         );
       });
+      if (params.body && params.body.byteLength > 0) {
+        req.write(params.body);
+      }
       req.end();
     });
   }
@@ -9229,7 +9354,7 @@ Node: ${nodeName}` : ""}`,
         podIp: podInfo.podIp,
         status: podInfo.status
       },
-      actions: ["refresh-branch", "load", "get", "describe", "logs", "show-events", "add-watch", "explain", "copy-name", "show-info"]
+      actions: ["refresh-branch", "load", "diff", "apply", "get", "describe", "logs", "expose", "show-events", "add-watch", "explain", "delete", "deleteNow", "copy-name", "show-info"]
     });
   }
   return out;
@@ -9418,6 +9543,8 @@ var BUILTIN_BY_PLURAL = {
   nodes: { group: "", version: "v1", plural: "nodes", kind: "Node", namespaced: false },
   pods: { group: "", version: "v1", plural: "pods", kind: "Pod", namespaced: true },
   deployments: { group: "apps", version: "v1", plural: "deployments", kind: "Deployment", namespaced: true },
+  replicasets: { group: "apps", version: "v1", plural: "replicasets", kind: "ReplicaSet", namespaced: true },
+  replicationcontrollers: { group: "", version: "v1", plural: "replicationcontrollers", kind: "ReplicationController", namespaced: true },
   statefulsets: { group: "apps", version: "v1", plural: "statefulsets", kind: "StatefulSet", namespaced: true },
   daemonsets: { group: "apps", version: "v1", plural: "daemonsets", kind: "DaemonSet", namespaced: true },
   jobs: { group: "batch", version: "v1", plural: "jobs", kind: "Job", namespaced: true },
@@ -9430,7 +9557,17 @@ var BUILTIN_BY_PLURAL = {
   storageclasses: { group: "storage.k8s.io", version: "v1", plural: "storageclasses", kind: "StorageClass", namespaced: false },
   configmaps: { group: "", version: "v1", plural: "configmaps", kind: "ConfigMap", namespaced: true },
   secrets: { group: "", version: "v1", plural: "secrets", kind: "Secret", namespaced: true },
+  serviceaccounts: { group: "", version: "v1", plural: "serviceaccounts", kind: "ServiceAccount", namespaced: true },
   events: { group: "", version: "v1", plural: "events", kind: "Event", namespaced: true },
+  roles: { group: "rbac.authorization.k8s.io", version: "v1", plural: "roles", kind: "Role", namespaced: true },
+  rolebindings: { group: "rbac.authorization.k8s.io", version: "v1", plural: "rolebindings", kind: "RoleBinding", namespaced: true },
+  clusterroles: { group: "rbac.authorization.k8s.io", version: "v1", plural: "clusterroles", kind: "ClusterRole", namespaced: false },
+  clusterrolebindings: { group: "rbac.authorization.k8s.io", version: "v1", plural: "clusterrolebindings", kind: "ClusterRoleBinding", namespaced: false },
+  networkpolicies: { group: "networking.k8s.io", version: "v1", plural: "networkpolicies", kind: "NetworkPolicy", namespaced: true },
+  horizontalpodautoscalers: { group: "autoscaling", version: "v2", plural: "horizontalpodautoscalers", kind: "HorizontalPodAutoscaler", namespaced: true },
+  poddisruptionbudgets: { group: "policy", version: "v1", plural: "poddisruptionbudgets", kind: "PodDisruptionBudget", namespaced: true },
+  resourcequotas: { group: "", version: "v1", plural: "resourcequotas", kind: "ResourceQuota", namespaced: true },
+  limitranges: { group: "", version: "v1", plural: "limitranges", kind: "LimitRange", namespaced: true },
   customresourcedefinitions: {
     group: "apiextensions.k8s.io",
     version: "v1",
@@ -9505,6 +9642,68 @@ function resolveGvr(resource, nodeKind) {
   throw new K8sTransportError(
     "INVALID_PARAMS",
     `Unable to resolve Kubernetes API path for resource "${resource?.kind ?? nodeKind ?? "unknown"}".`
+  );
+}
+var CLUSTER_SCOPED_KINDS = /* @__PURE__ */ new Set([
+  "namespace",
+  "node",
+  "persistentvolume",
+  "storageclass",
+  "customresourcedefinition",
+  "clusterrole",
+  "clusterrolebinding"
+]);
+function parseApiVersion(apiVersion) {
+  const trimmed = apiVersion.trim();
+  const slashIdx = trimmed.indexOf("/");
+  if (slashIdx === -1) {
+    return { group: "", version: trimmed };
+  }
+  return {
+    group: trimmed.slice(0, slashIdx),
+    version: trimmed.slice(slashIdx + 1)
+  };
+}
+function resolveGvrFromManifest(apiVersion, kind, hint) {
+  const { group, version } = parseApiVersion(apiVersion);
+  const kindLower = kind.trim().toLowerCase();
+  const known = BUILTIN_BY_KIND[kindLower];
+  if (known && (known.group === group || !group && known.group === "")) {
+    return {
+      ...known,
+      version: version || known.version
+    };
+  }
+  if (hint?.plural && (!hint.kind || hint.kind.toLowerCase() === kindLower)) {
+    return {
+      group,
+      version: version || hint.version || "v1",
+      plural: hint.plural,
+      kind: kind.trim(),
+      namespaced: hint.namespaced ?? !CLUSTER_SCOPED_KINDS.has(kindLower)
+    };
+  }
+  if (known) {
+    return {
+      ...known,
+      group,
+      version: version || known.version
+    };
+  }
+  if (group && version && /^[A-Za-z][A-Za-z0-9]*$/.test(kind.trim())) {
+    const base = kindLower;
+    const plural = base.endsWith("s") ? `${base}es` : base.endsWith("y") && !/[aeiou]y$/.test(base) ? `${base.slice(0, -1)}ies` : `${base}s`;
+    return {
+      group,
+      version,
+      plural,
+      kind: kind.trim(),
+      namespaced: hint?.namespaced ?? !CLUSTER_SCOPED_KINDS.has(kindLower)
+    };
+  }
+  throw new K8sTransportError(
+    "INVALID_PARAMS",
+    `Unsupported or unrecognized Kubernetes resource "${apiVersion} ${kind}".`
   );
 }
 function buildCollectionPath(gvr, namespace) {
@@ -10216,9 +10415,9 @@ var InspectService = class {
     };
   }
   async fetchRelatedEvents(snapshot, contextName, namespace, objectName, objectUid, signal) {
-    const path4 = namespace ? `/api/v1/namespaces/${encodeSeg(namespace)}/events` : "/api/v1/events";
+    const path6 = namespace ? `/api/v1/namespaces/${encodeSeg(namespace)}/events` : "/api/v1/events";
     const resp = await this.transport.requestJson(snapshot, contextName, {
-      path: path4,
+      path: path6,
       query: { fieldSelector: `involvedObject.name=${objectName}` },
       preferPartialMetadata: false,
       signal
@@ -11686,7 +11885,7 @@ ${itemNs ? `${itemNs}/${name}` : name}`,
         creationTimestamp: meta.creationTimestamp,
         namespaced: isNamespaced
       },
-      actions: ["load", "get", "describe", "show-events", "add-watch", "explain", "copy-name", "show-info"]
+      actions: ["load", "diff", "apply", "get", "describe", "show-events", "add-watch", "explain", "delete", "deleteNow", "copy-name", "show-info"]
     };
   }).filter((n) => n !== null);
   const nextContinue = list.metadata?.continue;
@@ -12035,7 +12234,7 @@ Namespace: ${effectiveNs}`,
         context: ctx.name,
         namespace: effectiveNs,
         resource: { kind: "Context", name: ctx.name, namespace: effectiveNs },
-        actions: isCurrent ? ["refresh-branch", "cluster-info", "show-events", "follow-events", "explain", "copy-name", "show-info"] : ["copy-name", "show-info"],
+        actions: isCurrent ? ["refresh-branch", "cluster-info", "show-events", "follow-events", "explain", "deleteContext", "copy-name", "show-info"] : ["useContext", "deleteContext", "copy-name", "show-info"],
         children: isCurrent ? this.buildGroupNodes(ctx.name, effectiveNs) : void 0
       });
     }
@@ -12253,7 +12452,7 @@ Namespace: ${effectiveNs}`,
           creationTimestamp: meta.creationTimestamp,
           namespaced: false
         },
-        actions: ["load", "get", "describe", "show-events", "follow-events", "add-watch", "explain", "copy-name", "show-info"]
+        actions: isActive ? ["load", "diff", "apply", "get", "describe", "show-events", "follow-events", "add-watch", "explain", "deleteNamespace", "copy-name", "show-info"] : ["useNamespace", "load", "diff", "apply", "get", "describe", "show-events", "follow-events", "add-watch", "explain", "deleteNamespace", "copy-name", "show-info"]
       };
     }).filter((n) => n !== null);
     return { nodes, listResourceVersion: list.metadata?.resourceVersion, fetchedAt: this.now() };
@@ -12295,7 +12494,7 @@ Namespace: ${effectiveNs}`,
           creationTimestamp: meta.creationTimestamp,
           namespaced: false
         },
-        actions: ["refresh-branch", "load", "get", "describe", "show-events", "add-watch", "explain", "copy-name", "show-info"]
+        actions: ["refresh-branch", "load", "diff", "apply", "get", "describe", "show-events", "add-watch", "explain", "delete", "deleteNow", "copy-name", "show-info"]
       };
     }).filter((n) => n !== null);
     return { nodes, listResourceVersion: list.metadata?.resourceVersion, fetchedAt: this.now() };
@@ -12312,7 +12511,17 @@ Namespace: ${effectiveNs}`,
     );
     const items = sortByName(list.items ?? [], (item) => getMetadata(item).name ?? "");
     const supportsLogs = cfg.nodeKind === "statefulset" || cfg.nodeKind === "daemonset" || cfg.nodeKind === "job";
-    const actions = cfg.expandable ? supportsLogs ? ["refresh-branch", "load", "get", "describe", "logs", "show-events", "add-watch", "explain", "copy-name", "show-info"] : ["refresh-branch", "load", "get", "describe", "show-events", "add-watch", "explain", "copy-name", "show-info"] : ["load", "get", "describe", "show-events", "add-watch", "explain", "copy-name", "show-info"];
+    const supportsScale = cfg.nodeKind === "statefulset" || cfg.nodeKind === "job";
+    const supportsCronRun = cfg.nodeKind === "cronjob";
+    const supportsAddKey = cfg.nodeKind === "configmap" || cfg.nodeKind === "secret";
+    const actions = [];
+    if (cfg.expandable) actions.push("refresh-branch");
+    actions.push("load", "diff", "apply", "get", "describe");
+    if (supportsLogs) actions.push("logs");
+    if (supportsScale) actions.push("scale");
+    if (supportsCronRun) actions.push("runCronJobNow");
+    if (supportsAddKey) actions.push("addKey");
+    actions.push("show-events", "add-watch", "explain", "delete", "deleteNow", "copy-name", "show-info");
     const nodes = items.map((item) => {
       const meta = getMetadata(item);
       const name = meta.name;
@@ -12394,7 +12603,7 @@ Ready: ${depStatus.ready}/${depStatus.desired}`,
           selector: sel.valid ? sel.selector : void 0,
           selectorError: sel.valid ? void 0 : sel.reason
         },
-        actions: ["refresh-branch", "load", "get", "describe", "logs", "show-events", "add-watch", "explain", "copy-name", "show-info"]
+        actions: ["refresh-branch", "load", "diff", "apply", "get", "describe", "logs", "scale", "expose", "show-events", "add-watch", "explain", "delete", "deleteNow", "copy-name", "show-info"]
       };
     }).filter((n) => n !== null);
     return { nodes, listResourceVersion: list.metadata?.resourceVersion, fetchedAt: this.now() };
@@ -12453,7 +12662,7 @@ Ports: ${ports}` : ""}`,
           selector: sel.valid ? sel.selector : void 0,
           selectorError: sel.valid ? void 0 : sel.reason
         },
-        actions: ["refresh-branch", "load", "get", "describe", "logs", "show-events", "add-watch", "explain", "copy-name", "show-info"]
+        actions: ["refresh-branch", "load", "diff", "apply", "get", "describe", "logs", "expose", "show-events", "add-watch", "explain", "delete", "deleteNow", "copy-name", "show-info"]
       };
     }).filter((n) => n !== null);
     return { nodes, listResourceVersion: list.metadata?.resourceVersion, fetchedAt: this.now() };
@@ -12626,7 +12835,7 @@ Ports: ${ports}` : ""}`,
       context: contextName,
       namespace,
       resource: { kind: displayKind, name, namespace, key, uid: keyMeta.uid },
-      actions: ["load-config-key", "copy-name", "show-info"]
+      actions: ["load-config-key", "deleteKey", "copy-name", "show-info"]
     }));
     return { nodes, fetchedAt: this.now() };
   }
@@ -12772,13 +12981,13 @@ var WatchStreamManager = class {
    */
   async listEvents(snapshot, params, signal) {
     const ns = params.namespace?.trim() || void 0;
-    const path4 = ns ? `/api/v1/namespaces/${encodeSeg(ns)}/events` : "/api/v1/events";
+    const path6 = ns ? `/api/v1/namespaces/${encodeSeg(ns)}/events` : "/api/v1/events";
     const query = {};
     if (params.involvedObjectName) {
       query.fieldSelector = `involvedObject.name=${params.involvedObjectName}`;
     }
     const resp = await this.transport.requestJson(snapshot, params.context, {
-      path: path4,
+      path: path6,
       query,
       preferPartialMetadata: false,
       signal
@@ -12809,8 +13018,8 @@ var WatchStreamManager = class {
    */
   async followEvents(snapshot, params, signal) {
     const ns = params.namespace?.trim() || void 0;
-    const path4 = ns ? `/api/v1/namespaces/${encodeSeg(ns)}/events` : "/api/v1/events";
-    const targetKey = this.buildTargetKey(snapshot.identityEpoch, params.context, "events", path4);
+    const path6 = ns ? `/api/v1/namespaces/${encodeSeg(ns)}/events` : "/api/v1/events";
+    const targetKey = this.buildTargetKey(snapshot.identityEpoch, params.context, "events", path6);
     for (const existing of this.watches.values()) {
       if (!existing.stopped && existing.targetKey === targetKey) {
         return { watchId: existing.watchId, resourceVersion: existing.resourceVersion };
@@ -12963,9 +13172,9 @@ var WatchStreamManager = class {
       startedAt: record.startedAt
     };
   }
-  async fetchInitialResourceVersion(snapshot, contextName, path4, fieldSelector, signal) {
+  async fetchInitialResourceVersion(snapshot, contextName, path6, fieldSelector, signal) {
     const resp = await this.transport.requestJson(snapshot, contextName, {
-      path: path4,
+      path: path6,
       query: {
         ...fieldSelector ? { fieldSelector } : {},
         limit: 1
@@ -13692,6 +13901,2901 @@ var KubeconfigLoader = class {
   }
 };
 
+// src/worker/mutations/handlers.ts
+function resolveContext(params, input, snapshot) {
+  return typeof params.context === "string" && params.context.trim() || typeof input.context === "string" && input.context.trim() || snapshot.activeContext || "";
+}
+function asResourceRef(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+}
+function asOptionalString(value) {
+  return typeof value === "string" ? value : void 0;
+}
+async function handlePhase3Operation(deps, input, signal) {
+  const snapshot = deps.getSnapshot();
+  const epoch = snapshot.identityEpoch;
+  const params = input.params ?? {};
+  switch (input.op) {
+    case "mutations.uploadChunk": {
+      const uploadId = asOptionalString(params.uploadId) ?? "";
+      const chunkIndex = typeof params.chunkIndex === "number" ? params.chunkIndex : -1;
+      const totalChunks = typeof params.totalChunks === "number" ? params.totalChunks : -1;
+      const chunk = typeof params.chunk === "string" ? params.chunk : "";
+      const res = await deps.writeGate.execute({
+        op: "mutations.uploadChunk",
+        clientEpoch: input.identityEpoch,
+        dedupeKey: `chunk:${uploadId}:${chunkIndex}`,
+        targetLabel: `Upload chunk ${chunkIndex + 1}/${totalChunks} (${uploadId})`,
+        run: async () => deps.staging.uploadChunk({
+          uploadId,
+          chunkIndex,
+          totalChunks,
+          chunk
+        })
+      });
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "mutations.previewMultiDoc": {
+      const context = resolveContext(params, input, snapshot);
+      if (!context) {
+        return errorResponse("INVALID_PARAMS", "mutations.previewMultiDoc requires context.", void 0, epoch);
+      }
+      const preview = await deps.resourceMutations.previewMultiDoc(snapshot, {
+        context,
+        yaml: asOptionalString(params.yaml),
+        uploadId: asOptionalString(params.uploadId),
+        filePath: asOptionalString(params.filePath)
+      });
+      return okResponse(preview, deps.getSnapshot().identityEpoch);
+    }
+    case "mutations.apply": {
+      const context = resolveContext(params, input, snapshot);
+      if (!context) {
+        return errorResponse("INVALID_PARAMS", "mutations.apply requires context.", void 0, epoch);
+      }
+      const modeRaw = params.mode;
+      const mode = modeRaw === "merge" || modeRaw === "strategic" || modeRaw === "server-side" ? modeRaw : void 0;
+      const res = await deps.resourceMutations.applyManifest(
+        snapshot,
+        {
+          context,
+          resource: asResourceRef(params.resource),
+          yaml: asOptionalString(params.yaml),
+          uploadId: asOptionalString(params.uploadId),
+          expectedUid: asOptionalString(params.expectedUid),
+          expectedResourceVersion: asOptionalString(params.expectedResourceVersion),
+          mode,
+          confirmed: params.confirmed === true
+        },
+        input.identityEpoch,
+        signal
+      );
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "mutations.create": {
+      const context = resolveContext(params, input, snapshot);
+      if (!context) {
+        return errorResponse("INVALID_PARAMS", "mutations.create requires context.", void 0, epoch);
+      }
+      const res = await deps.resourceMutations.createManifest(
+        snapshot,
+        {
+          context,
+          namespace: asOptionalString(params.namespace) ?? input.namespace,
+          yaml: asOptionalString(params.yaml),
+          uploadId: asOptionalString(params.uploadId),
+          confirmed: params.confirmed === true
+        },
+        input.identityEpoch,
+        signal
+      );
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "mutations.delete": {
+      const context = resolveContext(params, input, snapshot);
+      const resource = asResourceRef(params.resource);
+      if (!context || !resource) {
+        return errorResponse("INVALID_PARAMS", "mutations.delete requires context and resource.", void 0, epoch);
+      }
+      const res = await deps.resourceMutations.deleteResource(
+        snapshot,
+        {
+          context,
+          resource,
+          confirmName: typeof params.confirmName === "string" ? params.confirmName : "",
+          deleteNow: params.deleteNow === true,
+          expectedUid: asOptionalString(params.expectedUid),
+          expectedResourceVersion: asOptionalString(params.expectedResourceVersion)
+        },
+        input.identityEpoch,
+        signal
+      );
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "mutations.applyMultiDoc":
+    case "mutations.createMultiDoc":
+    case "mutations.deleteMultiDoc": {
+      const context = resolveContext(params, input, snapshot);
+      if (!context) {
+        return errorResponse("INVALID_PARAMS", `${input.op} requires context.`, void 0, epoch);
+      }
+      const opKind = input.op === "mutations.applyMultiDoc" ? "apply" : input.op === "mutations.createMultiDoc" ? "create" : "delete";
+      const modeRaw = params.mode;
+      const mode = modeRaw === "merge" || modeRaw === "strategic" || modeRaw === "server-side" ? modeRaw : void 0;
+      const res = await deps.resourceMutations.executeMultiDoc(
+        snapshot,
+        opKind,
+        {
+          context,
+          yaml: asOptionalString(params.yaml),
+          uploadId: asOptionalString(params.uploadId),
+          filePath: asOptionalString(params.filePath),
+          deleteNow: params.deleteNow === true,
+          mode,
+          confirmed: params.confirmed
+        },
+        input.identityEpoch,
+        signal
+      );
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "mutations.scale": {
+      const context = resolveContext(params, input, snapshot);
+      const resource = asResourceRef(params.resource);
+      if (!context || !resource) {
+        return errorResponse("INVALID_PARAMS", "mutations.scale requires context and resource.", void 0, epoch);
+      }
+      const res = await deps.resourceMutations.scaleWorkload(
+        snapshot,
+        {
+          context,
+          resource,
+          replicas: typeof params.replicas === "number" ? params.replicas : Number.NaN,
+          expectedUid: asOptionalString(params.expectedUid),
+          expectedResourceVersion: asOptionalString(params.expectedResourceVersion),
+          confirmed: params.confirmed
+        },
+        input.identityEpoch,
+        signal
+      );
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "mutations.expose": {
+      const context = resolveContext(params, input, snapshot);
+      const resource = asResourceRef(params.resource);
+      if (!context || !resource) {
+        return errorResponse("INVALID_PARAMS", "mutations.expose requires context and resource.", void 0, epoch);
+      }
+      const res = await deps.resourceMutations.exposeResource(
+        snapshot,
+        {
+          context,
+          resource,
+          serviceName: typeof params.serviceName === "string" ? params.serviceName : "",
+          port: typeof params.port === "number" ? params.port : Number.NaN,
+          targetPort: typeof params.targetPort === "number" || typeof params.targetPort === "string" ? params.targetPort : void 0,
+          protocol: asOptionalString(params.protocol),
+          serviceType: asOptionalString(params.serviceType),
+          expectedUid: asOptionalString(params.expectedUid),
+          confirmed: params.confirmed
+        },
+        input.identityEpoch,
+        signal
+      );
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "mutations.runCronJobNow": {
+      const context = resolveContext(params, input, snapshot);
+      const resource = asResourceRef(params.resource);
+      if (!context || !resource) {
+        return errorResponse("INVALID_PARAMS", "mutations.runCronJobNow requires context and resource.", void 0, epoch);
+      }
+      const res = await deps.resourceMutations.runCronJobNow(
+        snapshot,
+        {
+          context,
+          resource,
+          jobName: asOptionalString(params.jobName),
+          expectedUid: asOptionalString(params.expectedUid),
+          confirmed: params.confirmed
+        },
+        input.identityEpoch,
+        signal
+      );
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "mutations.addConfigKey": {
+      const context = resolveContext(params, input, snapshot);
+      const kind = params.kind === "Secret" ? "Secret" : params.kind === "ConfigMap" ? "ConfigMap" : void 0;
+      if (!context || !kind) {
+        return errorResponse(
+          "INVALID_PARAMS",
+          "mutations.addConfigKey requires context and kind (ConfigMap|Secret).",
+          void 0,
+          epoch
+        );
+      }
+      const res = await deps.resourceMutations.addConfigKey(
+        snapshot,
+        {
+          context,
+          kind,
+          name: typeof params.name === "string" ? params.name : "",
+          namespace: asOptionalString(params.namespace) ?? input.namespace ?? snapshot.activeNamespace ?? "default",
+          key: typeof params.key === "string" ? params.key : "",
+          value: typeof params.value === "string" ? params.value : "",
+          allowOverwrite: params.allowOverwrite === true,
+          expectedUid: asOptionalString(params.expectedUid),
+          expectedResourceVersion: asOptionalString(params.expectedResourceVersion),
+          confirmed: params.confirmed
+        },
+        input.identityEpoch,
+        signal
+      );
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "mutations.deleteConfigKey": {
+      const context = resolveContext(params, input, snapshot);
+      const kind = params.kind === "Secret" ? "Secret" : params.kind === "ConfigMap" ? "ConfigMap" : void 0;
+      if (!context || !kind) {
+        return errorResponse(
+          "INVALID_PARAMS",
+          "mutations.deleteConfigKey requires context and kind (ConfigMap|Secret).",
+          void 0,
+          epoch
+        );
+      }
+      const res = await deps.resourceMutations.deleteConfigKey(
+        snapshot,
+        {
+          context,
+          kind,
+          name: typeof params.name === "string" ? params.name : "",
+          namespace: asOptionalString(params.namespace) ?? input.namespace ?? snapshot.activeNamespace ?? "default",
+          key: typeof params.key === "string" ? params.key : "",
+          confirmName: typeof params.confirmName === "string" ? params.confirmName : "",
+          expectedUid: asOptionalString(params.expectedUid),
+          expectedResourceVersion: asOptionalString(params.expectedResourceVersion)
+        },
+        input.identityEpoch,
+        signal
+      );
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "mutations.deleteNamespace": {
+      const context = resolveContext(params, input, snapshot);
+      if (!context) {
+        return errorResponse("INVALID_PARAMS", "mutations.deleteNamespace requires context.", void 0, epoch);
+      }
+      const res = await deps.resourceMutations.deleteNamespace(
+        snapshot,
+        {
+          context,
+          name: typeof params.name === "string" ? params.name : "",
+          confirmName: typeof params.confirmName === "string" ? params.confirmName : "",
+          expectedUid: asOptionalString(params.expectedUid)
+        },
+        input.identityEpoch,
+        signal
+      );
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "kubeconfig.setPaths": {
+      const paths = Array.isArray(params.paths) ? params.paths : void 0;
+      if (!paths) {
+        return errorResponse("INVALID_PARAMS", "kubeconfig.setPaths requires paths: string[].", void 0, epoch);
+      }
+      const res = await deps.kubeconfigMutations.setKubeconfigPaths({ paths });
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "kubeconfig.useContext": {
+      const contextName = typeof params.contextName === "string" ? params.contextName : "";
+      const res = await deps.kubeconfigMutations.useContext(
+        snapshot,
+        { contextName },
+        input.identityEpoch
+      );
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "kubeconfig.useNamespace": {
+      const context = resolveContext(params, input, snapshot);
+      const namespace = typeof params.namespace === "string" ? params.namespace : "";
+      const res = await deps.kubeconfigMutations.useNamespace(
+        snapshot,
+        { context, namespace },
+        input.identityEpoch
+      );
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "kubeconfig.planDeleteContext": {
+      const contextName = typeof params.contextName === "string" ? params.contextName : "";
+      if (!contextName.trim()) {
+        return errorResponse(
+          "INVALID_PARAMS",
+          "kubeconfig.planDeleteContext requires contextName.",
+          void 0,
+          epoch
+        );
+      }
+      const plan = deps.kubeconfigMutations.planDeleteContext(snapshot, contextName);
+      return okResponse(plan, deps.getSnapshot().identityEpoch);
+    }
+    case "kubeconfig.deleteContext": {
+      const res = await deps.kubeconfigMutations.deleteContext(
+        snapshot,
+        {
+          contextName: typeof params.contextName === "string" ? params.contextName : "",
+          confirmName: typeof params.confirmName === "string" ? params.confirmName : "",
+          deleteUnusedCluster: params.deleteUnusedCluster === true,
+          deleteUnusedUser: params.deleteUnusedUser === true
+        },
+        input.identityEpoch
+      );
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "kubeconfig.merge": {
+      const res = await deps.kubeconfigMutations.mergeIntoKubeconfig(
+        snapshot,
+        {
+          yaml: asOptionalString(params.yaml),
+          uploadId: asOptionalString(params.uploadId),
+          targetPath: asOptionalString(params.targetPath),
+          overwriteConflicts: params.overwriteConflicts === true,
+          confirmed: params.confirmed
+        },
+        input.identityEpoch
+      );
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    case "kubeconfig.save": {
+      const res = await deps.kubeconfigMutations.saveKubeconfig(
+        snapshot,
+        {
+          yaml: asOptionalString(params.yaml),
+          uploadId: asOptionalString(params.uploadId),
+          targetPath: typeof params.targetPath === "string" ? params.targetPath : "",
+          expectedMtimeMs: typeof params.expectedMtimeMs === "number" ? params.expectedMtimeMs : void 0,
+          allowOverwrite: params.allowOverwrite === true,
+          confirmed: params.confirmed
+        },
+        input.identityEpoch
+      );
+      return okResponse(res, deps.getSnapshot().identityEpoch);
+    }
+    default:
+      return null;
+  }
+}
+
+// src/worker/mutations/kubeconfig-mutations.ts
+var import_yaml4 = __toESM(require_dist(), 1);
+import { createHash, randomBytes as randomBytes3 } from "node:crypto";
+import { chmod, lstat as lstat2, open, readFile as readFile4, realpath as realpath2, rename, stat as stat3, unlink } from "node:fs/promises";
+import { homedir as homedir2 } from "node:os";
+import path5 from "node:path";
+
+// src/worker/mutations/staging.ts
+var import_yaml3 = __toESM(require_dist(), 1);
+import { lstat, readFile as readFile3, realpath, stat as stat2 } from "node:fs/promises";
+import path4 from "node:path";
+var MAX_STAGED_TOTAL_BYTES = 16 * 1024 * 1024;
+var STAGED_UPLOAD_TTL_MS = 2 * 60 * 1e3;
+var MAX_STAGED_CHUNKS = 512;
+var MAX_MULTI_DOCUMENTS = 16;
+var MAX_SINGLE_DOC_BYTES = 1 * 1024 * 1024;
+var MAX_LOCAL_MANIFEST_FILE_BYTES = MAX_MULTI_DOCUMENTS * MAX_SINGLE_DOC_BYTES;
+var UPLOAD_ID_RE = /^[A-Za-z0-9_-]{4,64}$/;
+var PayloadStagingStore = class {
+  maxChunkBytes;
+  maxTotalBytes;
+  ttlMs;
+  now;
+  entries = /* @__PURE__ */ new Map();
+  currentTotalBytes = 0;
+  constructor(options = {}) {
+    this.maxChunkBytes = options.maxChunkBytes ?? MAX_UPLOAD_CHUNK_BYTES;
+    this.maxTotalBytes = options.maxTotalBytes ?? MAX_STAGED_TOTAL_BYTES;
+    this.ttlMs = options.ttlMs ?? STAGED_UPLOAD_TTL_MS;
+    this.now = options.now ?? (() => Date.now());
+  }
+  uploadChunk(req) {
+    this.pruneExpired();
+    if (typeof req.uploadId !== "string" || !UPLOAD_ID_RE.test(req.uploadId)) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        "uploadId must be 4-64 alphanumeric/underscore/hyphen characters.",
+        400
+      );
+    }
+    if (typeof req.totalChunks !== "number" || !Number.isInteger(req.totalChunks) || req.totalChunks < 1 || req.totalChunks > MAX_STAGED_CHUNKS) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        `totalChunks must be an integer between 1 and ${MAX_STAGED_CHUNKS}.`,
+        400
+      );
+    }
+    if (typeof req.chunkIndex !== "number" || !Number.isInteger(req.chunkIndex) || req.chunkIndex < 0 || req.chunkIndex >= req.totalChunks) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        `chunkIndex must be an integer in [0, ${req.totalChunks - 1}].`,
+        400
+      );
+    }
+    if (typeof req.chunk !== "string") {
+      throw new K8sTransportError("INVALID_PARAMS", "chunk must be a UTF-8 string.", 400);
+    }
+    const chunkBytes = Buffer.byteLength(req.chunk, "utf8");
+    if (chunkBytes > this.maxChunkBytes) {
+      throw new K8sTransportError(
+        "TOO_LARGE",
+        `Upload chunk (${chunkBytes} bytes) exceeds the ${this.maxChunkBytes}-byte per-chunk limit.`,
+        413,
+        { bytes: chunkBytes, limit: this.maxChunkBytes }
+      );
+    }
+    let entry = this.entries.get(req.uploadId);
+    if (!entry) {
+      entry = {
+        uploadId: req.uploadId,
+        totalChunks: req.totalChunks,
+        chunks: /* @__PURE__ */ new Map(),
+        totalBytes: 0,
+        expiresAt: this.now() + this.ttlMs
+      };
+      this.entries.set(req.uploadId, entry);
+    } else if (entry.totalChunks !== req.totalChunks) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        `totalChunks mismatch for upload "${req.uploadId}" (expected ${entry.totalChunks}, got ${req.totalChunks}).`,
+        400
+      );
+    }
+    const prevChunk = entry.chunks.get(req.chunkIndex);
+    const prevBytes = prevChunk !== void 0 ? Buffer.byteLength(prevChunk, "utf8") : 0;
+    const deltaBytes = chunkBytes - prevBytes;
+    if (this.currentTotalBytes + deltaBytes > this.maxTotalBytes) {
+      throw new K8sTransportError(
+        "TOO_LARGE",
+        `Staged upload buffer would exceed the ${Math.floor(this.maxTotalBytes / (1024 * 1024))} MiB total staging cap.`,
+        413,
+        { limit: this.maxTotalBytes }
+      );
+    }
+    entry.chunks.set(req.chunkIndex, req.chunk);
+    entry.totalBytes += deltaBytes;
+    this.currentTotalBytes += deltaBytes;
+    entry.expiresAt = this.now() + this.ttlMs;
+    return {
+      uploadId: entry.uploadId,
+      receivedChunks: entry.chunks.size,
+      totalChunks: entry.totalChunks,
+      complete: entry.chunks.size === entry.totalChunks,
+      totalBytes: entry.totalBytes
+    };
+  }
+  peek(uploadId) {
+    return this.assemble(uploadId, false);
+  }
+  consume(uploadId) {
+    return this.assemble(uploadId, true);
+  }
+  delete(uploadId) {
+    const entry = this.entries.get(uploadId);
+    if (!entry) return false;
+    this.currentTotalBytes = Math.max(0, this.currentTotalBytes - entry.totalBytes);
+    this.entries.delete(uploadId);
+    return true;
+  }
+  clear() {
+    this.entries.clear();
+    this.currentTotalBytes = 0;
+  }
+  getStats() {
+    this.pruneExpired();
+    return { count: this.entries.size, totalBytes: this.currentTotalBytes };
+  }
+  assemble(uploadId, removeAfter) {
+    this.pruneExpired();
+    const entry = this.entries.get(uploadId);
+    if (!entry) {
+      throw new K8sTransportError(
+        "EXPIRED",
+        `Staged upload "${uploadId}" was not found or has expired. Re-upload and retry.`,
+        410
+      );
+    }
+    if (entry.chunks.size !== entry.totalChunks) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        `Staged upload "${uploadId}" is incomplete (${entry.chunks.size}/${entry.totalChunks} chunks received).`,
+        400
+      );
+    }
+    const parts = [];
+    for (let i = 0; i < entry.totalChunks; i += 1) {
+      const part = entry.chunks.get(i);
+      if (part === void 0) {
+        throw new K8sTransportError(
+          "INVALID_PARAMS",
+          `Staged upload "${uploadId}" is missing chunk index ${i}.`,
+          400
+        );
+      }
+      parts.push(part);
+    }
+    if (removeAfter) {
+      this.currentTotalBytes = Math.max(0, this.currentTotalBytes - entry.totalBytes);
+      this.entries.delete(uploadId);
+    } else {
+      entry.expiresAt = this.now() + this.ttlMs;
+    }
+    return parts.join("");
+  }
+  pruneExpired() {
+    const nowMs = this.now();
+    for (const [id, entry] of this.entries.entries()) {
+      if (entry.expiresAt <= nowMs) {
+        this.currentTotalBytes = Math.max(0, this.currentTotalBytes - entry.totalBytes);
+        this.entries.delete(id);
+      }
+    }
+  }
+};
+async function validateAndReadLocalManifestFile(rawFilePath) {
+  if (typeof rawFilePath !== "string" || rawFilePath.trim().length === 0 || rawFilePath.includes("\0")) {
+    throw new K8sTransportError("INVALID_PARAMS", "Manifest file path must be a valid non-empty path.", 400);
+  }
+  const candidate = path4.resolve(rawFilePath.trim());
+  try {
+    await lstat(candidate);
+  } catch (err) {
+    throw new K8sTransportError(
+      "NOT_FOUND",
+      `Manifest file not found: ${candidate} (${redactErrorMessage(err)})`,
+      404
+    );
+  }
+  let resolvedPath;
+  try {
+    resolvedPath = await realpath(candidate);
+  } catch (err) {
+    throw new K8sTransportError(
+      "INVALID_PARAMS",
+      `Unable to resolve real path for "${candidate}" (dangling symlink or inaccessible target): ${redactErrorMessage(err)}`,
+      400
+    );
+  }
+  const targetInfo = await stat2(resolvedPath);
+  if (!targetInfo.isFile()) {
+    throw new K8sTransportError(
+      "INVALID_PARAMS",
+      `Manifest path "${resolvedPath}" must resolve to a regular file.`,
+      400
+    );
+  }
+  if (targetInfo.size > MAX_LOCAL_MANIFEST_FILE_BYTES) {
+    throw new K8sTransportError(
+      "TOO_LARGE",
+      `Manifest file "${resolvedPath}" (${targetInfo.size} bytes) exceeds the ${Math.floor(
+        MAX_LOCAL_MANIFEST_FILE_BYTES / (1024 * 1024)
+      )} MiB safety limit.`,
+      413,
+      { bytes: targetInfo.size, limit: MAX_LOCAL_MANIFEST_FILE_BYTES }
+    );
+  }
+  const text = await readFile3(resolvedPath, "utf8");
+  return {
+    resolvedPath,
+    text,
+    byteLength: Buffer.byteLength(text, "utf8")
+  };
+}
+async function resolvePayloadInput(staging, input, options = {}) {
+  const hasUpload = typeof input.uploadId === "string" && input.uploadId.trim().length > 0;
+  const hasFile = typeof input.filePath === "string" && input.filePath.trim().length > 0;
+  const hasYaml = typeof input.yaml === "string" && input.yaml.trim().length > 0;
+  if (hasUpload) {
+    const id = input.uploadId.trim();
+    const text = options.consumeUpload === false ? staging.peek(id) : staging.consume(id);
+    return { source: "upload", text };
+  }
+  if (hasFile) {
+    if (options.allowFilePath === false) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        "filePath is not accepted for this operation; supply inline yaml or uploadId.",
+        400
+      );
+    }
+    const file = await validateAndReadLocalManifestFile(input.filePath);
+    return { source: "file", text: file.text, filePath: file.resolvedPath };
+  }
+  if (hasYaml) {
+    return { source: "inline", text: input.yaml };
+  }
+  throw new K8sTransportError(
+    "INVALID_PARAMS",
+    "Provide manifest YAML content, a staged uploadId, or a local filePath.",
+    400
+  );
+}
+function parseMultiDocManifests(rawText, defaultNamespace) {
+  const warnings = [];
+  const yamlDocs = (0, import_yaml3.parseAllDocuments)(rawText, { prettyErrors: true });
+  const nonEmptyDocs = yamlDocs.filter((doc) => doc.contents !== null || doc.errors.length > 0);
+  if (nonEmptyDocs.length === 0) {
+    throw new K8sTransportError("INVALID_PARAMS", "No Kubernetes manifest documents found in input.", 400);
+  }
+  if (nonEmptyDocs.length > MAX_MULTI_DOCUMENTS) {
+    throw new K8sTransportError(
+      "TOO_LARGE",
+      `Input contains ${nonEmptyDocs.length} documents, exceeding the maximum of ${MAX_MULTI_DOCUMENTS} documents per batch.`,
+      413,
+      { count: nonEmptyDocs.length, limit: MAX_MULTI_DOCUMENTS }
+    );
+  }
+  const parsedDocs = [];
+  for (let i = 0; i < nonEmptyDocs.length; i += 1) {
+    const doc = nonEmptyDocs[i];
+    const docText = String(doc);
+    const byteLength = Buffer.byteLength(docText, "utf8");
+    if (byteLength > MAX_SINGLE_DOC_BYTES) {
+      throw new K8sTransportError(
+        "TOO_LARGE",
+        `Document #${i + 1} (${byteLength} bytes) exceeds the 1 MiB per-document limit.`,
+        413,
+        { index: i, bytes: byteLength, limit: MAX_SINGLE_DOC_BYTES }
+      );
+    }
+    if (doc.errors.length > 0) {
+      parsedDocs.push({
+        index: i,
+        rawText: docText,
+        byteLength,
+        apiVersion: "",
+        kind: "",
+        name: "",
+        namespaced: true,
+        valid: false,
+        error: `YAML syntax error: ${doc.errors[0]?.message ?? "invalid YAML"}`
+      });
+      continue;
+    }
+    let jsVal;
+    try {
+      jsVal = doc.toJS();
+    } catch (err) {
+      parsedDocs.push({
+        index: i,
+        rawText: docText,
+        byteLength,
+        apiVersion: "",
+        kind: "",
+        name: "",
+        namespaced: true,
+        valid: false,
+        error: `YAML conversion failed: ${redactErrorMessage(err)}`
+      });
+      continue;
+    }
+    if (!isRecord2(jsVal)) {
+      parsedDocs.push({
+        index: i,
+        rawText: docText,
+        byteLength,
+        apiVersion: "",
+        kind: "",
+        name: "",
+        namespaced: true,
+        valid: false,
+        error: "Document root must be a YAML/JSON mapping object."
+      });
+      continue;
+    }
+    const apiVersion = typeof jsVal.apiVersion === "string" ? jsVal.apiVersion.trim() : "";
+    const kind = typeof jsVal.kind === "string" ? jsVal.kind.trim() : "";
+    const meta = getMetadata(jsVal);
+    const name = typeof meta.name === "string" ? meta.name.trim() : "";
+    const generateName = isRecord2(jsVal.metadata) && typeof jsVal.metadata.generateName === "string" ? jsVal.metadata.generateName.trim() : "";
+    if (!apiVersion || !kind) {
+      parsedDocs.push({
+        index: i,
+        rawText: docText,
+        byteLength,
+        object: jsVal,
+        apiVersion,
+        kind,
+        name,
+        namespace: meta.namespace,
+        namespaced: true,
+        valid: false,
+        error: 'Manifest requires both "apiVersion" and "kind".'
+      });
+      continue;
+    }
+    if (!name && !generateName) {
+      parsedDocs.push({
+        index: i,
+        rawText: docText,
+        byteLength,
+        object: jsVal,
+        apiVersion,
+        kind,
+        name: "",
+        namespace: meta.namespace,
+        namespaced: true,
+        valid: false,
+        error: 'Manifest requires "metadata.name" (or "metadata.generateName" for Create).'
+      });
+      continue;
+    }
+    let gvr;
+    try {
+      gvr = resolveGvrFromManifest(apiVersion, kind);
+    } catch (err) {
+      parsedDocs.push({
+        index: i,
+        rawText: docText,
+        byteLength,
+        object: jsVal,
+        apiVersion,
+        kind,
+        name: name || generateName,
+        namespace: meta.namespace,
+        namespaced: true,
+        valid: false,
+        error: redactErrorMessage(err)
+      });
+      continue;
+    }
+    const resolvedNamespace = gvr.namespaced ? meta.namespace?.trim() || defaultNamespace || "default" : void 0;
+    if (!gvr.namespaced && meta.namespace) {
+      warnings.push(
+        `Document #${i + 1} (${kind}/${name}) is cluster-scoped; metadata.namespace "${meta.namespace}" will be ignored.`
+      );
+    }
+    parsedDocs.push({
+      index: i,
+      rawText: docText,
+      byteLength,
+      object: jsVal,
+      apiVersion,
+      kind,
+      name: name || generateName,
+      namespace: resolvedNamespace,
+      namespaced: gvr.namespaced,
+      gvr,
+      valid: true
+    });
+  }
+  return { documents: parsedDocs, warnings };
+}
+function buildMultiDocPreview(resolved, bundle) {
+  const documents = bundle.documents.map((doc) => ({
+    index: doc.index,
+    apiVersion: doc.apiVersion,
+    kind: doc.kind,
+    name: doc.name,
+    namespace: doc.namespace,
+    namespaced: doc.namespaced,
+    valid: doc.valid,
+    ...doc.error ? { error: doc.error } : {},
+    byteLength: doc.byteLength
+  }));
+  const validCount = documents.filter((d) => d.valid).length;
+  return {
+    source: resolved.source,
+    ...resolved.filePath ? { filePath: resolved.filePath } : {},
+    totalDocuments: documents.length,
+    validCount,
+    invalidCount: documents.length - validCount,
+    documents,
+    warnings: bundle.warnings
+  };
+}
+
+// src/worker/mutations/write-gate.ts
+import { randomBytes as randomBytes2 } from "node:crypto";
+
+// src/shared/mutation-types.ts
+var WRITE_OPERATIONS = Object.freeze([
+  "mutations.uploadChunk",
+  "mutations.apply",
+  "mutations.create",
+  "mutations.delete",
+  "mutations.applyMultiDoc",
+  "mutations.createMultiDoc",
+  "mutations.deleteMultiDoc",
+  "mutations.scale",
+  "mutations.expose",
+  "mutations.runCronJobNow",
+  "mutations.addConfigKey",
+  "mutations.deleteConfigKey",
+  "mutations.deleteNamespace",
+  "kubeconfig.useContext",
+  "kubeconfig.useNamespace",
+  "kubeconfig.deleteContext",
+  "kubeconfig.merge",
+  "kubeconfig.save"
+]);
+var WRITE_OPERATION_SET = new Set(WRITE_OPERATIONS);
+function isWriteOperation(op) {
+  return WRITE_OPERATION_SET.has(op);
+}
+var SCALABLE_KINDS = /* @__PURE__ */ new Set([
+  "Deployment",
+  "StatefulSet",
+  "ReplicaSet",
+  "Job",
+  "ReplicationController"
+]);
+var EXPOSABLE_KINDS = /* @__PURE__ */ new Set([
+  "Deployment",
+  "Pod",
+  "Service"
+]);
+
+// src/worker/mutations/write-gate.ts
+async function verifyLiveTargetFreshness(transport, snapshot, contextName, itemPath, options = {}) {
+  const res = await transport.requestJson(snapshot, contextName, {
+    path: itemPath,
+    preferPartialMetadata: false,
+    signal: options.signal
+  });
+  const liveObject = isRecord2(res.data) ? res.data : {};
+  const meta = getMetadata(liveObject);
+  const label = options.targetLabel ?? itemPath;
+  if (options.expectedUid && meta.uid && meta.uid !== options.expectedUid) {
+    throw new K8sTransportError(
+      "RESOURCE_CHANGED",
+      `Target "${label}" was replaced in the cluster (UID changed). Reload before retrying.`,
+      409,
+      {
+        expectedUid: options.expectedUid,
+        liveUid: meta.uid,
+        liveResourceVersion: meta.resourceVersion
+      }
+    );
+  }
+  if (options.expectedResourceVersion && meta.resourceVersion && meta.resourceVersion !== options.expectedResourceVersion) {
+    throw new K8sTransportError(
+      "RESOURCE_CHANGED",
+      `Target "${label}" was modified in the cluster (resourceVersion ${options.expectedResourceVersion} -> ${meta.resourceVersion}). Reload before retrying.`,
+      409,
+      {
+        expectedResourceVersion: options.expectedResourceVersion,
+        liveResourceVersion: meta.resourceVersion,
+        liveUid: meta.uid
+      }
+    );
+  }
+  return {
+    liveObject,
+    uid: meta.uid,
+    resourceVersion: meta.resourceVersion
+  };
+}
+function extractSensitiveStringsFromObject(obj) {
+  const secrets = [];
+  const collect = (node, seen = /* @__PURE__ */ new WeakSet()) => {
+    if (!node || typeof node !== "object") return;
+    if (seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      for (const item of node) collect(item, seen);
+      return;
+    }
+    const rec = node;
+    if (rec.kind === "Secret") {
+      if (isRecord2(rec.data)) {
+        for (const v of Object.values(rec.data)) {
+          if (typeof v === "string" && v.length >= 6) {
+            secrets.push(v);
+            try {
+              const decoded = Buffer.from(v, "base64").toString("utf8");
+              if (decoded.length >= 6) secrets.push(decoded);
+            } catch {
+            }
+          }
+        }
+      }
+      if (isRecord2(rec.stringData)) {
+        for (const v of Object.values(rec.stringData)) {
+          if (typeof v === "string" && v.length >= 6) {
+            secrets.push(v);
+          }
+        }
+      }
+    }
+    for (const [k, v] of Object.entries(rec)) {
+      const lower = k.toLowerCase();
+      if (typeof v === "string" && v.length >= 6 && (lower === "token" || lower === "password" || lower === "client-key-data" || lower === "clientkeydata" || lower === "client-secret" || lower === "id-token" || lower === "refresh-token")) {
+        secrets.push(v);
+      } else if (typeof v === "object" && v !== null) {
+        collect(v, seen);
+      }
+    }
+  };
+  collect(obj);
+  return secrets;
+}
+var WriteGate = class {
+  isReadOnly;
+  getCurrentEpoch;
+  coordinator;
+  logger;
+  now;
+  confirmTokenTtlMs;
+  inFlight = /* @__PURE__ */ new Set();
+  confirmationTokens = /* @__PURE__ */ new Map();
+  constructor(options) {
+    this.isReadOnly = options.isReadOnly;
+    this.getCurrentEpoch = options.getCurrentEpoch;
+    this.coordinator = options.coordinator;
+    this.logger = options.logger;
+    this.now = options.now ?? (() => Date.now());
+    this.confirmTokenTtlMs = options.confirmTokenTtlMs ?? 12e4;
+  }
+  issueConfirmationToken(op, targetKey) {
+    this.pruneExpiredTokens();
+    const token = `cfm-${randomBytes2(16).toString("hex")}`;
+    this.confirmationTokens.set(token, {
+      op,
+      targetKey,
+      expiresAt: this.now() + this.confirmTokenTtlMs
+    });
+    return token;
+  }
+  verifyAndConsumeToken(token, op, targetKey) {
+    this.pruneExpiredTokens();
+    const entry = this.confirmationTokens.get(token);
+    if (!entry) return false;
+    if (entry.op !== op || entry.targetKey !== targetKey || entry.expiresAt <= this.now()) {
+      this.confirmationTokens.delete(token);
+      return false;
+    }
+    this.confirmationTokens.delete(token);
+    return true;
+  }
+  clearState() {
+    this.confirmationTokens.clear();
+  }
+  activeInFlightCount() {
+    return this.inFlight.size;
+  }
+  async execute(req) {
+    const startedAt = this.now();
+    const extraSecrets = req.extraSecrets ?? [];
+    if (!isWriteOperation(req.op)) {
+      throw new K8sTransportError(
+        "FORBIDDEN",
+        `Operation "${String(req.op)}" is not on the static write-operation allowlist.`,
+        403
+      );
+    }
+    if (this.isReadOnly()) {
+      this.auditLog("blocked-readonly", req.op, req.targetLabel, 0, extraSecrets);
+      throw new K8sTransportError(
+        "FORBIDDEN",
+        `Write operation "${req.op}" is blocked because Read-Only Mode is enabled.`,
+        403,
+        { op: req.op, readOnlyMode: true }
+      );
+    }
+    const currentEpoch = this.getCurrentEpoch();
+    const requireEpoch = req.requireEpoch !== false;
+    if (requireEpoch) {
+      if (!req.clientEpoch || req.clientEpoch !== currentEpoch) {
+        this.auditLog("blocked-epoch", req.op, req.targetLabel, 0, extraSecrets);
+        throw new K8sTransportError(
+          "EXPIRED",
+          "Client identityEpoch is missing or stale. Refresh explorer state before retrying.",
+          410,
+          { expectedEpoch: currentEpoch }
+        );
+      }
+    } else if (req.clientEpoch && req.clientEpoch !== currentEpoch) {
+      this.auditLog("blocked-epoch", req.op, req.targetLabel, 0, extraSecrets);
+      throw new K8sTransportError(
+        "EXPIRED",
+        "Client identityEpoch is stale. Refresh explorer state before retrying.",
+        410,
+        { expectedEpoch: currentEpoch }
+      );
+    }
+    if (req.requireConfirmName !== void 0) {
+      if (typeof req.confirmName !== "string" || req.confirmName !== req.requireConfirmName) {
+        throw new K8sTransportError(
+          "INVALID_PARAMS",
+          `Confirmation mismatch: type the exact target name "${req.requireConfirmName}" to confirm.`,
+          400,
+          { op: req.op }
+        );
+      }
+    }
+    if (req.requireConfirmedFlag && req.confirmed !== true) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        `Explicit user confirmation is required before executing "${req.op}".`,
+        400,
+        { op: req.op }
+      );
+    }
+    if (req.confirmationToken !== void 0) {
+      if (!this.verifyAndConsumeToken(req.confirmationToken, req.op, req.dedupeKey)) {
+        throw new K8sTransportError(
+          "EXPIRED",
+          "Confirmation token is invalid or has expired. Re-confirm the action.",
+          410,
+          { op: req.op }
+        );
+      }
+    }
+    if (req.validate) {
+      req.validate();
+    }
+    const fullKey = `${req.op}::${req.dedupeKey}`;
+    if (this.inFlight.has(fullKey)) {
+      this.auditLog("blocked-inflight", req.op, req.targetLabel, 0, extraSecrets);
+      throw new K8sTransportError(
+        "CONFLICT",
+        `An identical mutation (${req.op}) for "${req.targetLabel}" is already in progress.`,
+        409,
+        { op: req.op }
+      );
+    }
+    this.inFlight.add(fullKey);
+    try {
+      const result = await req.run();
+      if (req.invalidateScopes === "ALL") {
+        this.coordinator.clearAll();
+      } else if (Array.isArray(req.invalidateScopes)) {
+        for (const prefix of req.invalidateScopes) {
+          this.coordinator.invalidateScope(prefix);
+        }
+      }
+      const durationMs = Math.max(0, this.now() - startedAt);
+      this.auditLog("succeeded", req.op, req.targetLabel, durationMs, extraSecrets);
+      return result;
+    } catch (err) {
+      const durationMs = Math.max(0, this.now() - startedAt);
+      const sanitizedMsg = redactErrorMessage(err, extraSecrets);
+      this.auditLog("failed", req.op, req.targetLabel, durationMs, extraSecrets, sanitizedMsg);
+      if (err instanceof K8sTransportError) {
+        const safeDetails = err.details ? redactUnknown(sanitizeKubernetesObject(err.details), extraSecrets) : void 0;
+        throw new K8sTransportError(err.code, sanitizedMsg, err.statusCode, safeDetails);
+      }
+      throw new K8sTransportError("INTERNAL_ERROR", sanitizedMsg);
+    } finally {
+      this.inFlight.delete(fullKey);
+    }
+  }
+  pruneExpiredTokens() {
+    const nowMs = this.now();
+    for (const [token, entry] of this.confirmationTokens.entries()) {
+      if (entry.expiresAt <= nowMs) {
+        this.confirmationTokens.delete(token);
+      }
+    }
+  }
+  auditLog(outcome, op, targetLabel, durationMs, extraSecrets, errorMessage) {
+    const meta = redactUnknown(
+      {
+        op,
+        target: targetLabel,
+        outcome,
+        durationMs,
+        ...errorMessage ? { error: errorMessage } : {}
+      },
+      extraSecrets
+    );
+    if (outcome === "succeeded") {
+      this.logger.info("write-gate audit", meta);
+    } else if (outcome === "failed") {
+      this.logger.error("write-gate audit", meta);
+    } else {
+      this.logger.warn("write-gate audit", meta);
+    }
+  }
+};
+
+// src/worker/mutations/kubeconfig-mutations.ts
+var DNS_1123_LABEL_RE = /^[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?$/;
+function sha256Hex(content) {
+  return createHash("sha256").update(content).digest("hex");
+}
+function normalizeYamlDoc(obj) {
+  return (0, import_yaml4.stringify)(obj, { lineWidth: 0 });
+}
+function getNamedArray(doc, key) {
+  const raw = doc[key];
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(isRecord2);
+}
+function validateKubeconfigObject(raw, label) {
+  if (!isRecord2(raw)) {
+    throw new K8sTransportError("INVALID_PARAMS", `${label} must be a YAML/JSON object.`, 400);
+  }
+  const hasKubeKeys = "clusters" in raw || "contexts" in raw || "users" in raw || "current-context" in raw || raw.kind === "Config";
+  if (!hasKubeKeys) {
+    throw new K8sTransportError(
+      "INVALID_PARAMS",
+      `${label} does not appear to be a valid kubeconfig (missing clusters/contexts/users/kind: Config).`,
+      400
+    );
+  }
+  for (const field of ["clusters", "contexts", "users"]) {
+    if (field in raw && raw[field] !== void 0 && !Array.isArray(raw[field])) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        `${label} field "${field}" must be an array.`,
+        400
+      );
+    }
+  }
+  return raw;
+}
+function parseKubeconfigYamlOrThrow(rawText, label) {
+  if (!rawText.trim()) {
+    return {
+      apiVersion: "v1",
+      kind: "Config",
+      clusters: [],
+      contexts: [],
+      users: []
+    };
+  }
+  let parsed;
+  try {
+    parsed = (0, import_yaml4.parse)(rawText);
+  } catch (err) {
+    throw new K8sTransportError(
+      "INVALID_PARAMS",
+      `Failed to parse ${label}: ${redactErrorMessage(err)}`,
+      400
+    );
+  }
+  return validateKubeconfigObject(parsed, label);
+}
+var KubeconfigMutationService = class {
+  writeGate;
+  staging;
+  persistKubeconfigPaths;
+  onKubeconfigMutated;
+  homeDir;
+  fileLocks = /* @__PURE__ */ new Map();
+  constructor(options) {
+    this.writeGate = options.writeGate;
+    this.staging = options.staging;
+    this.persistKubeconfigPaths = options.persistKubeconfigPaths;
+    this.onKubeconfigMutated = options.onKubeconfigMutated;
+    this.homeDir = options.homeDir ?? homedir2();
+  }
+  /**
+   * Updates ONLY ordered kubeconfig file paths in settings (`settings.kubeconfigPath`).
+   * Never stores kubeconfig file contents.
+   */
+  async setKubeconfigPaths(req) {
+    if (!Array.isArray(req.paths)) {
+      throw new K8sTransportError("INVALID_PARAMS", "paths must be an array of file paths.", 400);
+    }
+    const seen = /* @__PURE__ */ new Set();
+    const normalized = [];
+    for (const raw of req.paths) {
+      if (typeof raw !== "string") {
+        throw new K8sTransportError("INVALID_PARAMS", "Each kubeconfig path must be a string.", 400);
+      }
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      if (trimmed.includes("\0") || trimmed.includes("\n") || trimmed.includes("\r")) {
+        throw new K8sTransportError(
+          "INVALID_PARAMS",
+          "Kubeconfig paths cannot contain NUL or newline characters (store file paths only, never file contents).",
+          400
+        );
+      }
+      if (/^(?:apiVersion:|kind:\s*Config|clusters:|contexts:|users:)/m.test(trimmed)) {
+        throw new K8sTransportError(
+          "INVALID_PARAMS",
+          "Kubeconfig settings store file paths only \u2014 never raw kubeconfig YAML contents.",
+          400
+        );
+      }
+      const resolved = path5.resolve(expandHomePath(trimmed, this.homeDir));
+      if (!seen.has(resolved)) {
+        seen.add(resolved);
+        normalized.push(resolved);
+      }
+    }
+    const joined = normalized.join(path5.delimiter);
+    const identityEpoch = await this.persistKubeconfigPaths(joined);
+    return {
+      kubeconfigPath: joined,
+      paths: normalized,
+      identityEpoch
+    };
+  }
+  /**
+   * Updates ONLY `current-context` in the first existing kubeconfig source file,
+   * verifies readback, rotates identityEpoch, and stops active streams.
+   */
+  async useContext(snapshot, req, clientEpoch) {
+    const contextName = typeof req.contextName === "string" ? req.contextName.trim() : "";
+    return this.writeGate.execute({
+      op: "kubeconfig.useContext",
+      clientEpoch,
+      dedupeKey: `useContext:${contextName}`,
+      targetLabel: `Use Context "${contextName}"`,
+      invalidateScopes: "ALL",
+      validate: () => {
+        if (!contextName) {
+          throw new K8sTransportError("INVALID_PARAMS", "contextName is required.", 400);
+        }
+        if (!snapshot.contexts.has(contextName)) {
+          throw new K8sTransportError(
+            "NOT_FOUND",
+            `Kubernetes context "${contextName}" was not found in active kubeconfig sources.`,
+            404
+          );
+        }
+        if (snapshot.existingSources.length === 0) {
+          throw new K8sTransportError(
+            "NOT_FOUND",
+            "No existing kubeconfig source file found to update current-context.",
+            404
+          );
+        }
+      },
+      run: async () => {
+        const targetFile = snapshot.existingSources[0];
+        const writeMeta = await this.withLockedAtomicUpdate(targetFile, {
+          mustExist: true,
+          transform: (doc) => {
+            doc["current-context"] = contextName;
+            return doc;
+          },
+          verifyReadback: (readDoc) => {
+            if (readDoc["current-context"] !== contextName) {
+              throw new Error(`Readback mismatch: current-context is "${String(readDoc["current-context"])}".`);
+            }
+          }
+        });
+        const nextSnapshot = await this.onKubeconfigMutated({ clearOverrides: true });
+        return {
+          action: "use-context",
+          changed: true,
+          targetPath: writeMeta.realTargetPath,
+          activeContext: nextSnapshot.activeContext,
+          activeNamespace: nextSnapshot.activeNamespace,
+          identityEpoch: nextSnapshot.identityEpoch,
+          mtimeMs: writeMeta.mtimeMs,
+          sha256: writeMeta.sha256,
+          message: `Switched current-context to "${contextName}".`
+        };
+      }
+    });
+  }
+  /**
+   * Updates ONLY the kubeconfig file defining the target context; returns no-op if already selected;
+   * verifies readback and rotates identityEpoch when changed.
+   */
+  async useNamespace(snapshot, req, clientEpoch) {
+    const contextName = typeof req.context === "string" ? req.context.trim() : "";
+    const namespace = typeof req.namespace === "string" ? req.namespace.trim() : "";
+    return this.writeGate.execute({
+      op: "kubeconfig.useNamespace",
+      clientEpoch,
+      dedupeKey: `useNamespace:${contextName}:${namespace}`,
+      targetLabel: `Use Namespace "${namespace}" on context "${contextName}"`,
+      invalidateScopes: "ALL",
+      validate: () => {
+        if (!contextName || !namespace) {
+          throw new K8sTransportError("INVALID_PARAMS", "context and namespace are required.", 400);
+        }
+        if (!DNS_1123_LABEL_RE.test(namespace)) {
+          throw new K8sTransportError(
+            "INVALID_PARAMS",
+            `Invalid namespace name "${namespace}".`,
+            400
+          );
+        }
+        if (!snapshot.contexts.has(contextName)) {
+          throw new K8sTransportError(
+            "NOT_FOUND",
+            `Context "${contextName}" was not found in kubeconfig.`,
+            404
+          );
+        }
+      },
+      run: async () => {
+        const ctxEntry = snapshot.contexts.get(contextName);
+        const currentEffective = (snapshot.activeContext === contextName ? snapshot.activeNamespace : void 0) ?? ctxEntry.namespace ?? "default";
+        if (currentEffective === namespace && (ctxEntry.namespace === namespace || !ctxEntry.namespace && namespace === "default")) {
+          return {
+            action: "use-namespace",
+            changed: false,
+            noOp: true,
+            targetPath: ctxEntry.sourcePath,
+            activeContext: snapshot.activeContext,
+            activeNamespace: currentEffective,
+            identityEpoch: snapshot.identityEpoch,
+            message: `Namespace "${namespace}" is already selected for context "${contextName}".`
+          };
+        }
+        const writeMeta = await this.withLockedAtomicUpdate(ctxEntry.sourcePath, {
+          mustExist: true,
+          transform: (doc) => {
+            const contexts = getNamedArray(doc, "contexts");
+            const match = contexts.find((c) => c.name === contextName);
+            if (!match) {
+              throw new K8sTransportError(
+                "NOT_FOUND",
+                `Context "${contextName}" was not found in defining file "${ctxEntry.sourcePath}".`,
+                404
+              );
+            }
+            const inner = isRecord2(match.context) ? { ...match.context } : {};
+            inner.namespace = namespace;
+            match.context = inner;
+            doc.contexts = contexts;
+            return doc;
+          },
+          verifyReadback: (readDoc) => {
+            const contexts = getNamedArray(readDoc, "contexts");
+            const match = contexts.find((c) => c.name === contextName);
+            const inner = match && isRecord2(match.context) ? match.context : void 0;
+            if (!inner || inner.namespace !== namespace) {
+              throw new Error(`Readback mismatch: context "${contextName}" namespace was not updated.`);
+            }
+          }
+        });
+        const nextSnapshot = await this.onKubeconfigMutated({ clearOverrides: true });
+        return {
+          action: "use-namespace",
+          changed: true,
+          noOp: false,
+          targetPath: writeMeta.realTargetPath,
+          activeContext: nextSnapshot.activeContext,
+          activeNamespace: nextSnapshot.activeNamespace,
+          identityEpoch: nextSnapshot.identityEpoch,
+          mtimeMs: writeMeta.mtimeMs,
+          sha256: writeMeta.sha256,
+          message: `Switched namespace for context "${contextName}" to "${namespace}".`
+        };
+      }
+    });
+  }
+  /**
+   * Read-only dependency check before Delete Context: inspects all contexts across merged
+   * kubeconfig sources to identify shared cluster and user references.
+   */
+  planDeleteContext(snapshot, contextName) {
+    const trimmed = contextName.trim();
+    const target = snapshot.contexts.get(trimmed);
+    if (!target) {
+      throw new K8sTransportError(
+        "NOT_FOUND",
+        `Context "${trimmed}" was not found in kubeconfig.`,
+        404
+      );
+    }
+    const clusterSharedBy = [];
+    const userSharedBy = [];
+    for (const other of snapshot.contexts.values()) {
+      if (other.name === target.name) continue;
+      if (target.cluster && other.cluster === target.cluster) {
+        clusterSharedBy.push(other.name);
+      }
+      if (target.user && other.user === target.user) {
+        userSharedBy.push(other.name);
+      }
+    }
+    const warnings = [];
+    const isCurrentContext = snapshot.activeContext === target.name || snapshot.currentContext === target.name;
+    if (isCurrentContext) {
+      warnings.push(`"${target.name}" is the active current-context; deleting it will clear current-context.`);
+    }
+    if (clusterSharedBy.length > 0) {
+      warnings.push(
+        `Cluster "${target.cluster}" is shared by ${clusterSharedBy.join(", ")} and will be preserved.`
+      );
+    }
+    if (userSharedBy.length > 0) {
+      warnings.push(
+        `User "${target.user}" is shared by ${userSharedBy.join(", ")} and will be preserved.`
+      );
+    }
+    return {
+      contextName: target.name,
+      sourcePath: target.sourcePath,
+      clusterName: target.cluster || void 0,
+      userName: target.user || void 0,
+      clusterSharedBy,
+      userSharedBy,
+      canDeleteCluster: Boolean(target.cluster) && clusterSharedBy.length === 0,
+      canDeleteUser: Boolean(target.user) && userSharedBy.length === 0,
+      isCurrentContext,
+      warnings
+    };
+  }
+  async deleteContext(snapshot, req, clientEpoch) {
+    const contextName = typeof req.contextName === "string" ? req.contextName.trim() : "";
+    return this.writeGate.execute({
+      op: "kubeconfig.deleteContext",
+      clientEpoch,
+      dedupeKey: `deleteContext:${contextName}`,
+      targetLabel: `Delete Context "${contextName}"`,
+      requireConfirmName: contextName,
+      confirmName: req.confirmName,
+      invalidateScopes: "ALL",
+      validate: () => {
+        if (!contextName) {
+          throw new K8sTransportError("INVALID_PARAMS", "contextName is required.", 400);
+        }
+        if (!snapshot.contexts.has(contextName)) {
+          throw new K8sTransportError(
+            "NOT_FOUND",
+            `Context "${contextName}" was not found in kubeconfig.`,
+            404
+          );
+        }
+      },
+      run: async () => {
+        const plan = this.planDeleteContext(snapshot, contextName);
+        const warnings = [];
+        const shouldDeleteCluster = Boolean(req.deleteUnusedCluster) && plan.canDeleteCluster;
+        const shouldDeleteUser = Boolean(req.deleteUnusedUser) && plan.canDeleteUser;
+        if (req.deleteUnusedCluster && !plan.canDeleteCluster && plan.clusterName) {
+          warnings.push(
+            `Preserved cluster "${plan.clusterName}" because it is referenced by: ${plan.clusterSharedBy.join(", ")}.`
+          );
+        }
+        if (req.deleteUnusedUser && !plan.canDeleteUser && plan.userName) {
+          warnings.push(
+            `Preserved user "${plan.userName}" because it is referenced by: ${plan.userSharedBy.join(", ")}.`
+          );
+        }
+        const writeMeta = await this.withLockedAtomicUpdate(plan.sourcePath, {
+          mustExist: true,
+          transform: (doc) => {
+            doc.contexts = getNamedArray(doc, "contexts").filter((c) => c.name !== contextName);
+            if (doc["current-context"] === contextName) {
+              doc["current-context"] = "";
+            }
+            if (shouldDeleteCluster && plan.clusterName) {
+              doc.clusters = getNamedArray(doc, "clusters").filter((c) => c.name !== plan.clusterName);
+            }
+            if (shouldDeleteUser && plan.userName) {
+              doc.users = getNamedArray(doc, "users").filter((u) => u.name !== plan.userName);
+            }
+            return doc;
+          },
+          verifyReadback: (readDoc) => {
+            const remaining = getNamedArray(readDoc, "contexts");
+            if (remaining.some((c) => c.name === contextName)) {
+              throw new Error(`Readback mismatch: context "${contextName}" still present.`);
+            }
+          }
+        });
+        const primarySource = snapshot.existingSources[0];
+        if (primarySource && path5.resolve(primarySource) !== path5.resolve(plan.sourcePath)) {
+          await this.withLockedAtomicUpdate(primarySource, {
+            mustExist: true,
+            transform: (doc) => {
+              if (doc["current-context"] === contextName) {
+                doc["current-context"] = "";
+              }
+              return doc;
+            },
+            verifyReadback: (readDoc) => {
+              if (readDoc["current-context"] === contextName) {
+                throw new Error("Readback mismatch: primary current-context was not cleared.");
+              }
+            }
+          });
+        }
+        const nextSnapshot = await this.onKubeconfigMutated({ clearOverrides: true });
+        return {
+          action: "delete-context",
+          changed: true,
+          targetPath: writeMeta.realTargetPath,
+          activeContext: nextSnapshot.activeContext,
+          activeNamespace: nextSnapshot.activeNamespace,
+          identityEpoch: nextSnapshot.identityEpoch,
+          mtimeMs: writeMeta.mtimeMs,
+          sha256: writeMeta.sha256,
+          ...warnings.length > 0 ? { warnings } : {},
+          message: `Deleted context "${contextName}".`
+        };
+      }
+    });
+  }
+  async mergeIntoKubeconfig(snapshot, req, clientEpoch) {
+    const resolvedInput = await resolvePayloadInput(this.staging, req, {
+      consumeUpload: true,
+      allowFilePath: false
+    });
+    const incomingDoc = parseKubeconfigYamlOrThrow(resolvedInput.text, "Incoming kubeconfig");
+    const extraSecrets = extractSensitiveStringsFromObject(incomingDoc);
+    const rawTargetPath = req.targetPath?.trim() || snapshot.existingSources[0] || snapshot.candidatePaths[0] || "";
+    return this.writeGate.execute({
+      op: "kubeconfig.merge",
+      clientEpoch,
+      dedupeKey: `merge:${rawTargetPath}`,
+      targetLabel: `Merge kubeconfig into ${rawTargetPath}`,
+      requireConfirmedFlag: true,
+      confirmed: req.confirmed,
+      invalidateScopes: "ALL",
+      extraSecrets,
+      validate: () => {
+        if (!rawTargetPath || rawTargetPath.includes("\0")) {
+          throw new K8sTransportError("INVALID_PARAMS", "Target kubeconfig path could not be resolved.", 400);
+        }
+      },
+      run: async () => {
+        const resolvedTarget = path5.resolve(expandHomePath(rawTargetPath, this.homeDir));
+        const addedContexts = [];
+        const addedClusters = [];
+        const addedUsers = [];
+        const writeMeta = await this.withLockedAtomicUpdate(resolvedTarget, {
+          mustExist: false,
+          extraSecrets,
+          transform: (existingDoc) => {
+            const mergeSection = (section, addedOut) => {
+              const baseItems = getNamedArray(existingDoc, section);
+              const incomingItems = getNamedArray(incomingDoc, section);
+              const conflicts = [];
+              for (const inc of incomingItems) {
+                const name = typeof inc.name === "string" ? inc.name.trim() : "";
+                if (!name) continue;
+                const existingIdx = baseItems.findIndex((item) => item.name === name);
+                if (existingIdx >= 0) {
+                  if (req.overwriteConflicts === true) {
+                    baseItems[existingIdx] = inc;
+                    addedOut.push(name);
+                  } else {
+                    conflicts.push(name);
+                  }
+                } else {
+                  baseItems.push(inc);
+                  addedOut.push(name);
+                }
+              }
+              existingDoc[section] = baseItems;
+              return conflicts;
+            };
+            const clusterConflicts = mergeSection("clusters", addedClusters);
+            const userConflicts = mergeSection("users", addedUsers);
+            const contextConflicts = mergeSection("contexts", addedContexts);
+            if (clusterConflicts.length > 0 || userConflicts.length > 0 || contextConflicts.length > 0) {
+              throw new K8sTransportError(
+                "CONFLICT",
+                `Kubeconfig merge conflict: existing entries would be overwritten (${[
+                  ...contextConflicts.map((n) => `context:${n}`),
+                  ...clusterConflicts.map((n) => `cluster:${n}`),
+                  ...userConflicts.map((n) => `user:${n}`)
+                ].join(", ")}). Enable overwrite to replace them.`,
+                409,
+                {
+                  conflicts: {
+                    contexts: contextConflicts,
+                    clusters: clusterConflicts,
+                    users: userConflicts
+                  }
+                }
+              );
+            }
+            if ((!existingDoc["current-context"] || String(existingDoc["current-context"]).trim() === "") && typeof incomingDoc["current-context"] === "string" && incomingDoc["current-context"].trim().length > 0) {
+              existingDoc["current-context"] = incomingDoc["current-context"].trim();
+            }
+            existingDoc.apiVersion = existingDoc.apiVersion ?? "v1";
+            existingDoc.kind = existingDoc.kind ?? "Config";
+            return existingDoc;
+          },
+          verifyReadback: (readDoc) => {
+            const readCtxNames = new Set(getNamedArray(readDoc, "contexts").map((c) => String(c.name ?? "")));
+            for (const ctxName of addedContexts) {
+              if (!readCtxNames.has(ctxName)) {
+                throw new Error(`Readback mismatch: merged context "${ctxName}" missing.`);
+              }
+            }
+          }
+        });
+        const nextSnapshot = await this.onKubeconfigMutated({ clearOverrides: false });
+        return {
+          action: "merge",
+          changed: true,
+          targetPath: writeMeta.realTargetPath,
+          activeContext: nextSnapshot.activeContext,
+          activeNamespace: nextSnapshot.activeNamespace,
+          identityEpoch: nextSnapshot.identityEpoch,
+          mtimeMs: writeMeta.mtimeMs,
+          sha256: writeMeta.sha256,
+          addedContexts,
+          addedClusters,
+          addedUsers,
+          message: `Merged ${addedContexts.length} context(s), ${addedClusters.length} cluster(s), and ${addedUsers.length} user(s) into "${writeMeta.realTargetPath}".`
+        };
+      }
+    });
+  }
+  async saveKubeconfig(snapshot, req, clientEpoch) {
+    const resolvedInput = await resolvePayloadInput(this.staging, req, {
+      consumeUpload: true,
+      allowFilePath: false
+    });
+    const parsedDoc = parseKubeconfigYamlOrThrow(resolvedInput.text, "Kubeconfig");
+    const extraSecrets = extractSensitiveStringsFromObject(parsedDoc);
+    const rawTarget = typeof req.targetPath === "string" ? req.targetPath.trim() : "";
+    return this.writeGate.execute({
+      op: "kubeconfig.save",
+      clientEpoch,
+      dedupeKey: `save:${rawTarget}`,
+      targetLabel: `Save kubeconfig to ${rawTarget}`,
+      requireConfirmedFlag: true,
+      confirmed: req.confirmed,
+      invalidateScopes: "ALL",
+      extraSecrets,
+      validate: () => {
+        if (!rawTarget || rawTarget.includes("\0")) {
+          throw new K8sTransportError("INVALID_PARAMS", "targetPath is required.", 400);
+        }
+      },
+      run: async () => {
+        const resolvedTarget = path5.resolve(expandHomePath(rawTarget, this.homeDir));
+        const writeMeta = await this.withLockedAtomicUpdate(resolvedTarget, {
+          mustExist: false,
+          expectedMtimeMs: req.expectedMtimeMs,
+          forbidExistingUnlessAllowOverwrite: req.allowOverwrite !== true,
+          extraSecrets,
+          transform: () => parsedDoc,
+          verifyReadback: (readDoc) => {
+            validateKubeconfigObject(readDoc, "Saved kubeconfig");
+          }
+        });
+        const isActiveSource = snapshot.candidatePaths.some(
+          (p) => path5.resolve(p) === path5.resolve(resolvedTarget) || path5.resolve(p) === writeMeta.realTargetPath
+        );
+        const nextSnapshot = isActiveSource ? await this.onKubeconfigMutated({ clearOverrides: false }) : snapshot;
+        return {
+          action: "save",
+          changed: true,
+          targetPath: writeMeta.realTargetPath,
+          activeContext: nextSnapshot.activeContext,
+          activeNamespace: nextSnapshot.activeNamespace,
+          identityEpoch: nextSnapshot.identityEpoch,
+          mtimeMs: writeMeta.mtimeMs,
+          sha256: writeMeta.sha256,
+          message: `Saved kubeconfig to "${writeMeta.realTargetPath}".`
+        };
+      }
+    });
+  }
+  async resolveTargetFile(rawPath, mustExist) {
+    const candidate = path5.resolve(expandHomePath(rawPath, this.homeDir));
+    try {
+      await lstat2(candidate);
+    } catch {
+      if (mustExist) {
+        throw new K8sTransportError("NOT_FOUND", `Kubeconfig file not found: ${candidate}`, 404);
+      }
+      const parentDir = path5.dirname(candidate);
+      let realParent;
+      try {
+        realParent = await realpath2(parentDir);
+      } catch {
+        throw new K8sTransportError(
+          "NOT_FOUND",
+          `Parent directory does not exist for kubeconfig path: ${candidate}`,
+          404
+        );
+      }
+      const parentInfo = await stat3(realParent);
+      if (!parentInfo.isDirectory()) {
+        throw new K8sTransportError(
+          "INVALID_PARAMS",
+          `Parent path "${realParent}" is not a directory.`,
+          400
+        );
+      }
+      return {
+        originalPath: candidate,
+        realTargetPath: path5.join(realParent, path5.basename(candidate)),
+        exists: false
+      };
+    }
+    let realTargetPath;
+    try {
+      realTargetPath = await realpath2(candidate);
+    } catch (err) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        `Kubeconfig symlink target is invalid or dangling (${candidate}): ${redactErrorMessage(err)}`,
+        400
+      );
+    }
+    const info = await stat3(realTargetPath);
+    if (!info.isFile()) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        `Kubeconfig path "${realTargetPath}" must resolve to a regular file.`,
+        400
+      );
+    }
+    const content = await readFile4(realTargetPath, "utf8");
+    return {
+      originalPath: candidate,
+      realTargetPath,
+      exists: true,
+      mtimeMs: Math.trunc(info.mtimeMs),
+      sha256: sha256Hex(content),
+      content
+    };
+  }
+  async withFileLock(lockKey, task) {
+    const prev = this.fileLocks.get(lockKey) ?? Promise.resolve();
+    let release;
+    const next = new Promise((resolve) => {
+      release = resolve;
+    });
+    const chained = prev.then(() => next);
+    this.fileLocks.set(lockKey, chained);
+    await prev;
+    try {
+      return await task();
+    } finally {
+      release();
+      if (this.fileLocks.get(lockKey) === chained) {
+        this.fileLocks.delete(lockKey);
+      }
+    }
+  }
+  async withLockedAtomicUpdate(rawPath, options) {
+    const preResolved = await this.resolveTargetFile(rawPath, options.mustExist);
+    return this.withFileLock(preResolved.realTargetPath, async () => {
+      const target = await this.resolveTargetFile(rawPath, options.mustExist);
+      if (target.exists && options.forbidExistingUnlessAllowOverwrite) {
+        throw new K8sTransportError(
+          "CONFLICT",
+          `File "${target.realTargetPath}" already exists. Enable overwrite to replace it.`,
+          409,
+          { exists: true, mtimeMs: target.mtimeMs }
+        );
+      }
+      if (options.expectedMtimeMs !== void 0 && target.exists && target.mtimeMs !== void 0 && Math.trunc(options.expectedMtimeMs) !== target.mtimeMs) {
+        throw new K8sTransportError(
+          "CONFLICT",
+          `Kubeconfig file "${target.realTargetPath}" changed on disk since last load (expected mtime ${Math.trunc(
+            options.expectedMtimeMs
+          )}, actual ${target.mtimeMs}).`,
+          409,
+          {
+            expectedMtimeMs: Math.trunc(options.expectedMtimeMs),
+            actualMtimeMs: target.mtimeMs
+          }
+        );
+      }
+      const existingDoc = target.exists ? parseKubeconfigYamlOrThrow(target.content ?? "", `Kubeconfig ${target.realTargetPath}`) : {
+        apiVersion: "v1",
+        kind: "Config",
+        clusters: [],
+        contexts: [],
+        users: []
+      };
+      const nextDoc = options.transform(existingDoc);
+      const serialized = normalizeYamlDoc(nextDoc);
+      const expectedSha = sha256Hex(serialized);
+      if (target.exists) {
+        const checkInfo = await stat3(target.realTargetPath);
+        if (Math.trunc(checkInfo.mtimeMs) !== target.mtimeMs) {
+          throw new K8sTransportError(
+            "CONFLICT",
+            `Concurrent external modification detected on "${target.realTargetPath}". Retry the operation.`,
+            409
+          );
+        }
+        const checkContent = await readFile4(target.realTargetPath, "utf8");
+        if (sha256Hex(checkContent) !== target.sha256) {
+          throw new K8sTransportError(
+            "CONFLICT",
+            `Concurrent external content change detected on "${target.realTargetPath}". Retry the operation.`,
+            409
+          );
+        }
+      }
+      const dir = path5.dirname(target.realTargetPath);
+      const base = path5.basename(target.realTargetPath);
+      const tmpPath = path5.join(dir, `.${base}.orca-tmp-${randomBytes3(8).toString("hex")}`);
+      try {
+        const fh = await open(tmpPath, "wx", 384);
+        try {
+          await fh.writeFile(serialized, "utf8");
+          await fh.sync();
+        } finally {
+          await fh.close();
+        }
+        await chmod(tmpPath, 384);
+        await rename(tmpPath, target.realTargetPath);
+      } catch (err) {
+        await unlink(tmpPath).catch(() => {
+        });
+        throw new K8sTransportError(
+          "UNAVAILABLE",
+          `Atomic kubeconfig write failed: ${redactErrorMessage(err, options.extraSecrets)}`,
+          500
+        );
+      }
+      const readbackRaw = await readFile4(target.realTargetPath, "utf8");
+      const readbackSha = sha256Hex(readbackRaw);
+      if (readbackSha !== expectedSha) {
+        throw new K8sTransportError(
+          "CONFLICT",
+          "Post-write kubeconfig readback checksum mismatch.",
+          409
+        );
+      }
+      const readbackDoc = parseKubeconfigYamlOrThrow(readbackRaw, "Post-write kubeconfig readback");
+      options.verifyReadback(readbackDoc);
+      const finalStat = await stat3(target.realTargetPath);
+      return {
+        realTargetPath: target.realTargetPath,
+        mtimeMs: Math.trunc(finalStat.mtimeMs),
+        sha256: readbackSha
+      };
+    });
+  }
+};
+
+// src/worker/mutations/resource-mutations.ts
+import { randomBytes as randomBytes4 } from "node:crypto";
+var DNS_1035_LABEL_RE = /^[a-z](?:[-a-z0-9]{0,61}[a-z0-9])?$/;
+var DNS_1123_LABEL_RE2 = /^[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?$/;
+var CONFIG_KEY_RE = /^[-._a-zA-Z0-9]{1,253}$/;
+var PORT_NAME_RE = /^[a-z0-9](?:[-a-z0-9]{0,13}[a-z0-9])?$/;
+var ALLOWED_PROTOCOLS = /* @__PURE__ */ new Set(["TCP", "UDP", "SCTP"]);
+var ALLOWED_SERVICE_TYPES = /* @__PURE__ */ new Set(["ClusterIP", "NodePort", "LoadBalancer"]);
+var STRATEGIC_PATCH_GROUPS = /* @__PURE__ */ new Set(["", "apps", "batch", "extensions", "policy", "autoscaling", "networking.k8s.io", "storage.k8s.io", "rbac.authorization.k8s.io"]);
+function getContextScopePrefix(snapshot, contextName) {
+  return `${snapshot.identityEpoch}:${contextName}`;
+}
+function getEffectiveNamespace(snapshot, contextName, explicit) {
+  if (explicit && explicit.trim().length > 0) return explicit.trim();
+  const ctx = snapshot.contexts.get(contextName);
+  if (snapshot.activeContext === contextName && snapshot.activeNamespace) {
+    return snapshot.activeNamespace;
+  }
+  return ctx?.namespace ?? "default";
+}
+function extractStringMap(value) {
+  if (!isRecord2(value)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (typeof v === "string" && k.trim().length > 0) {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+function stripStatusForPatch(obj) {
+  const clone = { ...obj };
+  delete clone.status;
+  if (isRecord2(clone.metadata)) {
+    const metaClone = { ...clone.metadata };
+    delete metaClone.managedFields;
+    delete metaClone.creationTimestamp;
+    delete metaClone.generation;
+    delete metaClone.uid;
+    clone.metadata = metaClone;
+  }
+  return clone;
+}
+function resolvePatchContentType(mode, gvr) {
+  if (mode === "server-side") {
+    return {
+      contentType: "application/apply-patch+json",
+      query: { fieldManager: "orca-kubernetes" },
+      effectiveMode: "server-side"
+    };
+  }
+  if (mode === "strategic" && STRATEGIC_PATCH_GROUPS.has(gvr.group)) {
+    return {
+      contentType: "application/strategic-merge-patch+json",
+      effectiveMode: "strategic"
+    };
+  }
+  return {
+    contentType: "application/merge-patch+json",
+    effectiveMode: "merge"
+  };
+}
+var ResourceMutationService = class {
+  transport;
+  writeGate;
+  staging;
+  constructor(options) {
+    this.transport = options.transport;
+    this.writeGate = options.writeGate;
+    this.staging = options.staging;
+  }
+  async previewMultiDoc(snapshot, req) {
+    const defaultNs = getEffectiveNamespace(snapshot, req.context);
+    const resolved = await resolvePayloadInput(this.staging, req, {
+      consumeUpload: false,
+      allowFilePath: true
+    });
+    const bundle = parseMultiDocManifests(resolved.text, defaultNs);
+    return buildMultiDocPreview(resolved, bundle);
+  }
+  async applyManifest(snapshot, req, clientEpoch, signal) {
+    const defaultNs = getEffectiveNamespace(snapshot, req.context, req.resource?.namespace);
+    const resolved = await resolvePayloadInput(this.staging, req, {
+      consumeUpload: true,
+      allowFilePath: false
+    });
+    const bundle = parseMultiDocManifests(resolved.text, defaultNs);
+    if (bundle.documents.length !== 1) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        `Single-resource Apply expects 1 document (received ${bundle.documents.length}). Use Apply File for multi-document YAML.`,
+        400
+      );
+    }
+    const doc = bundle.documents[0];
+    if (!doc.valid || !doc.object || !doc.gvr) {
+      throw new K8sTransportError("INVALID_PARAMS", doc.error ?? "Invalid manifest YAML.", 400);
+    }
+    const gvr = resolveGvrFromManifest(doc.apiVersion, doc.kind, req.resource);
+    const meta = getMetadata(doc.object);
+    const name = meta.name?.trim();
+    if (!name) {
+      throw new K8sTransportError("INVALID_PARAMS", "Apply requires metadata.name.", 400);
+    }
+    const namespace = gvr.namespaced ? meta.namespace?.trim() || req.resource?.namespace || defaultNs : void 0;
+    const itemPath = `${buildCollectionPath(gvr, namespace)}/${encodeSeg(name)}`;
+    const mode = req.mode ?? "merge";
+    const extraSecrets = extractSensitiveStringsFromObject(doc.object);
+    return this.writeGate.execute({
+      op: "mutations.apply",
+      clientEpoch,
+      dedupeKey: `${req.context}:${gvr.group}/${gvr.version}/${gvr.plural}:${namespace ?? "_cluster"}:${name}`,
+      targetLabel: `${gvr.kind} ${namespace ? `${namespace}/${name}` : name}`,
+      invalidateScopes: [getContextScopePrefix(snapshot, req.context)],
+      extraSecrets,
+      run: async () => this.applySingleParsedDocument(snapshot, req.context, doc, gvr, name, namespace, itemPath, {
+        mode,
+        expectedUid: req.expectedUid,
+        expectedResourceVersion: req.expectedResourceVersion,
+        extraSecrets,
+        signal
+      })
+    });
+  }
+  async createManifest(snapshot, req, clientEpoch, signal) {
+    const defaultNs = getEffectiveNamespace(snapshot, req.context, req.namespace);
+    const resolved = await resolvePayloadInput(this.staging, req, {
+      consumeUpload: true,
+      allowFilePath: false
+    });
+    const bundle = parseMultiDocManifests(resolved.text, defaultNs);
+    if (bundle.documents.length !== 1) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        `Single-resource Create expects 1 document (received ${bundle.documents.length}). Use Create File for multi-document YAML.`,
+        400
+      );
+    }
+    const doc = bundle.documents[0];
+    if (!doc.valid || !doc.object || !doc.gvr) {
+      throw new K8sTransportError("INVALID_PARAMS", doc.error ?? "Invalid manifest YAML.", 400);
+    }
+    const gvr = doc.gvr;
+    const namespace = gvr.namespaced ? doc.namespace ?? defaultNs : void 0;
+    const collectionPath = buildCollectionPath(gvr, namespace);
+    const extraSecrets = extractSensitiveStringsFromObject(doc.object);
+    return this.writeGate.execute({
+      op: "mutations.create",
+      clientEpoch,
+      dedupeKey: `${req.context}:${gvr.group}/${gvr.version}/${gvr.plural}:${namespace ?? "_cluster"}:${doc.name}`,
+      targetLabel: `${gvr.kind} ${namespace ? `${namespace}/${doc.name}` : doc.name}`,
+      invalidateScopes: [getContextScopePrefix(snapshot, req.context)],
+      extraSecrets,
+      run: async () => {
+        const bodyObj = this.prepareCreateBody(doc.object, namespace, gvr.namespaced);
+        const res = await this.transport.requestMutate(
+          snapshot,
+          req.context,
+          {
+            method: "POST",
+            path: collectionPath,
+            body: bodyObj,
+            contentType: "application/json",
+            extraSecrets,
+            signal
+          }
+        );
+        const createdMeta = getMetadata(res.data);
+        const createdName = createdMeta.name ?? doc.name;
+        return {
+          action: "created",
+          kind: gvr.kind,
+          name: createdName,
+          namespace: createdMeta.namespace ?? namespace,
+          uid: createdMeta.uid,
+          resourceVersion: createdMeta.resourceVersion,
+          message: `Created ${gvr.kind} "${namespace ? `${namespace}/${createdName}` : createdName}".`
+        };
+      }
+    });
+  }
+  async deleteResource(snapshot, req, clientEpoch, signal) {
+    const fallbackNs = getEffectiveNamespace(snapshot, req.context, req.resource?.namespace);
+    const target = buildResourceItemPath(req.resource, fallbackNs);
+    const deleteNow = req.deleteNow === true;
+    return this.writeGate.execute({
+      op: "mutations.delete",
+      clientEpoch,
+      dedupeKey: `${req.context}:${target.path}:${deleteNow ? "now" : "std"}`,
+      targetLabel: `${target.gvr.kind} ${target.namespace ? `${target.namespace}/${target.name}` : target.name}`,
+      requireConfirmName: target.name,
+      confirmName: req.confirmName,
+      invalidateScopes: [getContextScopePrefix(snapshot, req.context)],
+      run: async () => {
+        let verifiedUid = req.expectedUid;
+        if (req.expectedUid || req.expectedResourceVersion) {
+          const live = await verifyLiveTargetFreshness(snapshotTransport(this.transport), snapshot, req.context, target.path, {
+            expectedUid: req.expectedUid,
+            expectedResourceVersion: req.expectedResourceVersion,
+            targetLabel: `${target.gvr.kind} ${target.namespace ? `${target.namespace}/${target.name}` : target.name}`,
+            signal
+          });
+          verifiedUid = live.uid ?? verifiedUid;
+        }
+        const deleteOptions = deleteNow ? { apiVersion: "v1", kind: "DeleteOptions", gracePeriodSeconds: 0 } : { apiVersion: "v1", kind: "DeleteOptions", propagationPolicy: "Background" };
+        const res = await this.transport.requestMutate(
+          snapshot,
+          req.context,
+          {
+            method: "DELETE",
+            path: target.path,
+            query: deleteNow ? { gracePeriodSeconds: 0 } : void 0,
+            body: deleteOptions,
+            contentType: "application/json",
+            signal
+          }
+        );
+        const statusStr = typeof res.data.status === "string" ? res.data.status : "Deleted";
+        return {
+          action: deleteNow ? "deleted-now" : "deleted",
+          kind: target.gvr.kind,
+          name: target.name,
+          namespace: target.namespace,
+          uid: verifiedUid,
+          ...deleteNow ? { gracePeriodSeconds: 0 } : {},
+          status: statusStr,
+          message: deleteNow ? `Deleted ${target.gvr.kind} "${target.name}" immediately (gracePeriodSeconds=0).` : `Deleted ${target.gvr.kind} "${target.name}".`
+        };
+      }
+    });
+  }
+  async executeMultiDoc(snapshot, operation, req, clientEpoch, signal) {
+    const opName = operation === "apply" ? "mutations.applyMultiDoc" : operation === "create" ? "mutations.createMultiDoc" : "mutations.deleteMultiDoc";
+    const defaultNs = getEffectiveNamespace(snapshot, req.context);
+    const resolved = await resolvePayloadInput(this.staging, req, {
+      consumeUpload: true,
+      allowFilePath: true
+    });
+    const bundle = parseMultiDocManifests(resolved.text, defaultNs);
+    const extraSecrets = bundle.documents.flatMap(
+      (d) => d.object ? extractSensitiveStringsFromObject(d.object) : []
+    );
+    return this.writeGate.execute({
+      op: opName,
+      clientEpoch,
+      dedupeKey: `${req.context}:${operation}:multidoc:${resolved.source}:${resolved.filePath ?? bundle.documents.length}`,
+      targetLabel: `Multi-doc ${operation} (${bundle.documents.length} docs)`,
+      requireConfirmedFlag: true,
+      confirmed: req.confirmed,
+      invalidateScopes: [getContextScopePrefix(snapshot, req.context)],
+      extraSecrets,
+      run: async () => {
+        const outcomes = [];
+        let succeeded = 0;
+        let failed = 0;
+        for (const doc of bundle.documents) {
+          if (!doc.valid || !doc.object || !doc.gvr) {
+            failed += 1;
+            outcomes.push({
+              index: doc.index,
+              kind: doc.kind || "Unknown",
+              name: doc.name || `doc-${doc.index + 1}`,
+              namespace: doc.namespace,
+              ok: false,
+              action: "failed",
+              errorCode: "INVALID_PARAMS",
+              message: doc.error ?? "Invalid manifest document."
+            });
+            continue;
+          }
+          const gvr = doc.gvr;
+          const namespace = gvr.namespaced ? doc.namespace ?? defaultNs : void 0;
+          const docSecrets = extractSensitiveStringsFromObject(doc.object);
+          try {
+            if (operation === "create") {
+              const collectionPath = buildCollectionPath(gvr, namespace);
+              const bodyObj = this.prepareCreateBody(doc.object, namespace, gvr.namespaced);
+              const res = await this.transport.requestMutate(
+                snapshot,
+                req.context,
+                {
+                  method: "POST",
+                  path: collectionPath,
+                  body: bodyObj,
+                  contentType: "application/json",
+                  extraSecrets: docSecrets,
+                  signal
+                }
+              );
+              const meta = getMetadata(res.data);
+              succeeded += 1;
+              outcomes.push({
+                index: doc.index,
+                kind: gvr.kind,
+                name: meta.name ?? doc.name,
+                namespace: meta.namespace ?? namespace,
+                ok: true,
+                action: "created",
+                uid: meta.uid,
+                resourceVersion: meta.resourceVersion,
+                message: `Created ${gvr.kind} "${meta.name ?? doc.name}".`
+              });
+            } else if (operation === "apply") {
+              const metaName = getMetadata(doc.object).name?.trim();
+              if (!metaName) {
+                throw new K8sTransportError("INVALID_PARAMS", "Apply requires metadata.name.", 400);
+              }
+              const itemPath = `${buildCollectionPath(gvr, namespace)}/${encodeSeg(metaName)}`;
+              const res = await this.applySingleParsedDocument(
+                snapshot,
+                req.context,
+                doc,
+                gvr,
+                metaName,
+                namespace,
+                itemPath,
+                { mode: req.mode ?? "merge", extraSecrets: docSecrets, signal }
+              );
+              succeeded += 1;
+              outcomes.push({
+                index: doc.index,
+                kind: gvr.kind,
+                name: res.name,
+                namespace: res.namespace,
+                ok: true,
+                action: res.action === "created" ? "created" : "applied",
+                uid: res.uid,
+                resourceVersion: res.resourceVersion,
+                message: res.message
+              });
+            } else {
+              const metaName = getMetadata(doc.object).name?.trim();
+              if (!metaName) {
+                throw new K8sTransportError("INVALID_PARAMS", "Delete requires metadata.name.", 400);
+              }
+              const itemPath = `${buildCollectionPath(gvr, namespace)}/${encodeSeg(metaName)}`;
+              const deleteNow = req.deleteNow === true;
+              const deleteOptions = deleteNow ? { apiVersion: "v1", kind: "DeleteOptions", gracePeriodSeconds: 0 } : { apiVersion: "v1", kind: "DeleteOptions", propagationPolicy: "Background" };
+              await this.transport.requestMutate(snapshot, req.context, {
+                method: "DELETE",
+                path: itemPath,
+                query: deleteNow ? { gracePeriodSeconds: 0 } : void 0,
+                body: deleteOptions,
+                contentType: "application/json",
+                extraSecrets: docSecrets,
+                signal
+              });
+              succeeded += 1;
+              outcomes.push({
+                index: doc.index,
+                kind: gvr.kind,
+                name: metaName,
+                namespace,
+                ok: true,
+                action: deleteNow ? "deleted-now" : "deleted",
+                message: deleteNow ? `Deleted ${gvr.kind} "${metaName}" immediately (gracePeriodSeconds=0).` : `Deleted ${gvr.kind} "${metaName}".`
+              });
+            }
+          } catch (err) {
+            failed += 1;
+            outcomes.push({
+              index: doc.index,
+              kind: gvr.kind,
+              name: doc.name,
+              namespace,
+              ok: false,
+              action: "failed",
+              errorCode: err instanceof K8sTransportError ? err.code : "INTERNAL_ERROR",
+              message: redactErrorMessage(err, docSecrets)
+            });
+          }
+        }
+        return {
+          operation,
+          total: bundle.documents.length,
+          succeeded,
+          failed,
+          outcomes
+        };
+      }
+    });
+  }
+  async scaleWorkload(snapshot, req, clientEpoch, signal) {
+    const fallbackNs = getEffectiveNamespace(snapshot, req.context, req.resource?.namespace);
+    const target = buildResourceItemPath(req.resource, fallbackNs);
+    return this.writeGate.execute({
+      op: "mutations.scale",
+      clientEpoch,
+      dedupeKey: `${req.context}:scale:${target.path}`,
+      targetLabel: `${target.gvr.kind} ${target.namespace ? `${target.namespace}/${target.name}` : target.name}`,
+      requireConfirmedFlag: true,
+      confirmed: req.confirmed,
+      invalidateScopes: [getContextScopePrefix(snapshot, req.context)],
+      validate: () => {
+        if (!SCALABLE_KINDS.has(target.gvr.kind)) {
+          throw new K8sTransportError(
+            "INVALID_PARAMS",
+            `Kind "${target.gvr.kind}" cannot be scaled. Supported kinds: Deployment, StatefulSet, ReplicaSet, Job, ReplicationController.`,
+            400
+          );
+        }
+        if (typeof req.replicas !== "number" || !Number.isInteger(req.replicas) || req.replicas < 0 || req.replicas > 1e4) {
+          throw new K8sTransportError(
+            "INVALID_PARAMS",
+            "replicas must be an integer between 0 and 10000.",
+            400
+          );
+        }
+      },
+      run: async () => {
+        const live = await verifyLiveTargetFreshness(this.transport, snapshot, req.context, target.path, {
+          expectedUid: req.expectedUid,
+          expectedResourceVersion: req.expectedResourceVersion,
+          targetLabel: `${target.gvr.kind} ${target.namespace ? `${target.namespace}/${target.name}` : target.name}`,
+          signal
+        });
+        const isJob = target.gvr.kind === "Job";
+        const patchPath = isJob ? target.path : `${target.path}/scale`;
+        const patchBody = isJob ? { spec: { parallelism: req.replicas } } : { spec: { replicas: req.replicas } };
+        const res = await this.transport.requestMutate(
+          snapshot,
+          req.context,
+          {
+            method: "PATCH",
+            path: patchPath,
+            body: patchBody,
+            contentType: "application/merge-patch+json",
+            signal
+          }
+        );
+        const resMeta = getMetadata(res.data);
+        return {
+          action: "scaled",
+          kind: target.gvr.kind,
+          name: target.name,
+          namespace: target.namespace,
+          uid: resMeta.uid ?? live.uid,
+          resourceVersion: resMeta.resourceVersion ?? live.resourceVersion,
+          message: `Scaled ${target.gvr.kind} "${target.name}" to ${req.replicas} ${isJob ? "parallelism" : "replica(s)"}.`,
+          details: { replicas: req.replicas }
+        };
+      }
+    });
+  }
+  async exposeResource(snapshot, req, clientEpoch, signal) {
+    const fallbackNs = getEffectiveNamespace(snapshot, req.context, req.resource?.namespace);
+    const target = buildResourceItemPath(req.resource, fallbackNs);
+    const serviceName = typeof req.serviceName === "string" ? req.serviceName.trim() : "";
+    const protocol = req.protocol ?? "TCP";
+    const serviceType = req.serviceType ?? "ClusterIP";
+    return this.writeGate.execute({
+      op: "mutations.expose",
+      clientEpoch,
+      dedupeKey: `${req.context}:expose:${target.namespace ?? "default"}:${serviceName}`,
+      targetLabel: `Expose ${target.gvr.kind} ${target.namespace ? `${target.namespace}/${target.name}` : target.name} -> Service ${serviceName}`,
+      requireConfirmedFlag: true,
+      confirmed: req.confirmed,
+      invalidateScopes: [getContextScopePrefix(snapshot, req.context)],
+      validate: () => {
+        if (!EXPOSABLE_KINDS.has(target.gvr.kind)) {
+          throw new K8sTransportError(
+            "INVALID_PARAMS",
+            `Kind "${target.gvr.kind}" cannot be exposed. Supported kinds: Deployment, Pod, Service.`,
+            400
+          );
+        }
+        if (!DNS_1035_LABEL_RE.test(serviceName)) {
+          throw new K8sTransportError(
+            "INVALID_PARAMS",
+            "Service name must be a valid DNS-1035 label (lowercase alphanumeric and hyphens, starting with a letter, <= 63 chars).",
+            400
+          );
+        }
+        if (typeof req.port !== "number" || !Number.isInteger(req.port) || req.port < 1 || req.port > 65535) {
+          throw new K8sTransportError("INVALID_PARAMS", "Port must be an integer between 1 and 65535.", 400);
+        }
+        if (req.targetPort !== void 0 && req.targetPort !== "") {
+          if (typeof req.targetPort === "number") {
+            if (!Number.isInteger(req.targetPort) || req.targetPort < 1 || req.targetPort > 65535) {
+              throw new K8sTransportError("INVALID_PARAMS", "targetPort must be between 1 and 65535.", 400);
+            }
+          } else if (typeof req.targetPort === "string") {
+            const trimmed = req.targetPort.trim();
+            const asNum = Number(trimmed);
+            if (/^\d+$/.test(trimmed)) {
+              if (!Number.isInteger(asNum) || asNum < 1 || asNum > 65535) {
+                throw new K8sTransportError("INVALID_PARAMS", "targetPort must be between 1 and 65535.", 400);
+              }
+            } else if (!PORT_NAME_RE.test(trimmed)) {
+              throw new K8sTransportError("INVALID_PARAMS", "Named targetPort must be a valid IANA port name.", 400);
+            }
+          } else {
+            throw new K8sTransportError("INVALID_PARAMS", "Invalid targetPort value.", 400);
+          }
+        }
+        if (!ALLOWED_PROTOCOLS.has(protocol)) {
+          throw new K8sTransportError("INVALID_PARAMS", `Unsupported protocol "${String(protocol)}".`, 400);
+        }
+        if (!ALLOWED_SERVICE_TYPES.has(serviceType)) {
+          throw new K8sTransportError("INVALID_PARAMS", `Unsupported serviceType "${String(serviceType)}".`, 400);
+        }
+      },
+      run: async () => {
+        const live = await verifyLiveTargetFreshness(this.transport, snapshot, req.context, target.path, {
+          expectedUid: req.expectedUid,
+          targetLabel: `${target.gvr.kind} ${target.namespace ? `${target.namespace}/${target.name}` : target.name}`,
+          signal
+        });
+        const spec = isRecord2(live.liveObject.spec) ? live.liveObject.spec : {};
+        const meta = getMetadata(live.liveObject);
+        let selector = {};
+        if (target.gvr.kind === "Deployment") {
+          const selObj = isRecord2(spec.selector) ? spec.selector : {};
+          selector = extractStringMap(selObj.matchLabels);
+        } else if (target.gvr.kind === "Pod") {
+          selector = extractStringMap(meta.labels);
+        } else if (target.gvr.kind === "Service") {
+          selector = extractStringMap(spec.selector);
+        }
+        if (Object.keys(selector).length === 0) {
+          throw new K8sTransportError(
+            "INVALID_PARAMS",
+            `Target ${target.gvr.kind} "${target.name}" has no usable label selector; refusing to create an unscoped Service.`,
+            400
+          );
+        }
+        const ns = target.namespace ?? fallbackNs;
+        let normalizedTargetPort = req.port;
+        if (req.targetPort !== void 0 && req.targetPort !== "") {
+          if (typeof req.targetPort === "number") {
+            normalizedTargetPort = req.targetPort;
+          } else if (/^\d+$/.test(req.targetPort.trim())) {
+            normalizedTargetPort = Number(req.targetPort.trim());
+          } else {
+            normalizedTargetPort = req.targetPort.trim();
+          }
+        }
+        const serviceManifest = {
+          apiVersion: "v1",
+          kind: "Service",
+          metadata: {
+            name: serviceName,
+            namespace: ns,
+            labels: { ...selector }
+          },
+          spec: {
+            type: serviceType,
+            selector,
+            ports: [
+              {
+                protocol,
+                port: req.port,
+                targetPort: normalizedTargetPort
+              }
+            ]
+          }
+        };
+        const res = await this.transport.requestMutate(
+          snapshot,
+          req.context,
+          {
+            method: "POST",
+            path: `/api/v1/namespaces/${encodeSeg(ns)}/services`,
+            body: serviceManifest,
+            contentType: "application/json",
+            signal
+          }
+        );
+        const createdMeta = getMetadata(res.data);
+        return {
+          action: "exposed",
+          kind: "Service",
+          name: createdMeta.name ?? serviceName,
+          namespace: createdMeta.namespace ?? ns,
+          uid: createdMeta.uid,
+          resourceVersion: createdMeta.resourceVersion,
+          message: `Exposed ${target.gvr.kind} "${target.name}" as Service "${serviceName}" (${serviceType} ${req.port}/${protocol}).`,
+          details: { selector, port: req.port, targetPort: normalizedTargetPort, serviceType }
+        };
+      }
+    });
+  }
+  async runCronJobNow(snapshot, req, clientEpoch, signal) {
+    const fallbackNs = getEffectiveNamespace(snapshot, req.context, req.resource?.namespace);
+    const target = buildResourceItemPath(
+      { ...req.resource, group: "batch", version: "v1", kind: "CronJob", plural: "cronjobs", namespaced: true },
+      fallbackNs
+    );
+    const customJobName = typeof req.jobName === "string" && req.jobName.trim().length > 0 ? req.jobName.trim() : void 0;
+    return this.writeGate.execute({
+      op: "mutations.runCronJobNow",
+      clientEpoch,
+      dedupeKey: `${req.context}:cronjob-run:${target.path}:${customJobName ?? "auto"}`,
+      targetLabel: `CronJob ${target.namespace}/${target.name}`,
+      requireConfirmedFlag: true,
+      confirmed: req.confirmed,
+      invalidateScopes: [getContextScopePrefix(snapshot, req.context)],
+      validate: () => {
+        if (customJobName && !DNS_1123_LABEL_RE2.test(customJobName)) {
+          throw new K8sTransportError(
+            "INVALID_PARAMS",
+            "Manual Job name must be a valid DNS-1123 label (<= 63 lowercase alphanumeric/hyphen chars).",
+            400
+          );
+        }
+      },
+      run: async () => {
+        const live = await verifyLiveTargetFreshness(this.transport, snapshot, req.context, target.path, {
+          expectedUid: req.expectedUid,
+          targetLabel: `CronJob ${target.namespace}/${target.name}`,
+          signal
+        });
+        const liveUid = live.uid;
+        if (!liveUid) {
+          throw new K8sTransportError(
+            "UNAVAILABLE",
+            `CronJob "${target.name}" is missing a live UID; cannot bind manual Job ownerReferences safely.`,
+            500
+          );
+        }
+        const spec = isRecord2(live.liveObject.spec) ? live.liveObject.spec : {};
+        const jobTemplate = isRecord2(spec.jobTemplate) ? spec.jobTemplate : void 0;
+        if (!jobTemplate || !isRecord2(jobTemplate.spec)) {
+          throw new K8sTransportError(
+            "INVALID_PARAMS",
+            `CronJob "${target.name}" does not contain a valid spec.jobTemplate.spec.`,
+            400
+          );
+        }
+        const tplMeta = isRecord2(jobTemplate.metadata) ? jobTemplate.metadata : {};
+        const tplAnnotations = extractStringMap(tplMeta.annotations);
+        const tplLabels = extractStringMap(tplMeta.labels);
+        const suffix = `manual-${randomBytes4(3).toString("hex")}`;
+        const maxPrefixLen = Math.max(1, 63 - suffix.length - 1);
+        const prefix = target.name.slice(0, maxPrefixLen).replace(/-+$/, "") || "job";
+        const jobName = customJobName ?? `${prefix}-${suffix}`;
+        const ns = target.namespace ?? fallbackNs;
+        const jobManifest = {
+          apiVersion: "batch/v1",
+          kind: "Job",
+          metadata: {
+            name: jobName,
+            namespace: ns,
+            labels: tplLabels,
+            annotations: {
+              ...tplAnnotations,
+              "cronjob.kubernetes.io/instantiate": "manual"
+            },
+            ownerReferences: [
+              {
+                apiVersion: "batch/v1",
+                kind: "CronJob",
+                name: target.name,
+                uid: liveUid,
+                controller: true,
+                blockOwnerDeletion: true
+              }
+            ]
+          },
+          spec: structuredClone(jobTemplate.spec)
+        };
+        const res = await this.transport.requestMutate(
+          snapshot,
+          req.context,
+          {
+            method: "POST",
+            path: `/apis/batch/v1/namespaces/${encodeSeg(ns)}/jobs`,
+            body: jobManifest,
+            contentType: "application/json",
+            signal
+          }
+        );
+        const createdMeta = getMetadata(res.data);
+        return {
+          action: "cronjob-triggered",
+          kind: "Job",
+          name: createdMeta.name ?? jobName,
+          namespace: createdMeta.namespace ?? ns,
+          uid: createdMeta.uid,
+          resourceVersion: createdMeta.resourceVersion,
+          message: `Created manual Job "${createdMeta.name ?? jobName}" from CronJob "${target.name}".`,
+          details: { cronJobName: target.name, cronJobUid: liveUid }
+        };
+      }
+    });
+  }
+  async addConfigKey(snapshot, req, clientEpoch, signal) {
+    const isSecret = req.kind === "Secret";
+    const plural = isSecret ? "secrets" : "configmaps";
+    const ns = req.namespace.trim() || getEffectiveNamespace(snapshot, req.context);
+    const name = req.name.trim();
+    const key = req.key.trim();
+    const itemPath = `/api/v1/namespaces/${encodeSeg(ns)}/${plural}/${encodeSeg(name)}`;
+    const extraSecrets = [];
+    if (isSecret && typeof req.value === "string" && req.value.length > 0) {
+      extraSecrets.push(req.value);
+      const b64 = Buffer.from(req.value, "utf8").toString("base64");
+      if (b64.length > 0) extraSecrets.push(b64);
+    }
+    return this.writeGate.execute({
+      op: "mutations.addConfigKey",
+      clientEpoch,
+      dedupeKey: `${req.context}:${plural}:${ns}:${name}:add:${key}`,
+      targetLabel: `${req.kind} ${ns}/${name} key "${key}"`,
+      requireConfirmedFlag: true,
+      confirmed: req.confirmed,
+      invalidateScopes: [getContextScopePrefix(snapshot, req.context)],
+      extraSecrets,
+      validate: () => {
+        if (req.kind !== "ConfigMap" && req.kind !== "Secret") {
+          throw new K8sTransportError("INVALID_PARAMS", 'kind must be "ConfigMap" or "Secret".', 400);
+        }
+        if (!name) {
+          throw new K8sTransportError("INVALID_PARAMS", `${req.kind} name is required.`, 400);
+        }
+        if (!CONFIG_KEY_RE.test(key)) {
+          throw new K8sTransportError(
+            "INVALID_PARAMS",
+            "Key name must match ^[-._a-zA-Z0-9]{1,253}$.",
+            400
+          );
+        }
+        if (typeof req.value !== "string") {
+          throw new K8sTransportError("INVALID_PARAMS", "Key value must be a string.", 400);
+        }
+      },
+      run: async () => {
+        const live = await verifyLiveTargetFreshness(this.transport, snapshot, req.context, itemPath, {
+          expectedUid: req.expectedUid,
+          expectedResourceVersion: req.expectedResourceVersion,
+          targetLabel: `${req.kind} ${ns}/${name}`,
+          signal
+        });
+        const liveData = isRecord2(live.liveObject.data) ? { ...live.liveObject.data } : {};
+        const liveBinaryData = isRecord2(live.liveObject.binaryData) ? { ...live.liveObject.binaryData } : void 0;
+        const keyExists = Object.prototype.hasOwnProperty.call(liveData, key) || Boolean(liveBinaryData && Object.prototype.hasOwnProperty.call(liveBinaryData, key));
+        if (keyExists && req.allowOverwrite !== true) {
+          throw new K8sTransportError(
+            "CONFLICT",
+            `Key "${key}" already exists in ${req.kind} "${ns}/${name}". Confirm overwrite to replace it.`,
+            409,
+            { keyExists: true, key }
+          );
+        }
+        if (!isSecret && liveBinaryData && Object.prototype.hasOwnProperty.call(liveBinaryData, key)) {
+          delete liveBinaryData[key];
+        }
+        liveData[key] = isSecret ? Buffer.from(req.value, "utf8").toString("base64") : req.value;
+        const updatedObj = {
+          ...live.liveObject,
+          apiVersion: "v1",
+          kind: req.kind,
+          data: liveData,
+          ...liveBinaryData ? { binaryData: liveBinaryData } : {}
+        };
+        delete updatedObj.stringData;
+        const res = await this.transport.requestMutate(
+          snapshot,
+          req.context,
+          {
+            method: "PUT",
+            path: itemPath,
+            body: updatedObj,
+            contentType: "application/json",
+            extraSecrets,
+            signal
+          }
+        );
+        const resMeta = getMetadata(res.data);
+        const finalCount = (isRecord2(res.data.data) ? Object.keys(res.data.data).length : Object.keys(liveData).length) + (isRecord2(res.data.binaryData) ? Object.keys(res.data.binaryData).length : 0);
+        return {
+          action: keyExists ? "updated" : "added",
+          kind: req.kind,
+          name,
+          namespace: ns,
+          key,
+          uid: resMeta.uid ?? live.uid,
+          resourceVersion: resMeta.resourceVersion,
+          keyCount: finalCount,
+          overwritten: keyExists,
+          message: keyExists ? `Updated key "${key}" in ${req.kind} "${ns}/${name}".` : `Added key "${key}" to ${req.kind} "${ns}/${name}".`
+        };
+      }
+    });
+  }
+  async deleteConfigKey(snapshot, req, clientEpoch, signal) {
+    const isSecret = req.kind === "Secret";
+    const plural = isSecret ? "secrets" : "configmaps";
+    const ns = req.namespace.trim() || getEffectiveNamespace(snapshot, req.context);
+    const name = req.name.trim();
+    const key = req.key.trim();
+    const itemPath = `/api/v1/namespaces/${encodeSeg(ns)}/${plural}/${encodeSeg(name)}`;
+    return this.writeGate.execute({
+      op: "mutations.deleteConfigKey",
+      clientEpoch,
+      dedupeKey: `${req.context}:${plural}:${ns}:${name}:del:${key}`,
+      targetLabel: `${req.kind} ${ns}/${name} key "${key}"`,
+      requireConfirmName: key,
+      confirmName: req.confirmName,
+      invalidateScopes: [getContextScopePrefix(snapshot, req.context)],
+      validate: () => {
+        if (req.kind !== "ConfigMap" && req.kind !== "Secret") {
+          throw new K8sTransportError("INVALID_PARAMS", 'kind must be "ConfigMap" or "Secret".', 400);
+        }
+        if (!name || !key) {
+          throw new K8sTransportError("INVALID_PARAMS", `${req.kind} name and key are required.`, 400);
+        }
+      },
+      run: async () => {
+        const live = await verifyLiveTargetFreshness(this.transport, snapshot, req.context, itemPath, {
+          expectedUid: req.expectedUid,
+          expectedResourceVersion: req.expectedResourceVersion,
+          targetLabel: `${req.kind} ${ns}/${name}`,
+          signal
+        });
+        const liveSecrets = isSecret ? extractSensitiveStringsFromObject(live.liveObject) : [];
+        const liveData = isRecord2(live.liveObject.data) ? { ...live.liveObject.data } : {};
+        const liveBinaryData = isRecord2(live.liveObject.binaryData) ? { ...live.liveObject.binaryData } : void 0;
+        const inData = Object.prototype.hasOwnProperty.call(liveData, key);
+        const inBinary = Boolean(liveBinaryData && Object.prototype.hasOwnProperty.call(liveBinaryData, key));
+        if (!inData && !inBinary) {
+          throw new K8sTransportError(
+            "NOT_FOUND",
+            `Key "${key}" does not exist in ${req.kind} "${ns}/${name}".`,
+            404
+          );
+        }
+        if (inData) delete liveData[key];
+        if (inBinary && liveBinaryData) delete liveBinaryData[key];
+        const updatedObj = {
+          ...live.liveObject,
+          apiVersion: "v1",
+          kind: req.kind,
+          data: liveData,
+          ...liveBinaryData ? { binaryData: liveBinaryData } : {}
+        };
+        const res = await this.transport.requestMutate(
+          snapshot,
+          req.context,
+          {
+            method: "PUT",
+            path: itemPath,
+            body: updatedObj,
+            contentType: "application/json",
+            extraSecrets: liveSecrets,
+            signal
+          }
+        );
+        const resMeta = getMetadata(res.data);
+        const finalCount = (isRecord2(res.data.data) ? Object.keys(res.data.data).length : Object.keys(liveData).length) + (isRecord2(res.data.binaryData) ? Object.keys(res.data.binaryData).length : 0);
+        return {
+          action: "deleted",
+          kind: req.kind,
+          name,
+          namespace: ns,
+          key,
+          uid: resMeta.uid ?? live.uid,
+          resourceVersion: resMeta.resourceVersion,
+          keyCount: finalCount,
+          message: `Deleted key "${key}" from ${req.kind} "${ns}/${name}".`
+        };
+      }
+    });
+  }
+  async deleteNamespace(snapshot, req, clientEpoch, signal) {
+    const name = typeof req.name === "string" ? req.name.trim() : "";
+    return this.writeGate.execute({
+      op: "mutations.deleteNamespace",
+      clientEpoch,
+      dedupeKey: `${req.context}:delete-namespace:${name}`,
+      targetLabel: `Namespace ${name}`,
+      requireConfirmName: name,
+      confirmName: req.confirmName,
+      invalidateScopes: [getContextScopePrefix(snapshot, req.context)],
+      validate: () => {
+        if (!name) {
+          throw new K8sTransportError("INVALID_PARAMS", "Namespace name is required.", 400);
+        }
+      },
+      run: async () => {
+        const steps = [];
+        const nsPath = `/api/v1/namespaces/${encodeSeg(name)}`;
+        const live = await verifyLiveTargetFreshness(this.transport, snapshot, req.context, nsPath, {
+          expectedUid: req.expectedUid,
+          targetLabel: `Namespace ${name}`,
+          signal
+        });
+        steps.push({
+          step: "verify-namespace",
+          ok: true,
+          detail: `Verified Namespace "${name}" (UID: ${live.uid ?? "unknown"}).`
+        });
+        const summary = {};
+        const inspectTargets = [
+          { key: "pods", path: `/api/v1/namespaces/${encodeSeg(name)}/pods` },
+          { key: "deployments", path: `/apis/apps/v1/namespaces/${encodeSeg(name)}/deployments` },
+          { key: "services", path: `/api/v1/namespaces/${encodeSeg(name)}/services` },
+          { key: "configmaps", path: `/api/v1/namespaces/${encodeSeg(name)}/configmaps` },
+          { key: "secrets", path: `/api/v1/namespaces/${encodeSeg(name)}/secrets` },
+          { key: "persistentvolumeclaims", path: `/api/v1/namespaces/${encodeSeg(name)}/persistentvolumeclaims` }
+        ];
+        for (const check of inspectTargets) {
+          try {
+            const listRes = await this.transport.requestJson(
+              snapshot,
+              req.context,
+              {
+                path: check.path,
+                preferPartialMetadata: true,
+                signal
+              }
+            );
+            const count = Array.isArray(listRes.data.items) ? listRes.data.items.length : 0;
+            summary[check.key] = count;
+            steps.push({
+              step: `inspect:${check.key}`,
+              ok: true,
+              detail: `${count} active ${check.key}`
+            });
+          } catch (err) {
+            steps.push({
+              step: `inspect:${check.key}`,
+              ok: false,
+              detail: `Skipped (${redactErrorMessage(err)})`
+            });
+          }
+        }
+        await this.transport.requestMutate(snapshot, req.context, {
+          method: "DELETE",
+          path: nsPath,
+          body: { apiVersion: "v1", kind: "DeleteOptions", propagationPolicy: "Background" },
+          contentType: "application/json",
+          signal
+        });
+        steps.push({
+          step: "delete-namespace",
+          ok: true,
+          detail: `Issued DELETE for Namespace "${name}".`
+        });
+        return {
+          name,
+          uid: live.uid,
+          deleted: true,
+          activeResourceSummary: summary,
+          steps,
+          message: `Namespace "${name}" deletion initiated.`
+        };
+      }
+    });
+  }
+  prepareCreateBody(raw, namespace, namespaced) {
+    const clone = { ...raw };
+    delete clone.status;
+    if (isRecord2(clone.metadata)) {
+      const metaClone = { ...clone.metadata };
+      delete metaClone.resourceVersion;
+      delete metaClone.uid;
+      delete metaClone.creationTimestamp;
+      delete metaClone.managedFields;
+      if (namespaced && namespace && !metaClone.namespace) {
+        metaClone.namespace = namespace;
+      }
+      if (!namespaced) {
+        delete metaClone.namespace;
+      }
+      clone.metadata = metaClone;
+    }
+    return clone;
+  }
+  async applySingleParsedDocument(snapshot, contextName, doc, gvr, name, namespace, itemPath, options) {
+    let exists = true;
+    try {
+      await verifyLiveTargetFreshness(this.transport, snapshot, contextName, itemPath, {
+        expectedUid: options.expectedUid,
+        expectedResourceVersion: options.expectedResourceVersion,
+        targetLabel: `${gvr.kind} ${namespace ? `${namespace}/${name}` : name}`,
+        signal: options.signal
+      });
+    } catch (err) {
+      if (err instanceof K8sTransportError && err.code === "NOT_FOUND" && !options.expectedUid) {
+        exists = false;
+      } else {
+        throw err;
+      }
+    }
+    if (!exists && options.mode !== "server-side") {
+      const collectionPath = buildCollectionPath(gvr, namespace);
+      const createBody = this.prepareCreateBody(doc.object, namespace, gvr.namespaced);
+      const created = await this.transport.requestMutate(
+        snapshot,
+        contextName,
+        {
+          method: "POST",
+          path: collectionPath,
+          body: createBody,
+          contentType: "application/json",
+          extraSecrets: options.extraSecrets,
+          signal: options.signal
+        }
+      );
+      const createdMeta = getMetadata(created.data);
+      return {
+        action: "created",
+        kind: gvr.kind,
+        name: createdMeta.name ?? name,
+        namespace: createdMeta.namespace ?? namespace,
+        uid: createdMeta.uid,
+        resourceVersion: createdMeta.resourceVersion,
+        message: `Created ${gvr.kind} "${namespace ? `${namespace}/${name}` : name}".`
+      };
+    }
+    const patchBody = stripStatusForPatch(doc.object);
+    if (isRecord2(patchBody.metadata)) {
+      if (gvr.namespaced && namespace && !patchBody.metadata.namespace) {
+        patchBody.metadata.namespace = namespace;
+      } else if (!gvr.namespaced) {
+        delete patchBody.metadata.namespace;
+      }
+    }
+    const { contentType, query, effectiveMode } = resolvePatchContentType(options.mode, gvr);
+    const patched = await this.transport.requestMutate(
+      snapshot,
+      contextName,
+      {
+        method: "PATCH",
+        path: itemPath,
+        query,
+        body: patchBody,
+        contentType,
+        extraSecrets: options.extraSecrets,
+        signal: options.signal
+      }
+    );
+    const patchedMeta = getMetadata(patched.data);
+    return {
+      action: "applied",
+      kind: gvr.kind,
+      name: patchedMeta.name ?? name,
+      namespace: patchedMeta.namespace ?? namespace,
+      uid: patchedMeta.uid,
+      resourceVersion: patchedMeta.resourceVersion,
+      message: `Applied ${gvr.kind} "${namespace ? `${namespace}/${name}` : name}" (${effectiveMode}).`,
+      details: { mode: effectiveMode }
+    };
+  }
+};
+function snapshotTransport(transport) {
+  return transport;
+}
+
 // src/worker/security/logs.ts
 function formatMeta(meta) {
   if (meta === void 0) {
@@ -13758,6 +16862,8 @@ async function reloadSnapshot(state) {
     state.coordinator.clearAll();
     state.authResolver.clearCache();
     state.inspectService.clearCache();
+    state.staging.clear();
+    state.writeGate.clearState();
     state.logManager.stopAll();
     state.watchManager.stopAll();
   }
@@ -13893,7 +16999,7 @@ async function handleOperation(state, input, ctx) {
       epoch
     );
   }
-  const bypassEpochCheck = input.op === "clusters.listContexts" || input.op === "clusters.refresh" || input.op === "clusters.clearCache" || input.op === "clusters.selectContext" || input.op === "logs.stop" || input.op === "watch.delete" || input.op === "watch.list";
+  const bypassEpochCheck = input.op === "clusters.listContexts" || input.op === "clusters.refresh" || input.op === "clusters.clearCache" || input.op === "clusters.selectContext" || input.op === "kubeconfig.setPaths" || input.op === "logs.stop" || input.op === "watch.delete" || input.op === "watch.list" || isWriteOperation(input.op);
   if (!bypassEpochCheck && input.identityEpoch && input.identityEpoch !== epoch) {
     return errorResponse(
       "EXPIRED",
@@ -13904,6 +17010,20 @@ async function handleOperation(state, input, ctx) {
   }
   const params = input.params ?? {};
   try {
+    const phase3Result = await handlePhase3Operation(
+      {
+        writeGate: state.writeGate,
+        staging: state.staging,
+        resourceMutations: state.resourceMutations,
+        kubeconfigMutations: state.kubeconfigMutations,
+        getSnapshot: () => state.snapshot
+      },
+      input,
+      ctx?.signal
+    );
+    if (phase3Result !== null) {
+      return phase3Result;
+    }
     switch (input.op) {
       case "health.ping": {
         return okResponse({ pong: true, timestamp: Date.now() }, epoch);
@@ -14403,6 +17523,38 @@ async function activate(orca) {
     suppressWarnings: settings.suppressKubeconfigWarnings
   });
   let stateRef = null;
+  const staging = new PayloadStagingStore();
+  const writeGate = new WriteGate({
+    isReadOnly: () => stateRef?.settings.readOnlyMode ?? settings.readOnlyMode,
+    getCurrentEpoch: () => stateRef?.snapshot.identityEpoch ?? snapshot.identityEpoch,
+    coordinator,
+    logger
+  });
+  const resourceMutations = new ResourceMutationService({
+    transport,
+    writeGate,
+    staging
+  });
+  const kubeconfigMutations = new KubeconfigMutationService({
+    writeGate,
+    staging,
+    persistKubeconfigPaths: async (joinedPath) => {
+      if (!stateRef) return snapshot.identityEpoch;
+      const res = await handleSettingsUpdate(stateRef, { kubeconfigPath: joinedPath });
+      return res.identityEpoch ?? stateRef.snapshot.identityEpoch;
+    },
+    onKubeconfigMutated: async (opts) => {
+      if (!stateRef) return snapshot;
+      if (opts?.clearOverrides) {
+        stateRef.activeContextOverride = void 0;
+        stateRef.activeNamespaceOverride = void 0;
+      }
+      const next = await reloadSnapshot(stateRef);
+      broadcastStatus(stateRef);
+      await syncStatusBar(stateRef);
+      return next;
+    }
+  });
   const watchManager = new WatchStreamManager({
     transport,
     emitStream: (payload) => orca.panels.post("k8s:stream", payload),
@@ -14430,6 +17582,10 @@ async function activate(orca) {
     inspectService,
     logManager,
     watchManager,
+    writeGate,
+    staging,
+    resourceMutations,
+    kubeconfigMutations,
     snapshot,
     startedAt: Date.now(),
     settings,
@@ -14447,6 +17603,8 @@ async function activate(orca) {
     state.watchManager.stopAll();
     state.cliAdapter.close();
     state.inspectService.clearCache();
+    state.staging.clear();
+    state.writeGate.clearState();
     state.transport.close();
     state.coordinator.clearAll();
     state.authResolver.clearCache();

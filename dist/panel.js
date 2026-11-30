@@ -50,6 +50,30 @@
     "watch.delete",
     "watch.list"
   ]);
+  var PHASE3_OPS = Object.freeze([
+    "mutations.uploadChunk",
+    "mutations.previewMultiDoc",
+    "mutations.apply",
+    "mutations.create",
+    "mutations.delete",
+    "mutations.applyMultiDoc",
+    "mutations.createMultiDoc",
+    "mutations.deleteMultiDoc",
+    "mutations.scale",
+    "mutations.expose",
+    "mutations.runCronJobNow",
+    "mutations.addConfigKey",
+    "mutations.deleteConfigKey",
+    "mutations.deleteNamespace",
+    "kubeconfig.setPaths",
+    "kubeconfig.useContext",
+    "kubeconfig.useNamespace",
+    "kubeconfig.planDeleteContext",
+    "kubeconfig.deleteContext",
+    "kubeconfig.merge",
+    "kubeconfig.save"
+  ]);
+  var MAX_UPLOAD_CHUNK_BYTES = 60 * 1024;
   function errorResponse(code, message, details, identityEpoch) {
     const error = details ? { code, message, details } : { code, message };
     return identityEpoch ? { ok: false, error, identityEpoch } : { ok: false, error };
@@ -227,7 +251,120 @@
     "watch.statusResyncing": "Resyncing",
     "watch.statusExpired": "Expired",
     "watch.statusError": "Error",
-    "watch.statusStopped": "Stopped"
+    "watch.statusStopped": "Stopped",
+    "toolbar.createResource": "Create Resource",
+    "toolbar.multiDoc": "Apply / Create / Delete File",
+    "toolbar.kubeconfig": "Kubeconfig Manager",
+    "action.diff": "Diff",
+    "action.apply": "Apply",
+    "action.create": "Create",
+    "action.delete": "Delete",
+    "action.deleteNow": "Delete Now",
+    "action.scale": "Scale",
+    "action.expose": "Expose",
+    "action.runCronJobNow": "Run CronJob Now",
+    "action.addKey": "Add Key",
+    "action.deleteKey": "Delete Key",
+    "action.useContext": "Use Context",
+    "action.deleteContext": "Delete Context",
+    "action.useNamespace": "Use Namespace",
+    "action.deleteNamespace": "Delete Namespace",
+    "editor.modeLive": "Live",
+    "editor.modeDraft": "Edit Draft",
+    "editor.modeDiff": "Diff",
+    "editor.saveDraft": "Save Draft",
+    "editor.discardDraft": "Discard Draft",
+    "editor.apply": "Apply",
+    "editor.patchMode": "Patch Mode",
+    "editor.patchMerge": "Merge",
+    "editor.patchStrategic": "Strategic",
+    "editor.patchServerSide": "Server-Side",
+    "editor.dirtyBadge": "Unsaved draft",
+    "editor.savedDraftBadge": "Draft saved (not applied)",
+    "editor.draftSavedToast": "Draft saved locally. Click Apply to update the cluster.",
+    "editor.noChanges": "Draft matches Live document (no changes).",
+    "editor.readOnlyNotice": "Read-Only Mode is active. Write actions are disabled.",
+    "editor.applyConfirmTitle": "Apply Changes to Cluster?",
+    "editor.applyConfirmMsg": 'Apply your draft manifest to "{0}" ({1} patch)?',
+    "editor.applySuccess": 'Applied "{0}" successfully.',
+    "editor.createTitle": "Create Kubernetes Resource",
+    "editor.createDesc": 'Author or paste a Kubernetes YAML/JSON manifest to create in "{0}".',
+    "editor.createSubmit": "Create",
+    "multidoc.title": "Multi-Document YAML Operations",
+    "multidoc.opApply": "Apply File",
+    "multidoc.opCreate": "Create File",
+    "multidoc.opDelete": "Delete File / URI",
+    "multidoc.sourceYaml": "Paste / Edit YAML",
+    "multidoc.sourcePath": "Local File Path",
+    "multidoc.pathPlaceholder": "/path/to/manifests.yaml",
+    "multidoc.yamlPlaceholder": "Paste one or more YAML documents separated by ---",
+    "multidoc.preview": "Preview Documents",
+    "multidoc.execute": "Execute Confirmed",
+    "multidoc.deleteNow": "Delete Now (gracePeriodSeconds=0, not force-delete)",
+    "multidoc.summary": "{0} document(s): {1} valid, {2} invalid",
+    "multidoc.resultsSummary": "Completed: {0} succeeded, {1} failed",
+    "multidoc.colIndex": "#",
+    "multidoc.colKind": "Kind",
+    "multidoc.colName": "Name",
+    "multidoc.colNamespace": "Namespace",
+    "multidoc.colStatus": "Status",
+    "dialog.cancel": "Cancel",
+    "dialog.confirm": "Confirm",
+    "dialog.close": "Close",
+    "dialog.deleteTitle": 'Delete {0} "{1}"?',
+    "dialog.deleteNowTitle": 'Delete Now: {0} "{1}"?',
+    "dialog.deleteMsg": 'This permanently deletes {0} "{1}" from the cluster.',
+    "dialog.deleteNowMsg": 'Deletes {0} "{1}" with gracePeriodSeconds=0. This is NOT a force delete and will not strip finalizers.',
+    "dialog.typeToConfirm": 'Type "{0}" to confirm:',
+    "dialog.scaleTitle": 'Scale {0} "{1}"',
+    "dialog.scaleReplicas": "Desired Replicas (0-10000)",
+    "dialog.scaleSubmit": "Scale",
+    "dialog.exposeTitle": 'Expose {0} "{1}"',
+    "dialog.exposeServiceName": "Service Name",
+    "dialog.exposePort": "Service Port (1-65535)",
+    "dialog.exposeTargetPort": "Target Port (optional)",
+    "dialog.exposeProtocol": "Protocol",
+    "dialog.exposeServiceType": "Service Type",
+    "dialog.exposeSubmit": "Create Service",
+    "dialog.runCronTitle": 'Run CronJob "{0}" Now?',
+    "dialog.runCronMsg": 'Creates a one-off manual Job from CronJob "{0}" spec.jobTemplate.',
+    "dialog.runCronJobName": "Job Name (optional)",
+    "dialog.runCronSubmit": "Run Now",
+    "dialog.addKeyTitle": 'Add Key to {0} "{1}"',
+    "dialog.addKeyName": "Key Name",
+    "dialog.addKeyValue": "Value",
+    "dialog.addKeySecretHint": "Secret value is masked and base64-encoded by the worker; never logged.",
+    "dialog.addKeyOverwriteTitle": "Overwrite Existing Key?",
+    "dialog.addKeyOverwriteMsg": 'Key "{0}" already exists in {1} "{2}". Overwrite its value while preserving all sibling keys?',
+    "dialog.addKeySubmit": "Save Key",
+    "dialog.deleteKeyTitle": 'Delete Key "{0}" from {1} "{2}"?',
+    "dialog.deleteKeyMsg": 'Removes only key "{0}" while preserving all sibling keys.',
+    "dialog.deleteNsTitle": 'Delete Namespace "{0}"?',
+    "dialog.deleteNsMsg": 'Deleting Namespace "{0}" will terminate all resources inside it.',
+    "dialog.deleteNsSteps": "Namespace Deletion Steps",
+    "dialog.deleteCtxTitle": 'Delete Context "{0}"?',
+    "dialog.deleteCtxLoading": "Checking shared cluster and user references...",
+    "dialog.deleteCtxRemoveCluster": 'Also remove unshared cluster "{0}"',
+    "dialog.deleteCtxRemoveUser": 'Also remove unshared user "{0}"',
+    "dialog.deleteCtxSharedCluster": 'Cluster "{0}" is shared by: {1} (will be kept)',
+    "dialog.deleteCtxSharedUser": 'User "{0}" is shared by: {1} (will be kept)',
+    "kubeconfig.title": "Kubeconfig Manager",
+    "kubeconfig.tabPaths": "Set Kubeconfig",
+    "kubeconfig.tabMerge": "Merge into Kubeconfig",
+    "kubeconfig.tabSave": "Save Kubeconfig",
+    "kubeconfig.pathsDesc": "Ordered kubeconfig file paths stored in settings.kubeconfigPath (paths only, never file contents).",
+    "kubeconfig.addPathPlaceholder": "/path/to/kubeconfig",
+    "kubeconfig.addPath": "Add Path",
+    "kubeconfig.savePaths": "Apply Paths",
+    "kubeconfig.mergeDesc": "Paste kubeconfig YAML to merge into the target kubeconfig file.",
+    "kubeconfig.targetPath": "Target File Path",
+    "kubeconfig.overwriteConflicts": "Overwrite conflicting context/cluster/user names",
+    "kubeconfig.mergeSubmit": "Merge Kubeconfig",
+    "kubeconfig.saveDesc": "Save kubeconfig YAML atomically (mode 0600) to a local path.",
+    "kubeconfig.allowOverwrite": "Allow overwriting an existing file",
+    "kubeconfig.saveSubmit": "Save Kubeconfig",
+    "kubeconfig.namespaceSwitched": 'Active namespace switched to "{0}".',
+    "kubeconfig.namespaceUnchanged": 'Namespace "{0}" is already selected.'
   };
 
   // src/shared/locales/zh-cn.ts
@@ -402,7 +539,120 @@
     "watch.statusResyncing": "\u91CD\u540C\u6B65\u4E2D",
     "watch.statusExpired": "\u5DF2\u8FC7\u671F",
     "watch.statusError": "\u9519\u8BEF",
-    "watch.statusStopped": "\u5DF2\u505C\u6B62"
+    "watch.statusStopped": "\u5DF2\u505C\u6B62",
+    "toolbar.createResource": "\u521B\u5EFA\u8D44\u6E90",
+    "toolbar.multiDoc": "\u591A\u6587\u6863 Apply / Create / Delete",
+    "toolbar.kubeconfig": "Kubeconfig \u7BA1\u7406",
+    "action.diff": "\u5BF9\u6BD4\u5DEE\u5F02 (Diff)",
+    "action.apply": "\u5E94\u7528 (Apply)",
+    "action.create": "\u521B\u5EFA (Create)",
+    "action.delete": "\u5220\u9664 (Delete)",
+    "action.deleteNow": "\u7ACB\u5373\u5220\u9664 (Delete Now)",
+    "action.scale": "\u6269\u7F29\u5BB9 (Scale)",
+    "action.expose": "\u66B4\u9732\u670D\u52A1 (Expose)",
+    "action.runCronJobNow": "\u7ACB\u5373\u8FD0\u884C CronJob",
+    "action.addKey": "\u6DFB\u52A0\u952E (Add Key)",
+    "action.deleteKey": "\u5220\u9664\u952E (Delete Key)",
+    "action.useContext": "\u4F7F\u7528\u4E0A\u4E0B\u6587 (Use Context)",
+    "action.deleteContext": "\u5220\u9664\u4E0A\u4E0B\u6587",
+    "action.useNamespace": "\u4F7F\u7528\u547D\u540D\u7A7A\u95F4",
+    "action.deleteNamespace": "\u5220\u9664\u547D\u540D\u7A7A\u95F4",
+    "editor.modeLive": "\u5B9E\u65F6\u6E05\u5355",
+    "editor.modeDraft": "\u7F16\u8F91\u8349\u7A3F",
+    "editor.modeDiff": "\u5DEE\u5F02\u5BF9\u6BD4",
+    "editor.saveDraft": "\u4FDD\u5B58\u8349\u7A3F",
+    "editor.discardDraft": "\u653E\u5F03\u8349\u7A3F",
+    "editor.apply": "\u5E94\u7528\u5230\u96C6\u7FA4",
+    "editor.patchMode": "\u8865\u4E01\u6A21\u5F0F",
+    "editor.patchMerge": "Merge",
+    "editor.patchStrategic": "Strategic",
+    "editor.patchServerSide": "Server-Side",
+    "editor.dirtyBadge": "\u672A\u4FDD\u5B58\u8349\u7A3F",
+    "editor.savedDraftBadge": "\u8349\u7A3F\u5DF2\u4FDD\u5B58\uFF08\u672A\u5E94\u7528\uFF09",
+    "editor.draftSavedToast": "\u8349\u7A3F\u5DF2\u672C\u5730\u4FDD\u5B58\u3002\u70B9\u51FB\u201C\u5E94\u7528\u5230\u96C6\u7FA4\u201D\u4EE5\u63D0\u4EA4\u53D8\u66F4\u3002",
+    "editor.noChanges": "\u8349\u7A3F\u4E0E\u5B9E\u65F6\u6587\u6863\u4E00\u81F4\uFF08\u65E0\u53D8\u66F4\uFF09\u3002",
+    "editor.readOnlyNotice": "\u5F53\u524D\u5904\u4E8E\u53EA\u8BFB\u6A21\u5F0F\uFF0C\u5199\u64CD\u4F5C\u5DF2\u7981\u7528\u3002",
+    "editor.applyConfirmTitle": "\u786E\u8BA4\u5E94\u7528\u53D8\u66F4\u5230\u96C6\u7FA4\uFF1F",
+    "editor.applyConfirmMsg": '\u786E\u5B9A\u5C06\u8349\u7A3F\u5E94\u7528\u5230 "{0}"\uFF08{1} \u8865\u4E01\uFF09\uFF1F',
+    "editor.applySuccess": '\u5DF2\u6210\u529F\u5E94\u7528 "{0}"\u3002',
+    "editor.createTitle": "\u521B\u5EFA Kubernetes \u8D44\u6E90",
+    "editor.createDesc": '\u7F16\u5199\u6216\u7C98\u8D34\u8981\u5728\u4E0A\u4E0B\u6587 "{0}" \u4E2D\u521B\u5EFA\u7684 Kubernetes YAML/JSON \u6E05\u5355\u3002',
+    "editor.createSubmit": "\u521B\u5EFA",
+    "multidoc.title": "\u591A\u6587\u6863 YAML \u64CD\u4F5C",
+    "multidoc.opApply": "Apply \u6587\u4EF6",
+    "multidoc.opCreate": "Create \u6587\u4EF6",
+    "multidoc.opDelete": "Delete \u6587\u4EF6 / URI",
+    "multidoc.sourceYaml": "\u7C98\u8D34 / \u7F16\u8F91 YAML",
+    "multidoc.sourcePath": "\u672C\u5730\u6587\u4EF6\u8DEF\u5F84",
+    "multidoc.pathPlaceholder": "/path/to/manifests.yaml",
+    "multidoc.yamlPlaceholder": "\u7C98\u8D34\u4E00\u4E2A\u6216\u591A\u4E2A\u4EE5 --- \u5206\u9694\u7684 YAML \u6E05\u5355",
+    "multidoc.preview": "\u9884\u89C8\u6587\u6863",
+    "multidoc.execute": "\u786E\u8BA4\u6267\u884C",
+    "multidoc.deleteNow": "\u7ACB\u5373\u5220\u9664\uFF08gracePeriodSeconds=0\uFF0C\u975E\u5F3A\u5236\u5220\u9664\uFF09",
+    "multidoc.summary": "\u5171 {0} \u4E2A\u6587\u6863\uFF1A{1} \u4E2A\u6709\u6548\uFF0C{2} \u4E2A\u65E0\u6548",
+    "multidoc.resultsSummary": "\u5DF2\u5B8C\u6210\uFF1A\u6210\u529F {0} \u4E2A\uFF0C\u5931\u8D25 {1} \u4E2A",
+    "multidoc.colIndex": "#",
+    "multidoc.colKind": "\u7C7B\u578B",
+    "multidoc.colName": "\u540D\u79F0",
+    "multidoc.colNamespace": "\u547D\u540D\u7A7A\u95F4",
+    "multidoc.colStatus": "\u72B6\u6001",
+    "dialog.cancel": "\u53D6\u6D88",
+    "dialog.confirm": "\u786E\u8BA4",
+    "dialog.close": "\u5173\u95ED",
+    "dialog.deleteTitle": '\u5220\u9664 {0} "{1}"\uFF1F',
+    "dialog.deleteNowTitle": '\u7ACB\u5373\u5220\u9664 {0} "{1}"\uFF1F',
+    "dialog.deleteMsg": '\u6B64\u64CD\u4F5C\u5C06\u4ECE\u96C6\u7FA4\u6C38\u4E45\u5220\u9664 {0} "{1}"\u3002',
+    "dialog.deleteNowMsg": '\u4F7F\u7528 gracePeriodSeconds=0 \u7ACB\u5373\u5220\u9664 {0} "{1}"\u3002\u8FD9\u5E76\u975E\u5F3A\u5236\u5220\u9664\uFF0C\u4E0D\u4F1A\u79FB\u9664 finalizers\u3002',
+    "dialog.typeToConfirm": '\u8BF7\u8F93\u5165 "{0}" \u4EE5\u786E\u8BA4\uFF1A',
+    "dialog.scaleTitle": '\u6269\u7F29\u5BB9 {0} "{1}"',
+    "dialog.scaleReplicas": "\u76EE\u6807\u526F\u672C\u6570 (0-10000)",
+    "dialog.scaleSubmit": "\u6267\u884C\u6269\u7F29\u5BB9",
+    "dialog.exposeTitle": '\u66B4\u9732 {0} "{1}"',
+    "dialog.exposeServiceName": "Service \u540D\u79F0",
+    "dialog.exposePort": "\u670D\u52A1\u7AEF\u53E3 (1-65535)",
+    "dialog.exposeTargetPort": "\u76EE\u6807\u7AEF\u53E3\uFF08\u53EF\u9009\uFF09",
+    "dialog.exposeProtocol": "\u534F\u8BAE",
+    "dialog.exposeServiceType": "\u670D\u52A1\u7C7B\u578B",
+    "dialog.exposeSubmit": "\u521B\u5EFA Service",
+    "dialog.runCronTitle": '\u7ACB\u5373\u8FD0\u884C CronJob "{0}"\uFF1F',
+    "dialog.runCronMsg": '\u5C06\u6839\u636E CronJob "{0}" \u7684 spec.jobTemplate \u521B\u5EFA\u4E00\u6B21\u6027\u624B\u52A8 Job\u3002',
+    "dialog.runCronJobName": "Job \u540D\u79F0\uFF08\u53EF\u9009\uFF09",
+    "dialog.runCronSubmit": "\u7ACB\u5373\u8FD0\u884C",
+    "dialog.addKeyTitle": '\u5411 {0} "{1}" \u6DFB\u52A0\u952E',
+    "dialog.addKeyName": "\u952E\u540D",
+    "dialog.addKeyValue": "\u952E\u503C",
+    "dialog.addKeySecretHint": "Secret \u503C\u5C06\u906E\u7F69\u8F93\u5165\u5E76\u7531 worker Base64 \u7F16\u7801\uFF0C\u7EDD\u4E0D\u5199\u5165\u65E5\u5FD7\u3002",
+    "dialog.addKeyOverwriteTitle": "\u8986\u76D6\u5DF2\u5B58\u5728\u7684\u952E\uFF1F",
+    "dialog.addKeyOverwriteMsg": '{1} "{2}" \u4E2D\u5DF2\u5B58\u5728\u952E "{0}"\u3002\u786E\u5B9A\u8986\u76D6\u5176\u503C\uFF08\u4FDD\u7559\u5176\u4ED6\u6240\u6709\u540C\u7EA7\u952E\uFF09\uFF1F',
+    "dialog.addKeySubmit": "\u4FDD\u5B58\u952E",
+    "dialog.deleteKeyTitle": '\u4ECE {1} "{2}" \u5220\u9664\u952E "{0}"\uFF1F',
+    "dialog.deleteKeyMsg": '\u4EC5\u5220\u9664\u952E "{0}"\uFF0C\u4FDD\u7559\u6240\u6709\u5176\u4ED6\u540C\u7EA7\u952E\u3002',
+    "dialog.deleteNsTitle": '\u5220\u9664\u547D\u540D\u7A7A\u95F4 "{0}"\uFF1F',
+    "dialog.deleteNsMsg": '\u5220\u9664\u547D\u540D\u7A7A\u95F4 "{0}" \u5C06\u7EC8\u6B62\u5176\u4E2D\u7684\u6240\u6709\u8D44\u6E90\u3002',
+    "dialog.deleteNsSteps": "\u547D\u540D\u7A7A\u95F4\u5220\u9664\u6B65\u9AA4",
+    "dialog.deleteCtxTitle": '\u5220\u9664\u4E0A\u4E0B\u6587 "{0}"\uFF1F',
+    "dialog.deleteCtxLoading": "\u6B63\u5728\u68C0\u67E5\u5171\u4EAB\u7684\u96C6\u7FA4\u548C\u7528\u6237\u5F15\u7528...",
+    "dialog.deleteCtxRemoveCluster": '\u540C\u65F6\u79FB\u9664\u672A\u5171\u4EAB\u7684\u96C6\u7FA4 "{0}"',
+    "dialog.deleteCtxRemoveUser": '\u540C\u65F6\u79FB\u9664\u672A\u5171\u4EAB\u7684\u7528\u6237 "{0}"',
+    "dialog.deleteCtxSharedCluster": '\u96C6\u7FA4 "{0}" \u4ECD\u88AB\u4EE5\u4E0B\u4E0A\u4E0B\u6587\u5171\u4EAB\uFF1A{1}\uFF08\u5C06\u4FDD\u7559\uFF09',
+    "dialog.deleteCtxSharedUser": '\u7528\u6237 "{0}" \u4ECD\u88AB\u4EE5\u4E0B\u4E0A\u4E0B\u6587\u5171\u4EAB\uFF1A{1}\uFF08\u5C06\u4FDD\u7559\uFF09',
+    "kubeconfig.title": "Kubeconfig \u7BA1\u7406",
+    "kubeconfig.tabPaths": "\u8BBE\u7F6E Kubeconfig",
+    "kubeconfig.tabMerge": "\u5408\u5E76 Kubeconfig",
+    "kubeconfig.tabSave": "\u4FDD\u5B58 Kubeconfig",
+    "kubeconfig.pathsDesc": "\u5728 settings.kubeconfigPath \u4E2D\u4FDD\u5B58\u6709\u5E8F\u6587\u4EF6\u8DEF\u5F84\u5217\u8868\uFF08\u4EC5\u4FDD\u5B58\u8DEF\u5F84\uFF0C\u7EDD\u4E0D\u4FDD\u5B58\u6587\u4EF6\u5185\u5BB9\uFF09\u3002",
+    "kubeconfig.addPathPlaceholder": "/path/to/kubeconfig",
+    "kubeconfig.addPath": "\u6DFB\u52A0\u8DEF\u5F84",
+    "kubeconfig.savePaths": "\u5E94\u7528\u8DEF\u5F84",
+    "kubeconfig.mergeDesc": "\u7C98\u8D34\u8981\u5408\u5E76\u5230\u76EE\u6807\u6587\u4EF6\u7684 kubeconfig YAML \u5185\u5BB9\u3002",
+    "kubeconfig.targetPath": "\u76EE\u6807\u6587\u4EF6\u8DEF\u5F84",
+    "kubeconfig.overwriteConflicts": "\u8986\u76D6\u540C\u540D\u7684 context / cluster / user",
+    "kubeconfig.mergeSubmit": "\u5408\u5E76 Kubeconfig",
+    "kubeconfig.saveDesc": "\u4EE5\u539F\u5B50\u65B9\u5F0F\uFF080600 \u6743\u9650\uFF09\u5C06 kubeconfig YAML \u4FDD\u5B58\u5230\u672C\u5730\u8DEF\u5F84\u3002",
+    "kubeconfig.allowOverwrite": "\u5141\u8BB8\u8986\u76D6\u5DF2\u5B58\u5728\u7684\u6587\u4EF6",
+    "kubeconfig.saveSubmit": "\u4FDD\u5B58 Kubeconfig",
+    "kubeconfig.namespaceSwitched": '\u5F53\u524D\u547D\u540D\u7A7A\u95F4\u5DF2\u5207\u6362\u4E3A "{0}"\u3002',
+    "kubeconfig.namespaceUnchanged": '\u547D\u540D\u7A7A\u95F4 "{0}" \u5DF2\u662F\u5F53\u524D\u9009\u4E2D\u9879\u3002'
   };
 
   // src/shared/i18n.ts
@@ -665,6 +915,9 @@
       if (props.checked !== void 0 && "checked" in el) {
         el.checked = props.checked;
       }
+      if (props.selected !== void 0 && "selected" in el) {
+        el.selected = props.selected;
+      }
       if (props.readOnly !== void 0 && "readOnly" in el) {
         el.readOnly = props.readOnly;
       }
@@ -924,6 +1177,24 @@
     },
     trash: {
       paths: ["M3.5 4.5H12.5", "M6 4.5V3H10V4.5", "M5 4.5V13H11V4.5", "M7 7V11", "M9 7V11"]
+    },
+    plus: {
+      paths: ["M8 3V13", "M3 8H13"]
+    },
+    edit: {
+      paths: ["M11.2 2.8L13.2 4.8L5.5 12.5L3 13L3.5 10.5L11.2 2.8Z"]
+    },
+    upload: {
+      paths: ["M8 10.5V3", "M5 5.5L8 2.5L11 5.5", "M3 13H13"]
+    },
+    scale: {
+      paths: ["M3 6.5V3H6.5", "M3 3L7 7", "M13 9.5V13H9.5", "M13 13L9 9"]
+    },
+    sliders: {
+      paths: ["M3 4.5H13", "M3 8H13", "M3 11.5H13", "M6 3V6", "M10.5 6.5V9.5", "M5 10V13"]
+    },
+    zap: {
+      paths: ["M9 2L3.5 9H8L7 14L12.5 7H8L9 2Z"]
     }
   };
   function createIcon(name, className = "", size = 16) {
@@ -1279,6 +1550,239 @@
       }
       this.timers.clear();
       clear(this.element);
+    }
+  };
+  var MAX_DIFF_DP_CELLS = 2e6;
+  function computeLineDiff(beforeText, afterText, maxDpCells = MAX_DIFF_DP_CELLS) {
+    const a = beforeText === "" ? [] : beforeText.split("\n");
+    const b = afterText === "" ? [] : afterText.split("\n");
+    let prefix = 0;
+    const minLen = Math.min(a.length, b.length);
+    while (prefix < minLen && a[prefix] === b[prefix]) {
+      prefix += 1;
+    }
+    let suffix = 0;
+    while (suffix < a.length - prefix && suffix < b.length - prefix && a[a.length - 1 - suffix] === b[b.length - 1 - suffix]) {
+      suffix += 1;
+    }
+    const lines = [];
+    let added = 0;
+    let removed = 0;
+    let unchanged = 0;
+    for (let p = 0; p < prefix; p += 1) {
+      lines.push({ kind: "context", oldLine: p + 1, newLine: p + 1, text: a[p] ?? "" });
+      unchanged += 1;
+    }
+    const midA = a.slice(prefix, a.length - suffix);
+    const midB = b.slice(prefix, b.length - suffix);
+    const m = midA.length;
+    const n = midB.length;
+    let oldNum = prefix + 1;
+    let newNum = prefix + 1;
+    if (m * n > maxDpCells) {
+      for (let i = 0; i < m; i += 1) {
+        lines.push({ kind: "del", oldLine: oldNum, text: midA[i] ?? "" });
+        oldNum += 1;
+        removed += 1;
+      }
+      for (let j = 0; j < n; j += 1) {
+        lines.push({ kind: "add", newLine: newNum, text: midB[j] ?? "" });
+        newNum += 1;
+        added += 1;
+      }
+    } else if (m > 0 || n > 0) {
+      const dp = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
+      for (let i2 = m - 1; i2 >= 0; i2 -= 1) {
+        const row = dp[i2];
+        const nextRow = dp[i2 + 1];
+        for (let j2 = n - 1; j2 >= 0; j2 -= 1) {
+          if (midA[i2] === midB[j2]) {
+            row[j2] = (nextRow[j2 + 1] ?? 0) + 1;
+          } else {
+            row[j2] = Math.max(nextRow[j2] ?? 0, row[j2 + 1] ?? 0);
+          }
+        }
+      }
+      let i = 0;
+      let j = 0;
+      while (i < m && j < n) {
+        if (midA[i] === midB[j]) {
+          lines.push({ kind: "context", oldLine: oldNum, newLine: newNum, text: midA[i] ?? "" });
+          i += 1;
+          j += 1;
+          oldNum += 1;
+          newNum += 1;
+          unchanged += 1;
+        } else if ((dp[i + 1]?.[j] ?? 0) >= (dp[i]?.[j + 1] ?? 0)) {
+          lines.push({ kind: "del", oldLine: oldNum, text: midA[i] ?? "" });
+          i += 1;
+          oldNum += 1;
+          removed += 1;
+        } else {
+          lines.push({ kind: "add", newLine: newNum, text: midB[j] ?? "" });
+          j += 1;
+          newNum += 1;
+          added += 1;
+        }
+      }
+      while (i < m) {
+        lines.push({ kind: "del", oldLine: oldNum, text: midA[i] ?? "" });
+        i += 1;
+        oldNum += 1;
+        removed += 1;
+      }
+      while (j < n) {
+        lines.push({ kind: "add", newLine: newNum, text: midB[j] ?? "" });
+        j += 1;
+        newNum += 1;
+        added += 1;
+      }
+    }
+    for (let s = 0; s < suffix; s += 1) {
+      const idxA = a.length - suffix + s;
+      const idxB = b.length - suffix + s;
+      lines.push({ kind: "context", oldLine: idxA + 1, newLine: idxB + 1, text: a[idxA] ?? "" });
+      unchanged += 1;
+    }
+    return { lines, stats: { added, removed, unchanged } };
+  }
+  var DiffView = class {
+    element;
+    mode;
+    before;
+    after;
+    beforeLabel;
+    afterLabel;
+    constructor(options) {
+      this.before = options.before;
+      this.after = options.after;
+      this.beforeLabel = options.beforeLabel ?? "Live";
+      this.afterLabel = options.afterLabel ?? "Draft";
+      this.mode = options.mode ?? "unified";
+      this.element = h("div", { className: "k8s-diff-view", dataset: { mode: this.mode } });
+      this.render();
+    }
+    getMode() {
+      return this.mode;
+    }
+    setMode(mode) {
+      this.mode = mode;
+      this.element.dataset.mode = mode;
+      this.render();
+    }
+    update(before, after) {
+      this.before = before;
+      this.after = after;
+      this.render();
+    }
+    render() {
+      clear(this.element);
+      const { lines, stats } = computeLineDiff(this.before, this.after);
+      const header = h(
+        "div",
+        { className: "k8s-diff-header" },
+        h(
+          "div",
+          { className: "k8s-diff-stats" },
+          h("span", { className: "k8s-diff-stat-add" }, `+${stats.added}`),
+          h("span", { className: "k8s-diff-stat-del" }, `-${stats.removed}`),
+          h("span", { className: "k8s-muted-text" }, `${this.beforeLabel} \u2192 ${this.afterLabel}`)
+        ),
+        h(
+          "div",
+          { className: "k8s-diff-mode-toggle", role: "group", attrs: { "aria-label": "Diff layout mode" } },
+          h(
+            "button",
+            {
+              type: "button",
+              className: this.mode === "unified" ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+              attrs: { "aria-pressed": String(this.mode === "unified") },
+              onClick: () => this.setMode("unified")
+            },
+            "Unified"
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              className: this.mode === "side-by-side" ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+              attrs: { "aria-pressed": String(this.mode === "side-by-side") },
+              onClick: () => this.setMode("side-by-side")
+            },
+            "Side-by-side"
+          )
+        )
+      );
+      const body = h("div", {
+        className: `k8s-diff-body k8s-code-pane k8s-diff-${this.mode}`,
+        dir: "ltr"
+      });
+      if (this.mode === "unified") {
+        for (const line of lines) {
+          const marker = line.kind === "add" ? "+" : line.kind === "del" ? "-" : " ";
+          body.appendChild(
+            h(
+              "div",
+              { className: `k8s-diff-row k8s-diff-row-${line.kind}` },
+              h("span", { className: "k8s-diff-ln" }, line.oldLine !== void 0 ? String(line.oldLine) : ""),
+              h("span", { className: "k8s-diff-ln" }, line.newLine !== void 0 ? String(line.newLine) : ""),
+              h("span", { className: "k8s-diff-marker" }, marker),
+              h("span", { className: "k8s-diff-code" }, line.text)
+            )
+          );
+        }
+      } else {
+        const leftPane = h("div", { className: "k8s-diff-side" });
+        const rightPane = h("div", { className: "k8s-diff-side" });
+        for (const line of lines) {
+          if (line.kind === "context") {
+            leftPane.appendChild(
+              h(
+                "div",
+                { className: "k8s-diff-row k8s-diff-row-context" },
+                h("span", { className: "k8s-diff-ln" }, String(line.oldLine ?? "")),
+                h("span", { className: "k8s-diff-code" }, line.text)
+              )
+            );
+            rightPane.appendChild(
+              h(
+                "div",
+                { className: "k8s-diff-row k8s-diff-row-context" },
+                h("span", { className: "k8s-diff-ln" }, String(line.newLine ?? "")),
+                h("span", { className: "k8s-diff-code" }, line.text)
+              )
+            );
+          } else if (line.kind === "del") {
+            leftPane.appendChild(
+              h(
+                "div",
+                { className: "k8s-diff-row k8s-diff-row-del" },
+                h("span", { className: "k8s-diff-ln" }, String(line.oldLine ?? "")),
+                h("span", { className: "k8s-diff-code" }, line.text)
+              )
+            );
+            rightPane.appendChild(
+              h("div", { className: "k8s-diff-row k8s-diff-row-empty" }, h("span", { className: "k8s-diff-ln" }, ""), h("span", { className: "k8s-diff-code" }, ""))
+            );
+          } else {
+            leftPane.appendChild(
+              h("div", { className: "k8s-diff-row k8s-diff-row-empty" }, h("span", { className: "k8s-diff-ln" }, ""), h("span", { className: "k8s-diff-code" }, ""))
+            );
+            rightPane.appendChild(
+              h(
+                "div",
+                { className: "k8s-diff-row k8s-diff-row-add" },
+                h("span", { className: "k8s-diff-ln" }, String(line.newLine ?? "")),
+                h("span", { className: "k8s-diff-code" }, line.text)
+              )
+            );
+          }
+        }
+        body.appendChild(leftPane);
+        body.appendChild(rightPane);
+      }
+      this.element.appendChild(header);
+      this.element.appendChild(body);
     }
   };
   function createEmptyState(options) {
@@ -2242,164 +2746,6 @@
       }
     }
   };
-
-  // src/panel/ui/highlight.ts
-  function makeToken(tokenClass, text) {
-    const span = document.createElement("span");
-    span.className = `k8s-tok-${tokenClass}`;
-    span.textContent = text;
-    return span;
-  }
-  function appendScalarValue(container, rawValue) {
-    const trimmed = rawValue.trim();
-    if (!trimmed) {
-      container.appendChild(document.createTextNode(rawValue));
-      return;
-    }
-    const leadingMatch = /^(\s*)(.*)$/.exec(rawValue);
-    const leading = leadingMatch?.[1] ?? "";
-    const body = leadingMatch?.[2] ?? rawValue;
-    if (leading) {
-      container.appendChild(document.createTextNode(leading));
-    }
-    if (!body.startsWith('"') && !body.startsWith("'")) {
-      const commentIdx = body.indexOf(" #");
-      if (commentIdx >= 0) {
-        const valPart = body.slice(0, commentIdx);
-        const commentPart = body.slice(commentIdx);
-        appendScalarValue(container, valPart);
-        container.appendChild(makeToken("comment", commentPart));
-        return;
-      }
-    }
-    if (body.startsWith('"') && body.endsWith('"') || body.startsWith("'") && body.endsWith("'")) {
-      container.appendChild(makeToken("str", body));
-    } else if (/^(?:true|false)$/i.test(body)) {
-      container.appendChild(makeToken("bool", body));
-    } else if (/^(?:null|~)$/i.test(body)) {
-      container.appendChild(makeToken("null", body));
-    } else if (/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(body)) {
-      container.appendChild(makeToken("num", body));
-    } else if (body === "|" || body === ">" || body === "|-" || body === ">-" || body === "{}" || body === "[]") {
-      container.appendChild(makeToken("punct", body));
-    } else {
-      container.appendChild(makeToken("str", body));
-    }
-  }
-  function renderYamlLine(line) {
-    const frag = document.createDocumentFragment();
-    if (/^\s*#/.test(line)) {
-      frag.appendChild(makeToken("comment", line));
-      return frag;
-    }
-    if (/^\s*(?:---|\.\.\.)\s*$/.test(line)) {
-      frag.appendChild(makeToken("punct", line));
-      return frag;
-    }
-    const keyValMatch = /^(\s*(?:-\s+)?)([A-Za-z0-9_./@*-]+|"[^"]+"|'[^']+')(:)(.*)$/.exec(line);
-    if (keyValMatch) {
-      const prefix = keyValMatch[1] ?? "";
-      const keyText = keyValMatch[2] ?? "";
-      const colon = keyValMatch[3] ?? ":";
-      const rest = keyValMatch[4] ?? "";
-      if (prefix) {
-        const dashIdx = prefix.indexOf("-");
-        if (dashIdx >= 0) {
-          if (dashIdx > 0) frag.appendChild(document.createTextNode(prefix.slice(0, dashIdx)));
-          frag.appendChild(makeToken("punct", "-"));
-          frag.appendChild(document.createTextNode(prefix.slice(dashIdx + 1)));
-        } else {
-          frag.appendChild(document.createTextNode(prefix));
-        }
-      }
-      frag.appendChild(makeToken("key", keyText));
-      frag.appendChild(makeToken("punct", colon));
-      if (rest) {
-        appendScalarValue(frag, rest);
-      }
-      return frag;
-    }
-    const listItemMatch = /^(\s*)(-)(\s+)(.*)$/.exec(line);
-    if (listItemMatch) {
-      if (listItemMatch[1]) frag.appendChild(document.createTextNode(listItemMatch[1]));
-      frag.appendChild(makeToken("punct", listItemMatch[2] ?? "-"));
-      frag.appendChild(document.createTextNode(listItemMatch[3] ?? " "));
-      appendScalarValue(frag, listItemMatch[4] ?? "");
-      return frag;
-    }
-    appendScalarValue(frag, line);
-    return frag;
-  }
-  var JSON_TOKEN_RE = /("(?:\\.|[^"\\])*")(\s*:)?|(\b(?:true|false)\b)|(\bnull\b)|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|([{}[\],:])/g;
-  function renderJsonLine(line) {
-    const frag = document.createDocumentFragment();
-    let lastIndex = 0;
-    JSON_TOKEN_RE.lastIndex = 0;
-    let match;
-    while ((match = JSON_TOKEN_RE.exec(line)) !== null) {
-      if (match.index > lastIndex) {
-        frag.appendChild(document.createTextNode(line.slice(lastIndex, match.index)));
-      }
-      if (match[1] !== void 0) {
-        if (match[2] !== void 0) {
-          frag.appendChild(makeToken("key", match[1]));
-          const wsColon = match[2];
-          const colonIdx = wsColon.indexOf(":");
-          if (colonIdx > 0) {
-            frag.appendChild(document.createTextNode(wsColon.slice(0, colonIdx)));
-          }
-          frag.appendChild(makeToken("punct", ":"));
-        } else {
-          frag.appendChild(makeToken("str", match[1]));
-        }
-      } else if (match[3] !== void 0) {
-        frag.appendChild(makeToken("bool", match[3]));
-      } else if (match[4] !== void 0) {
-        frag.appendChild(makeToken("null", match[4]));
-      } else if (match[5] !== void 0) {
-        frag.appendChild(makeToken("num", match[5]));
-      } else if (match[6] !== void 0) {
-        frag.appendChild(makeToken("punct", match[6]));
-      }
-      lastIndex = match.index + match[0].length;
-    }
-    if (lastIndex < line.length) {
-      frag.appendChild(document.createTextNode(line.slice(lastIndex)));
-    }
-    return frag;
-  }
-  function renderHighlightedCode(options) {
-    const { code, format, wrap = false, showLineNumbers = true } = options;
-    const lines = code === "" ? [""] : code.split("\n");
-    const container = h("div", {
-      className: wrap ? "k8s-code-viewer k8s-code-pane is-wrap" : "k8s-code-viewer k8s-code-pane",
-      dir: "ltr",
-      dataset: { format }
-    });
-    const frag = document.createDocumentFragment();
-    for (let i = 0; i < lines.length; i += 1) {
-      const lineText = lines[i] ?? "";
-      const row = document.createElement("div");
-      row.className = "k8s-code-line";
-      if (showLineNumbers) {
-        const ln = document.createElement("span");
-        ln.className = "k8s-code-ln";
-        ln.textContent = String(i + 1);
-        row.appendChild(ln);
-      }
-      const codeCell = document.createElement("span");
-      codeCell.className = "k8s-code-text";
-      if (lineText.length === 0) {
-        codeCell.textContent = " ";
-      } else {
-        codeCell.appendChild(format === "json" ? renderJsonLine(lineText) : renderYamlLine(lineText));
-      }
-      row.appendChild(codeCell);
-      frag.appendChild(row);
-    }
-    container.appendChild(frag);
-    return container;
-  }
 
   // src/panel/views/inspector-events-watch.ts
   var MAX_RECENT_DELTAS = 150;
@@ -3766,6 +4112,893 @@
     return body;
   }
 
+  // src/panel/ui/highlight.ts
+  function makeToken(tokenClass, text) {
+    const span = document.createElement("span");
+    span.className = `k8s-tok-${tokenClass}`;
+    span.textContent = text;
+    return span;
+  }
+  function appendScalarValue(container, rawValue) {
+    const trimmed = rawValue.trim();
+    if (!trimmed) {
+      container.appendChild(document.createTextNode(rawValue));
+      return;
+    }
+    const leadingMatch = /^(\s*)(.*)$/.exec(rawValue);
+    const leading = leadingMatch?.[1] ?? "";
+    const body = leadingMatch?.[2] ?? rawValue;
+    if (leading) {
+      container.appendChild(document.createTextNode(leading));
+    }
+    if (!body.startsWith('"') && !body.startsWith("'")) {
+      const commentIdx = body.indexOf(" #");
+      if (commentIdx >= 0) {
+        const valPart = body.slice(0, commentIdx);
+        const commentPart = body.slice(commentIdx);
+        appendScalarValue(container, valPart);
+        container.appendChild(makeToken("comment", commentPart));
+        return;
+      }
+    }
+    if (body.startsWith('"') && body.endsWith('"') || body.startsWith("'") && body.endsWith("'")) {
+      container.appendChild(makeToken("str", body));
+    } else if (/^(?:true|false)$/i.test(body)) {
+      container.appendChild(makeToken("bool", body));
+    } else if (/^(?:null|~)$/i.test(body)) {
+      container.appendChild(makeToken("null", body));
+    } else if (/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(body)) {
+      container.appendChild(makeToken("num", body));
+    } else if (body === "|" || body === ">" || body === "|-" || body === ">-" || body === "{}" || body === "[]") {
+      container.appendChild(makeToken("punct", body));
+    } else {
+      container.appendChild(makeToken("str", body));
+    }
+  }
+  function renderYamlLine(line) {
+    const frag = document.createDocumentFragment();
+    if (/^\s*#/.test(line)) {
+      frag.appendChild(makeToken("comment", line));
+      return frag;
+    }
+    if (/^\s*(?:---|\.\.\.)\s*$/.test(line)) {
+      frag.appendChild(makeToken("punct", line));
+      return frag;
+    }
+    const keyValMatch = /^(\s*(?:-\s+)?)([A-Za-z0-9_./@*-]+|"[^"]+"|'[^']+')(:)(.*)$/.exec(line);
+    if (keyValMatch) {
+      const prefix = keyValMatch[1] ?? "";
+      const keyText = keyValMatch[2] ?? "";
+      const colon = keyValMatch[3] ?? ":";
+      const rest = keyValMatch[4] ?? "";
+      if (prefix) {
+        const dashIdx = prefix.indexOf("-");
+        if (dashIdx >= 0) {
+          if (dashIdx > 0) frag.appendChild(document.createTextNode(prefix.slice(0, dashIdx)));
+          frag.appendChild(makeToken("punct", "-"));
+          frag.appendChild(document.createTextNode(prefix.slice(dashIdx + 1)));
+        } else {
+          frag.appendChild(document.createTextNode(prefix));
+        }
+      }
+      frag.appendChild(makeToken("key", keyText));
+      frag.appendChild(makeToken("punct", colon));
+      if (rest) {
+        appendScalarValue(frag, rest);
+      }
+      return frag;
+    }
+    const listItemMatch = /^(\s*)(-)(\s+)(.*)$/.exec(line);
+    if (listItemMatch) {
+      if (listItemMatch[1]) frag.appendChild(document.createTextNode(listItemMatch[1]));
+      frag.appendChild(makeToken("punct", listItemMatch[2] ?? "-"));
+      frag.appendChild(document.createTextNode(listItemMatch[3] ?? " "));
+      appendScalarValue(frag, listItemMatch[4] ?? "");
+      return frag;
+    }
+    appendScalarValue(frag, line);
+    return frag;
+  }
+  var JSON_TOKEN_RE = /("(?:\\.|[^"\\])*")(\s*:)?|(\b(?:true|false)\b)|(\bnull\b)|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|([{}[\],:])/g;
+  function renderJsonLine(line) {
+    const frag = document.createDocumentFragment();
+    let lastIndex = 0;
+    JSON_TOKEN_RE.lastIndex = 0;
+    let match;
+    while ((match = JSON_TOKEN_RE.exec(line)) !== null) {
+      if (match.index > lastIndex) {
+        frag.appendChild(document.createTextNode(line.slice(lastIndex, match.index)));
+      }
+      if (match[1] !== void 0) {
+        if (match[2] !== void 0) {
+          frag.appendChild(makeToken("key", match[1]));
+          const wsColon = match[2];
+          const colonIdx = wsColon.indexOf(":");
+          if (colonIdx > 0) {
+            frag.appendChild(document.createTextNode(wsColon.slice(0, colonIdx)));
+          }
+          frag.appendChild(makeToken("punct", ":"));
+        } else {
+          frag.appendChild(makeToken("str", match[1]));
+        }
+      } else if (match[3] !== void 0) {
+        frag.appendChild(makeToken("bool", match[3]));
+      } else if (match[4] !== void 0) {
+        frag.appendChild(makeToken("null", match[4]));
+      } else if (match[5] !== void 0) {
+        frag.appendChild(makeToken("num", match[5]));
+      } else if (match[6] !== void 0) {
+        frag.appendChild(makeToken("punct", match[6]));
+      }
+      lastIndex = match.index + match[0].length;
+    }
+    if (lastIndex < line.length) {
+      frag.appendChild(document.createTextNode(line.slice(lastIndex)));
+    }
+    return frag;
+  }
+  function renderHighlightedCode(options) {
+    const { code, format, wrap = false, showLineNumbers = true } = options;
+    const lines = code === "" ? [""] : code.split("\n");
+    const container = h("div", {
+      className: wrap ? "k8s-code-viewer k8s-code-pane is-wrap" : "k8s-code-viewer k8s-code-pane",
+      dir: "ltr",
+      dataset: { format }
+    });
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < lines.length; i += 1) {
+      const lineText = lines[i] ?? "";
+      const row = document.createElement("div");
+      row.className = "k8s-code-line";
+      if (showLineNumbers) {
+        const ln = document.createElement("span");
+        ln.className = "k8s-code-ln";
+        ln.textContent = String(i + 1);
+        row.appendChild(ln);
+      }
+      const codeCell = document.createElement("span");
+      codeCell.className = "k8s-code-text";
+      if (lineText.length === 0) {
+        codeCell.textContent = " ";
+      } else {
+        codeCell.appendChild(format === "json" ? renderJsonLine(lineText) : renderYamlLine(lineText));
+      }
+      row.appendChild(codeCell);
+      frag.appendChild(row);
+    }
+    container.appendChild(frag);
+    return container;
+  }
+
+  // src/panel/views/manifest-editor.ts
+  var textEncoder = new TextEncoder();
+  var INLINE_YAML_THRESHOLD_BYTES = 48 * 1024;
+  var UPLOAD_CHUNK_TARGET_BYTES = 44 * 1024;
+  var uploadCounter = 0;
+  function sliceUtf8Chunks(text, maxBytes = UPLOAD_CHUNK_TARGET_BYTES) {
+    if (textEncoder.encode(text).byteLength <= maxBytes) {
+      return [text];
+    }
+    const chunks = [];
+    let start = 0;
+    const len = text.length;
+    while (start < len) {
+      let end = Math.min(len, start + maxBytes);
+      if (end < len) {
+        const code = text.charCodeAt(end - 1);
+        if (code >= 55296 && code <= 56319) {
+          end -= 1;
+        }
+      }
+      let slice = text.slice(start, end);
+      while (textEncoder.encode(slice).byteLength > maxBytes && end > start + 1) {
+        end = start + Math.max(1, Math.floor((end - start) * 0.8));
+        const code = text.charCodeAt(end - 1);
+        if (code >= 55296 && code <= 56319 && end > start + 1) {
+          end -= 1;
+        }
+        slice = text.slice(start, end);
+      }
+      chunks.push(slice);
+      start = end;
+    }
+    return chunks;
+  }
+  async function stagePayloadIfLarge(bridge, text) {
+    const byteLength = textEncoder.encode(text).byteLength;
+    if (byteLength <= INLINE_YAML_THRESHOLD_BYTES) {
+      return { ok: true, yaml: text };
+    }
+    uploadCounter += 1;
+    const uploadId = `up-${Date.now().toString(36)}-${uploadCounter}`;
+    const chunks = sliceUtf8Chunks(text, UPLOAD_CHUNK_TARGET_BYTES);
+    for (let i = 0; i < chunks.length; i += 1) {
+      const res = await bridge.op(
+        {
+          op: "mutations.uploadChunk",
+          params: {
+            uploadId,
+            chunkIndex: i,
+            totalChunks: chunks.length,
+            chunk: chunks[i]
+          }
+        },
+        { scope: `upload:${uploadId}:${i}` }
+      );
+      if (res.stale) {
+        return { ok: false, message: "Upload superseded by a newer request." };
+      }
+      if (!res.response.ok) {
+        return { ok: false, message: res.response.error.message };
+      }
+    }
+    return { ok: true, uploadId };
+  }
+  function getLiveDocumentText(doc, format) {
+    if (!doc) return "";
+    return format === "json" ? doc.json || doc.content : doc.yaml || doc.content;
+  }
+  function renderManifestEditorTab(ctx) {
+    const { locale, node, doc, format } = ctx;
+    const liveCode = getLiveDocumentText(doc, format);
+    const currentDraft = ctx.draftText ?? liveCode;
+    const isDirty = ctx.draftText !== null && ctx.draftText !== liveCode;
+    const hasSavedDraft = ctx.draftSavedText !== null && ctx.draftSavedText !== liveCode;
+    const hasUnsavedEdits = isDirty && ctx.draftText !== ctx.draftSavedText;
+    const toolbar = h(
+      "div",
+      { className: "k8s-inspector-toolbar" },
+      // Format switcher
+      h(
+        "div",
+        { className: "k8s-btn-group", role: "group" },
+        h(
+          "button",
+          {
+            type: "button",
+            className: format === "yaml" ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+            attrs: { "aria-pressed": String(format === "yaml") },
+            onClick: () => ctx.onFormatChange("yaml")
+          },
+          t(locale, "inspector.formatYaml")
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            className: format === "json" ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+            attrs: { "aria-pressed": String(format === "json") },
+            onClick: () => ctx.onFormatChange("json")
+          },
+          t(locale, "inspector.formatJson")
+        )
+      ),
+      // Live / Edit Draft / Diff mode switcher
+      h(
+        "div",
+        { className: "k8s-btn-group", role: "group" },
+        h(
+          "button",
+          {
+            type: "button",
+            className: ctx.viewMode === "live" ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+            dataset: { manifestMode: "live" },
+            attrs: { "aria-pressed": String(ctx.viewMode === "live") },
+            onClick: () => ctx.onViewModeChange("live")
+          },
+          t(locale, "editor.modeLive")
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            className: ctx.viewMode === "draft" ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+            dataset: { manifestMode: "draft" },
+            disabled: !doc,
+            attrs: { "aria-pressed": String(ctx.viewMode === "draft") },
+            onClick: () => ctx.onViewModeChange("draft")
+          },
+          createIcon("edit", "", 12),
+          t(locale, "editor.modeDraft")
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            className: ctx.viewMode === "diff" ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+            dataset: { manifestMode: "diff" },
+            disabled: !doc,
+            attrs: { "aria-pressed": String(ctx.viewMode === "diff") },
+            onClick: () => ctx.onViewModeChange("diff")
+          },
+          createIcon("diff", "", 12),
+          t(locale, "editor.modeDiff")
+        )
+      ),
+      // Save Draft (explicitly distinct from Apply!)
+      h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-xs",
+          dataset: { action: "save-draft" },
+          disabled: !doc || !isDirty,
+          onClick: () => ctx.onSaveDraft()
+        },
+        t(locale, "editor.saveDraft")
+      ),
+      isDirty || hasSavedDraft ? h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-xs",
+          dataset: { action: "discard-draft" },
+          onClick: () => ctx.onDiscardDraft()
+        },
+        t(locale, "editor.discardDraft")
+      ) : null,
+      // Patch mode selector
+      h(
+        "select",
+        {
+          className: "k8s-select k8s-select-xs",
+          attrs: { "aria-label": t(locale, "editor.patchMode") },
+          disabled: ctx.readOnlyMode || !doc,
+          onChange: (event) => {
+            const val = event.target.value;
+            ctx.onPatchModeChange(val);
+          }
+        },
+        h("option", { value: "merge", selected: ctx.patchMode === "merge" }, t(locale, "editor.patchMerge")),
+        h("option", { value: "strategic", selected: ctx.patchMode === "strategic" }, t(locale, "editor.patchStrategic")),
+        h("option", { value: "server-side", selected: ctx.patchMode === "server-side" }, t(locale, "editor.patchServerSide"))
+      ),
+      // Apply button (write-gated)
+      h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-xs k8s-btn-primary",
+          dataset: { action: "apply-manifest" },
+          disabled: ctx.readOnlyMode || !doc || !isDirty || ctx.applying,
+          title: ctx.readOnlyMode ? t(locale, "editor.readOnlyNotice") : t(locale, "editor.apply"),
+          onClick: () => ctx.onApply()
+        },
+        createIcon("check", "", 12),
+        t(locale, "editor.apply")
+      ),
+      // Refresh (UID-pinned)
+      h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-xs",
+          disabled: !node || ctx.loading,
+          onClick: () => ctx.onRefresh(true)
+        },
+        createIcon("refresh", "", 12),
+        t(locale, "inspector.refresh")
+      ),
+      // Wrap
+      h(
+        "button",
+        {
+          type: "button",
+          className: ctx.wrap ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+          attrs: { "aria-pressed": String(ctx.wrap) },
+          onClick: () => ctx.onToggleWrap()
+        },
+        createIcon("wrap", "", 12),
+        t(locale, "inspector.wrap")
+      ),
+      // Copy
+      h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-xs",
+          disabled: !liveCode,
+          onClick: () => {
+            const toCopy = ctx.viewMode === "draft" ? currentDraft : liveCode;
+            const ok = copyTextSync(toCopy);
+            ctx.toasts.show({
+              message: ok ? t(locale, "toast.copied", `${doc?.name ?? "manifest"}.${format}`) : t(locale, "toast.copyFailed"),
+              tone: ok ? "success" : "warning"
+            });
+          }
+        },
+        createIcon("copy", "", 12),
+        t(locale, "inspector.copy")
+      ),
+      // Export (Save As...)
+      ctx.bridge.canSaveAs() ? h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-xs",
+          disabled: !liveCode,
+          onClick: () => {
+            const ext = format === "json" ? "json" : "yaml";
+            const suggestedName = `${doc?.name ?? "resource"}.${ext}`;
+            const exportContent = ctx.viewMode === "draft" ? currentDraft : liveCode;
+            void ctx.bridge.saveAs({
+              suggestedName,
+              mimeType: ext === "json" ? "application/json" : "application/yaml",
+              data: exportContent
+            }).then((ok) => {
+              if (ok) {
+                ctx.toasts.show({
+                  message: t(locale, "inspector.exported", suggestedName),
+                  tone: "success"
+                });
+              }
+            });
+          }
+        },
+        createIcon("download", "", 12),
+        t(locale, "inspector.export")
+      ) : null,
+      // Draft / RV badges
+      hasUnsavedEdits ? h("span", { className: "k8s-badge k8s-badge-warning", dataset: { draftBadge: "dirty" } }, t(locale, "editor.dirtyBadge")) : hasSavedDraft ? h("span", { className: "k8s-badge k8s-badge-progressing", dataset: { draftBadge: "saved" } }, t(locale, "editor.savedDraftBadge")) : null,
+      doc?.uid ? h("span", { className: "k8s-badge k8s-mono" }, `rv:${doc.resourceVersion ?? "-"}`) : null
+    );
+    const body = h("div", { className: "k8s-inspector-body" }, toolbar);
+    if (ctx.readOnlyMode && ctx.viewMode !== "live") {
+      body.appendChild(
+        h("div", { className: "k8s-notice k8s-notice-warning" }, t(locale, "editor.readOnlyNotice"))
+      );
+    }
+    if (ctx.error) {
+      const isReplaced = ctx.error.code === "RESOURCE_CHANGED";
+      body.appendChild(
+        createErrorState({
+          title: isReplaced ? t(locale, "inspector.resourceChanged") : t(locale, "action.load"),
+          description: ctx.error.message,
+          actionLabel: t(locale, "app.retry"),
+          onAction: () => ctx.onRefresh(false)
+        })
+      );
+      return body;
+    }
+    if (ctx.loading) {
+      body.appendChild(h("div", { className: "k8s-muted-text" }, t(locale, "info.loading")));
+      return body;
+    }
+    if (doc?.maskedSecret) {
+      body.appendChild(
+        h("div", { className: "k8s-notice k8s-notice-warning" }, t(locale, "inspector.secretMaskedNotice"))
+      );
+    }
+    if (doc?.truncated && doc.warning) {
+      body.appendChild(h("div", { className: "k8s-notice k8s-notice-warning" }, doc.warning));
+    }
+    if (ctx.viewMode === "diff" && doc) {
+      if (!isDirty) {
+        body.appendChild(h("div", { className: "k8s-notice" }, t(locale, "editor.noChanges")));
+      }
+      const diffView = new DiffView({
+        before: liveCode,
+        after: currentDraft,
+        beforeLabel: t(locale, "editor.modeLive"),
+        afterLabel: t(locale, "editor.modeDraft"),
+        mode: ctx.containerWidthPx >= 960 ? "side-by-side" : "unified"
+      });
+      body.appendChild(diffView.element);
+      return body;
+    }
+    if (ctx.viewMode === "draft" && doc) {
+      const textarea = h("textarea", {
+        className: ctx.wrap ? "k8s-editor-textarea k8s-code-pane is-wrap" : "k8s-editor-textarea k8s-code-pane",
+        value: currentDraft,
+        rows: 22,
+        dir: "ltr",
+        attrs: {
+          "aria-label": t(locale, "editor.modeDraft"),
+          spellcheck: "false"
+        },
+        onInput: (event) => {
+          ctx.onDraftInput(event.target.value);
+        }
+      });
+      body.appendChild(textarea);
+      return body;
+    }
+    if (liveCode) {
+      body.appendChild(
+        renderHighlightedCode({
+          code: liveCode,
+          format,
+          wrap: ctx.wrap,
+          showLineNumbers: true
+        })
+      );
+    }
+    return body;
+  }
+  function openCreateResourceDialog(opts) {
+    const { locale, context, namespace } = opts;
+    const template = [
+      "apiVersion: v1",
+      "kind: ConfigMap",
+      "metadata:",
+      "  name: example-config",
+      `  namespace: ${namespace ?? "default"}`,
+      "data:",
+      "  key: value",
+      ""
+    ].join("\n");
+    const errorEl = h("div", { className: "k8s-form-error", hidden: true, attrs: { role: "alert" } });
+    const textarea = h("textarea", {
+      className: "k8s-editor-textarea k8s-code-pane",
+      value: template,
+      rows: 14,
+      dir: "ltr",
+      attrs: { "aria-label": t(locale, "editor.createTitle"), spellcheck: "false" },
+      onInput: () => {
+        errorEl.hidden = true;
+      }
+    });
+    const submitBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn k8s-btn-primary",
+        disabled: opts.readOnlyMode,
+        onClick: () => {
+          void (async () => {
+            const text = textarea.value.trim();
+            if (!text) {
+              errorEl.textContent = "Manifest YAML is required.";
+              errorEl.hidden = false;
+              return;
+            }
+            submitBtn.disabled = true;
+            const staged = await stagePayloadIfLarge(opts.bridge, text);
+            if (!staged.ok) {
+              submitBtn.disabled = opts.readOnlyMode;
+              errorEl.textContent = staged.message;
+              errorEl.hidden = false;
+              return;
+            }
+            const res = await opts.bridge.op({
+              op: "mutations.create",
+              context,
+              namespace,
+              params: {
+                context,
+                namespace,
+                yaml: staged.yaml,
+                uploadId: staged.uploadId,
+                confirmed: true
+              }
+            });
+            submitBtn.disabled = opts.readOnlyMode;
+            if (res.stale) return;
+            if (!res.response.ok) {
+              errorEl.textContent = res.response.error.message;
+              errorEl.hidden = false;
+              return;
+            }
+            opts.toasts.show({ message: res.response.data.message, tone: "success" });
+            modal.close();
+            opts.onSuccess?.(res.response.data);
+          })();
+        }
+      },
+      t(locale, "editor.createSubmit")
+    );
+    const bodyNodes = [
+      h("p", { className: "k8s-modal-message" }, t(locale, "editor.createDesc", context)),
+      ...opts.readOnlyMode ? [h("div", { className: "k8s-notice k8s-notice-warning" }, t(locale, "editor.readOnlyNotice"))] : [],
+      textarea,
+      errorEl
+    ];
+    const modal = new Modal({
+      title: t(locale, "editor.createTitle"),
+      width: "lg",
+      body: bodyNodes,
+      footer: [
+        h("button", { type: "button", className: "k8s-btn", onClick: () => modal.close() }, t(locale, "dialog.cancel")),
+        submitBtn
+      ]
+    });
+    modal.open();
+    return modal;
+  }
+  function openMultiDocDialog(opts) {
+    const { locale, context } = opts;
+    let operation = opts.initialOperation ?? "apply";
+    let sourceMode = "yaml";
+    let deleteNow = false;
+    let lastPreview = null;
+    let stagedUploadId;
+    const errorEl = h("div", { className: "k8s-form-error", hidden: true, attrs: { role: "alert" } });
+    const previewHost = h("div", { className: "k8s-multidoc-preview" });
+    const resultsHost = h("div", { className: "k8s-multidoc-results" });
+    const yamlTextarea = h("textarea", {
+      className: "k8s-editor-textarea k8s-code-pane",
+      rows: 10,
+      dir: "ltr",
+      placeholder: t(locale, "multidoc.yamlPlaceholder"),
+      attrs: { "aria-label": t(locale, "multidoc.sourceYaml"), spellcheck: "false" },
+      onInput: () => {
+        lastPreview = null;
+        stagedUploadId = void 0;
+        executeBtn.disabled = true;
+        errorEl.hidden = true;
+      }
+    });
+    const pathInput = h("input", {
+      type: "text",
+      className: "k8s-input k8s-mono",
+      placeholder: t(locale, "multidoc.pathPlaceholder"),
+      hidden: true,
+      attrs: { "aria-label": t(locale, "multidoc.sourcePath") },
+      onInput: () => {
+        lastPreview = null;
+        executeBtn.disabled = true;
+        errorEl.hidden = true;
+      }
+    });
+    const deleteNowCheckbox = h("input", {
+      type: "checkbox",
+      onChange: (event) => {
+        deleteNow = event.target.checked;
+      }
+    });
+    const deleteNowWrap = h(
+      "label",
+      { className: "k8s-checkbox-row", hidden: operation !== "delete" },
+      deleteNowCheckbox,
+      h("span", null, t(locale, "multidoc.deleteNow"))
+    );
+    const opSelect = h(
+      "select",
+      {
+        className: "k8s-select",
+        attrs: { "aria-label": t(locale, "multidoc.title") },
+        onChange: (event) => {
+          operation = event.target.value;
+          deleteNowWrap.hidden = operation !== "delete";
+        }
+      },
+      h("option", { value: "apply", selected: operation === "apply" }, t(locale, "multidoc.opApply")),
+      h("option", { value: "create", selected: operation === "create" }, t(locale, "multidoc.opCreate")),
+      h("option", { value: "delete", selected: operation === "delete" }, t(locale, "multidoc.opDelete"))
+    );
+    const srcYamlBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn k8s-btn-xs is-active",
+        onClick: () => {
+          sourceMode = "yaml";
+          srcYamlBtn.classList.add("is-active");
+          srcFileBtn.classList.remove("is-active");
+          yamlTextarea.hidden = false;
+          pathInput.hidden = true;
+          lastPreview = null;
+          executeBtn.disabled = true;
+        }
+      },
+      t(locale, "multidoc.sourceYaml")
+    );
+    const srcFileBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn k8s-btn-xs",
+        onClick: () => {
+          sourceMode = "file";
+          srcFileBtn.classList.add("is-active");
+          srcYamlBtn.classList.remove("is-active");
+          yamlTextarea.hidden = true;
+          pathInput.hidden = false;
+          lastPreview = null;
+          executeBtn.disabled = true;
+        }
+      },
+      t(locale, "multidoc.sourcePath")
+    );
+    const renderPreviewTable = (preview) => {
+      clear(previewHost);
+      previewHost.appendChild(
+        h(
+          "div",
+          { className: "k8s-multidoc-summary" },
+          t(locale, "multidoc.summary", preview.totalDocuments, preview.validCount, preview.invalidCount)
+        )
+      );
+      const rows = preview.documents.map(
+        (doc) => h(
+          "tr",
+          null,
+          h("td", { className: "k8s-td k8s-mono" }, String(doc.index + 1)),
+          h("td", { className: "k8s-td" }, doc.kind || "-"),
+          h("td", { className: "k8s-td k8s-mono" }, doc.name || "-"),
+          h("td", { className: "k8s-td k8s-mono" }, doc.namespace ?? (doc.namespaced ? "default" : "<cluster>")),
+          h(
+            "td",
+            { className: doc.valid ? "k8s-td k8s-tone-ready" : "k8s-td k8s-tone-error" },
+            doc.valid ? "OK" : doc.error ?? "Invalid"
+          )
+        )
+      );
+      previewHost.appendChild(
+        h(
+          "table",
+          { className: "k8s-table" },
+          h(
+            "thead",
+            null,
+            h(
+              "tr",
+              null,
+              h("th", { className: "k8s-th" }, t(locale, "multidoc.colIndex")),
+              h("th", { className: "k8s-th" }, t(locale, "multidoc.colKind")),
+              h("th", { className: "k8s-th" }, t(locale, "multidoc.colName")),
+              h("th", { className: "k8s-th" }, t(locale, "multidoc.colNamespace")),
+              h("th", { className: "k8s-th" }, t(locale, "multidoc.colStatus"))
+            )
+          ),
+          h("tbody", null, ...rows)
+        )
+      );
+    };
+    const renderResults = (result) => {
+      clear(resultsHost);
+      resultsHost.appendChild(
+        h(
+          "div",
+          { className: "k8s-multidoc-summary" },
+          t(locale, "multidoc.resultsSummary", result.succeeded, result.failed)
+        )
+      );
+      for (const outcome of result.outcomes) {
+        resultsHost.appendChild(
+          h(
+            "div",
+            { className: outcome.ok ? "k8s-multidoc-outcome is-ok" : "k8s-multidoc-outcome is-err" },
+            h("span", { className: "k8s-mono" }, `#${outcome.index + 1} ${outcome.kind}/${outcome.name}`),
+            h("span", null, outcome.message)
+          )
+        );
+      }
+    };
+    const previewBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn",
+        onClick: () => {
+          void (async () => {
+            errorEl.hidden = true;
+            clear(resultsHost);
+            let payloadParams = { context };
+            if (sourceMode === "file") {
+              const fp = pathInput.value.trim();
+              if (!fp) {
+                errorEl.textContent = "Enter a local file path to preview.";
+                errorEl.hidden = false;
+                return;
+              }
+              payloadParams = { context, filePath: fp };
+            } else {
+              const text = yamlTextarea.value.trim();
+              if (!text) {
+                errorEl.textContent = "Paste multi-document YAML to preview.";
+                errorEl.hidden = false;
+                return;
+              }
+              const staged = await stagePayloadIfLarge(opts.bridge, text);
+              if (!staged.ok) {
+                errorEl.textContent = staged.message;
+                errorEl.hidden = false;
+                return;
+              }
+              stagedUploadId = staged.uploadId;
+              payloadParams = { context, yaml: staged.yaml, uploadId: staged.uploadId };
+            }
+            const res = await opts.bridge.op({
+              op: "mutations.previewMultiDoc",
+              context,
+              params: payloadParams
+            });
+            if (res.stale) return;
+            if (!res.response.ok) {
+              errorEl.textContent = res.response.error.message;
+              errorEl.hidden = false;
+              return;
+            }
+            lastPreview = res.response.data;
+            renderPreviewTable(lastPreview);
+            executeBtn.disabled = opts.readOnlyMode || lastPreview.validCount === 0;
+          })();
+        }
+      },
+      t(locale, "multidoc.preview")
+    );
+    const executeBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn k8s-btn-primary",
+        disabled: true,
+        onClick: () => {
+          void (async () => {
+            if (!lastPreview) return;
+            executeBtn.disabled = true;
+            errorEl.hidden = true;
+            const opName = operation === "apply" ? "mutations.applyMultiDoc" : operation === "create" ? "mutations.createMultiDoc" : "mutations.deleteMultiDoc";
+            let params;
+            if (sourceMode === "file") {
+              params = { context, filePath: pathInput.value.trim(), deleteNow, confirmed: true };
+            } else if (stagedUploadId) {
+              params = { context, uploadId: stagedUploadId, deleteNow, confirmed: true };
+            } else {
+              params = { context, yaml: yamlTextarea.value, deleteNow, confirmed: true };
+            }
+            const res = await opts.bridge.op({
+              op: opName,
+              context,
+              params
+            });
+            if (res.stale) return;
+            if (!res.response.ok) {
+              errorEl.textContent = res.response.error.message;
+              errorEl.hidden = false;
+              executeBtn.disabled = opts.readOnlyMode;
+              return;
+            }
+            stagedUploadId = void 0;
+            renderResults(res.response.data);
+            opts.toasts.show({
+              message: t(locale, "multidoc.resultsSummary", res.response.data.succeeded, res.response.data.failed),
+              tone: res.response.data.failed > 0 ? "warning" : "success"
+            });
+            opts.onSuccess?.(res.response.data);
+          })();
+        }
+      },
+      t(locale, "multidoc.execute")
+    );
+    const modal = new Modal({
+      title: t(locale, "multidoc.title"),
+      width: "lg",
+      body: [
+        ...opts.readOnlyMode ? [h("div", { className: "k8s-notice k8s-notice-warning" }, t(locale, "editor.readOnlyNotice"))] : [],
+        h(
+          "div",
+          { className: "k8s-form-row" },
+          opSelect,
+          h("div", { className: "k8s-btn-group", role: "group" }, srcYamlBtn, srcFileBtn)
+        ),
+        deleteNowWrap,
+        yamlTextarea,
+        pathInput,
+        errorEl,
+        previewHost,
+        resultsHost
+      ],
+      footer: [
+        h("button", { type: "button", className: "k8s-btn", onClick: () => modal.close() }, t(locale, "dialog.close")),
+        previewBtn,
+        executeBtn
+      ]
+    });
+    modal.open();
+    return modal;
+  }
+  async function askApplyConfirmation(locale, targetLabel, patchMode) {
+    const { promise } = openConfirmDialog({
+      title: t(locale, "editor.applyConfirmTitle"),
+      message: t(locale, "editor.applyConfirmMsg", targetLabel, patchMode),
+      confirmLabel: t(locale, "editor.apply"),
+      cancelLabel: t(locale, "dialog.cancel")
+    });
+    return promise;
+  }
+
   // src/panel/views/inspector-pane.ts
   var InspectorPane = class {
     element;
@@ -3774,6 +5007,7 @@
     getLocale;
     onRefreshBranch;
     onCopyNodeName;
+    onMutationApplied;
     logsView;
     eventsView;
     watchesView;
@@ -3781,13 +5015,19 @@
     activeTab = "info";
     currentNode = null;
     currentInfo = null;
-    // Load (YAML / JSON) state
+    readOnlyMode = false;
+    // Load (YAML / JSON) + Draft/Diff/Apply state
     loadDoc = null;
     loadFormat = "yaml";
     loadWrap = false;
     loadError = null;
     loadLoading = false;
     draftDirty = false;
+    manifestViewMode = "live";
+    applyPatchMode = "merge";
+    draftText = null;
+    draftSavedText = null;
+    applyInFlight = false;
     // Get state
     getSummary = null;
     getError = null;
@@ -3820,6 +5060,7 @@
       this.getLocale = options.getLocale;
       this.onRefreshBranch = options.onRefreshBranch;
       this.onCopyNodeName = options.onCopyNodeName;
+      this.onMutationApplied = options.onMutationApplied;
       this.element = h("div", { className: "k8s-inspector-host" });
       this.logsView = new LogsView({
         bridge: this.bridge,
@@ -3864,11 +5105,39 @@
     getActiveTab() {
       return this.activeTab;
     }
+    getManifestViewMode() {
+      return this.manifestViewMode;
+    }
+    setReadOnlyMode(readOnly) {
+      if (this.readOnlyMode === readOnly) return;
+      this.readOnlyMode = readOnly;
+      if (this.currentNode || this.activeTab === "yaml") {
+        this.renderWorkspace();
+      }
+    }
     setDraftDirty(dirty) {
       this.draftDirty = dirty;
     }
     isDraftDirty() {
-      return this.draftDirty;
+      if (this.draftDirty) return true;
+      if (this.draftText === null) return false;
+      return this.draftText !== getLiveDocumentText(this.loadDoc, this.loadFormat);
+    }
+    getSavedDraftText() {
+      return this.draftSavedText;
+    }
+    setDraftContent(text) {
+      this.draftText = text;
+      this.draftDirty = text !== getLiveDocumentText(this.loadDoc, this.loadFormat);
+    }
+    saveDraftLocally() {
+      if (this.draftText === null) return;
+      this.draftSavedText = this.draftText;
+      this.toasts.show({
+        message: t(this.getLocale(), "editor.draftSavedToast"),
+        tone: "info"
+      });
+      this.renderWorkspace();
     }
     showEmpty(hasContexts) {
       const locale = this.getLocale();
@@ -3903,6 +5172,9 @@
         this.loadDoc = null;
         this.loadError = null;
         this.draftDirty = false;
+        this.draftText = null;
+        this.draftSavedText = null;
+        this.manifestViewMode = "live";
         this.getSummary = null;
         this.getError = null;
         this.describeDoc = null;
@@ -3914,8 +5186,26 @@
       }
       this.renderWorkspace();
     }
+    async openDiff(node) {
+      if (this.currentNode?.id === node.id && this.loadDoc) {
+        this.activeTab = "yaml";
+        this.manifestViewMode = "diff";
+        this.renderWorkspace();
+        return;
+      }
+      await this.openLoad(node, { viewMode: "diff" });
+    }
+    async openEditDraft(node) {
+      if (this.currentNode?.id === node.id && this.loadDoc) {
+        this.activeTab = "yaml";
+        this.manifestViewMode = "draft";
+        this.renderWorkspace();
+        return;
+      }
+      await this.openLoad(node, { viewMode: "draft" });
+    }
     async openLoad(node, options = {}) {
-      if (options.pinUid && this.draftDirty) {
+      if (options.pinUid && this.isDraftDirty()) {
         const locale = this.getLocale();
         const { promise } = openConfirmDialog({
           title: t(locale, "inspector.unsavedDraftTitle"),
@@ -3926,11 +5216,14 @@
         const accepted = await promise;
         if (!accepted) return;
         this.draftDirty = false;
+        this.draftText = null;
+        this.draftSavedText = null;
       }
       const sameNode = this.currentNode?.id === node.id;
       this.currentNode = node;
       this.activeTab = "yaml";
       if (options.format) this.loadFormat = options.format;
+      if (options.viewMode) this.manifestViewMode = options.viewMode;
       const expectedUid = options.pinUid && sameNode ? this.loadDoc?.uid ?? node.resource?.uid : void 0;
       this.loadLoading = true;
       this.loadError = null;
@@ -3959,6 +5252,8 @@
       this.loadDoc = res.response.data;
       this.loadFormat = res.response.data.format;
       this.draftDirty = false;
+      this.draftText = null;
+      this.draftSavedText = null;
       this.renderWorkspace();
     }
     async openGet(node) {
@@ -4370,155 +5665,118 @@
     renderYamlTab() {
       const locale = this.getLocale();
       const node = this.currentNode;
-      const activeCode = this.loadDoc ? this.loadFormat === "json" ? this.loadDoc.json || this.loadDoc.content : this.loadDoc.yaml || this.loadDoc.content : "";
-      const toolbar = h(
-        "div",
-        { className: "k8s-inspector-toolbar" },
-        h(
-          "div",
-          { className: "k8s-btn-group", role: "group" },
-          h(
-            "button",
-            {
-              type: "button",
-              className: this.loadFormat === "yaml" ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
-              attrs: { "aria-pressed": String(this.loadFormat === "yaml") },
-              onClick: () => {
-                this.loadFormat = "yaml";
-                if (this.loadDoc && !this.loadDoc.yaml && node) {
-                  void this.openLoad(node, { format: "yaml" });
-                } else {
-                  this.renderWorkspace();
-                }
-              }
-            },
-            t(locale, "inspector.formatYaml")
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              className: this.loadFormat === "json" ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
-              attrs: { "aria-pressed": String(this.loadFormat === "json") },
-              onClick: () => {
-                this.loadFormat = "json";
-                if (this.loadDoc && !this.loadDoc.json && node) {
-                  void this.openLoad(node, { format: "json" });
-                } else {
-                  this.renderWorkspace();
-                }
-              }
-            },
-            t(locale, "inspector.formatJson")
-          )
-        ),
-        h(
-          "button",
-          {
-            type: "button",
-            className: "k8s-btn k8s-btn-xs",
-            disabled: !node || this.loadLoading,
-            onClick: () => {
-              if (node) void this.openLoad(node, { format: this.loadFormat, pinUid: true });
+      const widthPx = this.element.clientWidth || (typeof window !== "undefined" ? window.innerWidth : 0);
+      return renderManifestEditorTab({
+        locale,
+        bridge: this.bridge,
+        toasts: this.toasts,
+        node,
+        doc: this.loadDoc,
+        format: this.loadFormat,
+        wrap: this.loadWrap,
+        loading: this.loadLoading,
+        error: this.loadError,
+        readOnlyMode: this.readOnlyMode,
+        viewMode: this.manifestViewMode,
+        patchMode: this.applyPatchMode,
+        draftText: this.draftText,
+        draftSavedText: this.draftSavedText,
+        applying: this.applyInFlight,
+        containerWidthPx: widthPx,
+        onFormatChange: (fmt) => {
+          this.loadFormat = fmt;
+          if (this.loadDoc && node) {
+            const hasText = fmt === "json" ? Boolean(this.loadDoc.json) : Boolean(this.loadDoc.yaml);
+            if (!hasText) {
+              void this.openLoad(node, { format: fmt });
+              return;
             }
-          },
-          createIcon("refresh", "", 12),
-          t(locale, "inspector.refresh")
-        ),
-        h(
-          "button",
-          {
-            type: "button",
-            className: this.loadWrap ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
-            attrs: { "aria-pressed": String(this.loadWrap) },
-            onClick: () => {
-              this.loadWrap = !this.loadWrap;
-              this.renderWorkspace();
-            }
-          },
-          createIcon("wrap", "", 12),
-          t(locale, "inspector.wrap")
-        ),
-        h(
-          "button",
-          {
-            type: "button",
-            className: "k8s-btn k8s-btn-xs",
-            disabled: !activeCode,
-            onClick: () => {
-              const ok = copyTextSync(activeCode);
-              this.toasts.show({
-                message: ok ? t(locale, "toast.copied", `${this.loadDoc?.name ?? "manifest"}.${this.loadFormat}`) : t(locale, "toast.copyFailed"),
-                tone: ok ? "success" : "warning"
-              });
-            }
-          },
-          createIcon("copy", "", 12),
-          t(locale, "inspector.copy")
-        ),
-        this.bridge.canSaveAs() ? h(
-          "button",
-          {
-            type: "button",
-            className: "k8s-btn k8s-btn-xs",
-            disabled: !activeCode,
-            onClick: () => {
-              const ext = this.loadFormat === "json" ? "json" : "yaml";
-              const suggestedName = `${this.loadDoc?.name ?? "resource"}.${ext}`;
-              void this.bridge.saveAs({
-                suggestedName,
-                mimeType: ext === "json" ? "application/json" : "application/yaml",
-                data: activeCode
-              }).then((ok) => {
-                if (ok) {
-                  this.toasts.show({ message: t(locale, "inspector.exported", suggestedName), tone: "success" });
-                }
-              });
-            }
-          },
-          createIcon("download", "", 12),
-          t(locale, "inspector.export")
-        ) : null,
-        this.loadDoc?.uid ? h("span", { className: "k8s-badge k8s-mono" }, `rv:${this.loadDoc.resourceVersion ?? "-"}`) : null
-      );
-      const body = h("div", { className: "k8s-inspector-body" }, toolbar);
-      if (this.loadError) {
-        const isReplaced = this.loadError.code === "RESOURCE_CHANGED";
-        body.appendChild(
-          createErrorState({
-            title: isReplaced ? t(locale, "inspector.resourceChanged") : t(locale, "action.load"),
-            description: this.loadError.message,
-            actionLabel: t(locale, "app.retry"),
-            onAction: () => {
-              if (node) void this.openLoad(node, { format: this.loadFormat, pinUid: false });
-            }
-          })
-        );
-        return body;
+          }
+          this.renderWorkspace();
+        },
+        onViewModeChange: (mode) => {
+          this.manifestViewMode = mode;
+          this.renderWorkspace();
+        },
+        onPatchModeChange: (mode) => {
+          this.applyPatchMode = mode;
+        },
+        onToggleWrap: () => {
+          this.loadWrap = !this.loadWrap;
+          this.renderWorkspace();
+        },
+        onRefresh: (pinUid) => {
+          if (node) void this.openLoad(node, { format: this.loadFormat, pinUid });
+        },
+        onDraftInput: (nextText) => {
+          this.setDraftContent(nextText);
+        },
+        onSaveDraft: () => {
+          this.saveDraftLocally();
+        },
+        onDiscardDraft: () => {
+          this.draftText = null;
+          this.draftSavedText = null;
+          this.draftDirty = false;
+          this.manifestViewMode = "live";
+          this.renderWorkspace();
+        },
+        onApply: () => {
+          void this.applyCurrentDraft();
+        }
+      });
+    }
+    async applyCurrentDraft() {
+      const locale = this.getLocale();
+      const node = this.currentNode;
+      const doc = this.loadDoc;
+      if (this.readOnlyMode || !node || !doc || this.draftText === null) {
+        return;
       }
-      if (this.loadLoading) {
-        body.appendChild(h("div", { className: "k8s-muted-text" }, t(locale, "info.loading")));
-        return body;
+      const targetLabel = doc.namespace ? `${doc.kind} ${doc.namespace}/${doc.name}` : `${doc.kind} ${doc.name}`;
+      const accepted = await askApplyConfirmation(locale, targetLabel, this.applyPatchMode);
+      if (!accepted) return;
+      this.applyInFlight = true;
+      this.renderWorkspace();
+      const staged = await stagePayloadIfLarge(this.bridge, this.draftText);
+      if (!staged.ok) {
+        this.applyInFlight = false;
+        this.toasts.show({ message: staged.message, tone: "error" });
+        this.renderWorkspace();
+        return;
       }
-      if (this.loadDoc?.maskedSecret) {
-        body.appendChild(
-          h("div", { className: "k8s-notice k8s-notice-warning" }, t(locale, "inspector.secretMaskedNotice"))
-        );
+      const res = await this.bridge.op({
+        op: "mutations.apply",
+        context: node.context,
+        namespace: node.namespace,
+        params: {
+          context: node.context,
+          resource: node.resource,
+          yaml: staged.yaml,
+          uploadId: staged.uploadId,
+          expectedUid: doc.uid,
+          expectedResourceVersion: doc.resourceVersion,
+          mode: this.applyPatchMode,
+          confirmed: true
+        }
+      });
+      this.applyInFlight = false;
+      if (res.stale) return;
+      if (!res.response.ok) {
+        this.toasts.show({ message: res.response.error.message, tone: "error" });
+        this.renderWorkspace();
+        return;
       }
-      if (this.loadDoc?.truncated && this.loadDoc.warning) {
-        body.appendChild(h("div", { className: "k8s-notice k8s-notice-warning" }, this.loadDoc.warning));
-      }
-      if (activeCode) {
-        body.appendChild(
-          renderHighlightedCode({
-            code: activeCode,
-            format: this.loadFormat,
-            wrap: this.loadWrap,
-            showLineNumbers: true
-          })
-        );
-      }
-      return body;
+      this.draftText = null;
+      this.draftSavedText = null;
+      this.draftDirty = false;
+      this.manifestViewMode = "live";
+      this.toasts.show({
+        message: res.response.data.message || t(locale, "editor.applySuccess", doc.name),
+        tone: "success"
+      });
+      this.onMutationApplied?.(node);
+      await this.openLoad(node, { format: this.loadFormat, pinUid: false, viewMode: "live" });
     }
     renderGetTab() {
       const node = this.currentNode;
@@ -4604,6 +5862,973 @@
     }
   };
 
+  // src/panel/views/mutation-dialogs.ts
+  async function openDeleteResourceDialog(deps) {
+    const { locale, node, deleteNow } = deps;
+    const kind = node.resource?.kind ?? node.kind;
+    const name = node.resource?.name ?? node.copyValue;
+    if (deps.readOnlyMode) {
+      deps.toasts.show({ message: t(locale, "editor.readOnlyNotice"), tone: "warning" });
+      return false;
+    }
+    const { promise } = openConfirmDialog({
+      title: deleteNow ? t(locale, "dialog.deleteNowTitle", kind, name) : t(locale, "dialog.deleteTitle", kind, name),
+      message: deleteNow ? t(locale, "dialog.deleteNowMsg", kind, name) : t(locale, "dialog.deleteMsg", kind, name),
+      confirmLabel: deleteNow ? t(locale, "action.deleteNow") : t(locale, "action.delete"),
+      cancelLabel: t(locale, "dialog.cancel"),
+      danger: true,
+      requireExactMatch: name,
+      matchPrompt: t(locale, "dialog.typeToConfirm", name)
+    });
+    const accepted = await promise;
+    if (!accepted) return false;
+    const res = await deps.bridge.op({
+      op: "mutations.delete",
+      context: node.context,
+      namespace: node.namespace,
+      params: {
+        context: node.context,
+        resource: node.resource,
+        confirmName: name,
+        deleteNow,
+        expectedUid: node.resource?.uid,
+        expectedResourceVersion: node.resource?.resourceVersion
+      }
+    });
+    if (res.stale) return false;
+    if (!res.response.ok) {
+      deps.toasts.show({ message: res.response.error.message, tone: "error" });
+      return false;
+    }
+    deps.toasts.show({ message: res.response.data.message, tone: "success" });
+    deps.onSuccess?.(res.response.data);
+    return true;
+  }
+  function openScaleDialog(deps) {
+    const { locale, node } = deps;
+    const kind = node.resource?.kind ?? "Deployment";
+    const name = node.resource?.name ?? node.label;
+    const currentDesired = (() => {
+      const raw = node.resource?.replicas ?? "";
+      const slash = raw.indexOf("/");
+      if (slash >= 0) {
+        const parsed = Number(raw.slice(slash + 1));
+        if (Number.isInteger(parsed) && parsed >= 0) return parsed;
+      }
+      return 1;
+    })();
+    const errorEl = h("div", { className: "k8s-form-error", hidden: true, attrs: { role: "alert" } });
+    const replicasInput = h("input", {
+      type: "number",
+      className: "k8s-input k8s-mono",
+      value: String(currentDesired),
+      attrs: { min: "0", max: "10000", step: "1", "aria-label": t(locale, "dialog.scaleReplicas") },
+      onInput: () => {
+        errorEl.hidden = true;
+      }
+    });
+    const submitBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn k8s-btn-primary",
+        disabled: deps.readOnlyMode,
+        onClick: () => {
+          void (async () => {
+            const val = Number(replicasInput.value.trim());
+            if (!Number.isInteger(val) || val < 0 || val > 1e4) {
+              errorEl.textContent = "Replicas must be an integer between 0 and 10000.";
+              errorEl.hidden = false;
+              return;
+            }
+            submitBtn.disabled = true;
+            const res = await deps.bridge.op({
+              op: "mutations.scale",
+              context: node.context,
+              namespace: node.namespace,
+              params: {
+                context: node.context,
+                resource: node.resource,
+                replicas: val,
+                expectedUid: node.resource?.uid,
+                expectedResourceVersion: node.resource?.resourceVersion,
+                confirmed: true
+              }
+            });
+            submitBtn.disabled = deps.readOnlyMode;
+            if (res.stale) return;
+            if (!res.response.ok) {
+              errorEl.textContent = res.response.error.message;
+              errorEl.hidden = false;
+              return;
+            }
+            deps.toasts.show({ message: res.response.data.message, tone: "success" });
+            modal.close();
+            deps.onSuccess?.(res.response.data);
+          })();
+        }
+      },
+      t(locale, "dialog.scaleSubmit")
+    );
+    const modal = new Modal({
+      title: t(locale, "dialog.scaleTitle", kind, name),
+      width: "sm",
+      body: [
+        ...deps.readOnlyMode ? [h("div", { className: "k8s-notice k8s-notice-warning" }, t(locale, "editor.readOnlyNotice"))] : [],
+        h(
+          "label",
+          { className: "k8s-field" },
+          h("span", { className: "k8s-field-label" }, t(locale, "dialog.scaleReplicas")),
+          replicasInput
+        ),
+        errorEl
+      ],
+      footer: [
+        h("button", { type: "button", className: "k8s-btn", onClick: () => modal.close() }, t(locale, "dialog.cancel")),
+        submitBtn
+      ]
+    });
+    modal.open();
+    return modal;
+  }
+  function openExposeDialog(deps) {
+    const { locale, node } = deps;
+    const kind = node.resource?.kind ?? "Deployment";
+    const name = node.resource?.name ?? node.label;
+    const errorEl = h("div", { className: "k8s-form-error", hidden: true, attrs: { role: "alert" } });
+    const svcNameInput = h("input", {
+      type: "text",
+      className: "k8s-input k8s-mono",
+      value: `${name}-svc`.slice(0, 63),
+      attrs: { "aria-label": t(locale, "dialog.exposeServiceName") }
+    });
+    const portInput = h("input", {
+      type: "number",
+      className: "k8s-input k8s-mono",
+      value: "80",
+      attrs: { min: "1", max: "65535", "aria-label": t(locale, "dialog.exposePort") }
+    });
+    const targetPortInput = h("input", {
+      type: "text",
+      className: "k8s-input k8s-mono",
+      placeholder: "8080",
+      attrs: { "aria-label": t(locale, "dialog.exposeTargetPort") }
+    });
+    const protocolSelect = h(
+      "select",
+      { className: "k8s-select", attrs: { "aria-label": t(locale, "dialog.exposeProtocol") } },
+      h("option", { value: "TCP", selected: true }, "TCP"),
+      h("option", { value: "UDP" }, "UDP"),
+      h("option", { value: "SCTP" }, "SCTP")
+    );
+    const typeSelect = h(
+      "select",
+      { className: "k8s-select", attrs: { "aria-label": t(locale, "dialog.exposeServiceType") } },
+      h("option", { value: "ClusterIP", selected: true }, "ClusterIP"),
+      h("option", { value: "NodePort" }, "NodePort"),
+      h("option", { value: "LoadBalancer" }, "LoadBalancer")
+    );
+    const submitBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn k8s-btn-primary",
+        disabled: deps.readOnlyMode,
+        onClick: () => {
+          void (async () => {
+            errorEl.hidden = true;
+            const serviceName = svcNameInput.value.trim();
+            const port = Number(portInput.value.trim());
+            const rawTarget = targetPortInput.value.trim();
+            if (!serviceName) {
+              errorEl.textContent = "Service name is required.";
+              errorEl.hidden = false;
+              return;
+            }
+            if (!Number.isInteger(port) || port < 1 || port > 65535) {
+              errorEl.textContent = "Port must be an integer between 1 and 65535.";
+              errorEl.hidden = false;
+              return;
+            }
+            submitBtn.disabled = true;
+            const res = await deps.bridge.op({
+              op: "mutations.expose",
+              context: node.context,
+              namespace: node.namespace,
+              params: {
+                context: node.context,
+                resource: node.resource,
+                serviceName,
+                port,
+                targetPort: rawTarget ? /^\d+$/.test(rawTarget) ? Number(rawTarget) : rawTarget : void 0,
+                protocol: protocolSelect.value,
+                serviceType: typeSelect.value,
+                expectedUid: node.resource?.uid,
+                confirmed: true
+              }
+            });
+            submitBtn.disabled = deps.readOnlyMode;
+            if (res.stale) return;
+            if (!res.response.ok) {
+              errorEl.textContent = res.response.error.message;
+              errorEl.hidden = false;
+              return;
+            }
+            deps.toasts.show({ message: res.response.data.message, tone: "success" });
+            modal.close();
+            deps.onSuccess?.(res.response.data);
+          })();
+        }
+      },
+      t(locale, "dialog.exposeSubmit")
+    );
+    const modal = new Modal({
+      title: t(locale, "dialog.exposeTitle", kind, name),
+      width: "md",
+      body: [
+        ...deps.readOnlyMode ? [h("div", { className: "k8s-notice k8s-notice-warning" }, t(locale, "editor.readOnlyNotice"))] : [],
+        h("label", { className: "k8s-field" }, h("span", { className: "k8s-field-label" }, t(locale, "dialog.exposeServiceName")), svcNameInput),
+        h(
+          "div",
+          { className: "k8s-form-grid" },
+          h("label", { className: "k8s-field" }, h("span", { className: "k8s-field-label" }, t(locale, "dialog.exposePort")), portInput),
+          h("label", { className: "k8s-field" }, h("span", { className: "k8s-field-label" }, t(locale, "dialog.exposeTargetPort")), targetPortInput)
+        ),
+        h(
+          "div",
+          { className: "k8s-form-grid" },
+          h("label", { className: "k8s-field" }, h("span", { className: "k8s-field-label" }, t(locale, "dialog.exposeProtocol")), protocolSelect),
+          h("label", { className: "k8s-field" }, h("span", { className: "k8s-field-label" }, t(locale, "dialog.exposeServiceType")), typeSelect)
+        ),
+        errorEl
+      ],
+      footer: [
+        h("button", { type: "button", className: "k8s-btn", onClick: () => modal.close() }, t(locale, "dialog.cancel")),
+        submitBtn
+      ]
+    });
+    modal.open();
+    return modal;
+  }
+  function openRunCronJobDialog(deps) {
+    const { locale, node } = deps;
+    const name = node.resource?.name ?? node.label;
+    const errorEl = h("div", { className: "k8s-form-error", hidden: true, attrs: { role: "alert" } });
+    const jobNameInput = h("input", {
+      type: "text",
+      className: "k8s-input k8s-mono",
+      placeholder: `${name}-manual-...`,
+      attrs: { "aria-label": t(locale, "dialog.runCronJobName") }
+    });
+    const submitBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn k8s-btn-primary",
+        disabled: deps.readOnlyMode,
+        onClick: () => {
+          void (async () => {
+            errorEl.hidden = true;
+            submitBtn.disabled = true;
+            const res = await deps.bridge.op({
+              op: "mutations.runCronJobNow",
+              context: node.context,
+              namespace: node.namespace,
+              params: {
+                context: node.context,
+                resource: node.resource,
+                jobName: jobNameInput.value.trim() || void 0,
+                expectedUid: node.resource?.uid,
+                confirmed: true
+              }
+            });
+            submitBtn.disabled = deps.readOnlyMode;
+            if (res.stale) return;
+            if (!res.response.ok) {
+              errorEl.textContent = res.response.error.message;
+              errorEl.hidden = false;
+              return;
+            }
+            deps.toasts.show({ message: res.response.data.message, tone: "success" });
+            modal.close();
+            deps.onSuccess?.(res.response.data);
+          })();
+        }
+      },
+      t(locale, "dialog.runCronSubmit")
+    );
+    const modal = new Modal({
+      title: t(locale, "dialog.runCronTitle", name),
+      width: "sm",
+      body: [
+        h("p", { className: "k8s-modal-message" }, t(locale, "dialog.runCronMsg", name)),
+        ...deps.readOnlyMode ? [h("div", { className: "k8s-notice k8s-notice-warning" }, t(locale, "editor.readOnlyNotice"))] : [],
+        h("label", { className: "k8s-field" }, h("span", { className: "k8s-field-label" }, t(locale, "dialog.runCronJobName")), jobNameInput),
+        errorEl
+      ],
+      footer: [
+        h("button", { type: "button", className: "k8s-btn", onClick: () => modal.close() }, t(locale, "dialog.cancel")),
+        submitBtn
+      ]
+    });
+    modal.open();
+    return modal;
+  }
+  function openAddKeyDialog(deps) {
+    const { locale, node } = deps;
+    const kind = node.kind === "secret" || node.resource?.kind === "Secret" ? "Secret" : "ConfigMap";
+    const name = node.resource?.name ?? node.label;
+    const namespace = node.namespace ?? node.resource?.namespace ?? "default";
+    const isSecret = kind === "Secret";
+    const errorEl = h("div", { className: "k8s-form-error", hidden: true, attrs: { role: "alert" } });
+    const keyInput = h("input", {
+      type: "text",
+      className: "k8s-input k8s-mono",
+      placeholder: "config.yaml",
+      attrs: { "aria-label": t(locale, "dialog.addKeyName"), autocomplete: "off" }
+    });
+    const secretValueInput = h("input", {
+      type: "password",
+      className: "k8s-input k8s-mono",
+      attrs: { "aria-label": t(locale, "dialog.addKeyValue"), autocomplete: "new-password" }
+    });
+    const cmValueTextarea = h("textarea", {
+      className: "k8s-editor-textarea k8s-code-pane",
+      rows: 6,
+      dir: "ltr",
+      attrs: { "aria-label": t(locale, "dialog.addKeyValue"), spellcheck: "false" }
+    });
+    let revealed = false;
+    const revealBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn k8s-btn-xs",
+        onClick: () => {
+          revealed = !revealed;
+          secretValueInput.type = revealed ? "text" : "password";
+          revealBtn.textContent = revealed ? t(locale, "key.mask") : t(locale, "key.reveal");
+        }
+      },
+      t(locale, "key.reveal")
+    );
+    const sendAddKey = async (allowOverwrite) => {
+      const key = keyInput.value.trim();
+      const value = isSecret ? secretValueInput.value : cmValueTextarea.value;
+      if (!key) {
+        errorEl.textContent = "Key name is required.";
+        errorEl.hidden = false;
+        return;
+      }
+      submitBtn.disabled = true;
+      errorEl.hidden = true;
+      const res = await deps.bridge.op({
+        op: "mutations.addConfigKey",
+        context: node.context,
+        namespace,
+        params: {
+          context: node.context,
+          kind,
+          name,
+          namespace,
+          key,
+          value,
+          allowOverwrite,
+          expectedUid: node.resource?.uid,
+          expectedResourceVersion: node.resource?.resourceVersion,
+          confirmed: true
+        }
+      });
+      submitBtn.disabled = deps.readOnlyMode;
+      if (res.stale) return;
+      if (!res.response.ok) {
+        if (!allowOverwrite && res.response.error.code === "CONFLICT" && res.response.error.details?.keyExists === true) {
+          const { promise } = openConfirmDialog({
+            title: t(locale, "dialog.addKeyOverwriteTitle"),
+            message: t(locale, "dialog.addKeyOverwriteMsg", key, kind, name),
+            confirmLabel: t(locale, "dialog.confirm"),
+            cancelLabel: t(locale, "dialog.cancel"),
+            danger: true
+          });
+          const accepted = await promise;
+          if (accepted) {
+            await sendAddKey(true);
+          }
+          return;
+        }
+        errorEl.textContent = res.response.error.message;
+        errorEl.hidden = false;
+        return;
+      }
+      deps.toasts.show({ message: res.response.data.message, tone: "success" });
+      modal.close();
+      deps.onSuccess?.(res.response.data);
+    };
+    const submitBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn k8s-btn-primary",
+        disabled: deps.readOnlyMode,
+        onClick: () => {
+          void sendAddKey(false);
+        }
+      },
+      t(locale, "dialog.addKeySubmit")
+    );
+    const valueField = isSecret ? h(
+      "div",
+      { className: "k8s-field" },
+      h(
+        "div",
+        { className: "k8s-field-label-row" },
+        h("span", { className: "k8s-field-label" }, t(locale, "dialog.addKeyValue")),
+        revealBtn
+      ),
+      secretValueInput,
+      h("div", { className: "k8s-muted-text" }, t(locale, "dialog.addKeySecretHint"))
+    ) : h(
+      "label",
+      { className: "k8s-field" },
+      h("span", { className: "k8s-field-label" }, t(locale, "dialog.addKeyValue")),
+      cmValueTextarea
+    );
+    const modal = new Modal({
+      title: t(locale, "dialog.addKeyTitle", kind, name),
+      width: "md",
+      body: [
+        ...deps.readOnlyMode ? [h("div", { className: "k8s-notice k8s-notice-warning" }, t(locale, "editor.readOnlyNotice"))] : [],
+        h("label", { className: "k8s-field" }, h("span", { className: "k8s-field-label" }, t(locale, "dialog.addKeyName")), keyInput),
+        valueField,
+        errorEl
+      ],
+      footer: [
+        h("button", { type: "button", className: "k8s-btn", onClick: () => modal.close() }, t(locale, "dialog.cancel")),
+        submitBtn
+      ]
+    });
+    modal.open();
+    return modal;
+  }
+  async function openDeleteKeyDialog(deps) {
+    const { locale, node } = deps;
+    const kind = node.resource?.kind === "Secret" ? "Secret" : "ConfigMap";
+    const name = node.resource?.name ?? "";
+    const namespace = node.namespace ?? node.resource?.namespace ?? "default";
+    const key = node.resource?.key ?? node.label;
+    if (deps.readOnlyMode) {
+      deps.toasts.show({ message: t(locale, "editor.readOnlyNotice"), tone: "warning" });
+      return false;
+    }
+    const { promise } = openConfirmDialog({
+      title: t(locale, "dialog.deleteKeyTitle", key, kind, name),
+      message: t(locale, "dialog.deleteKeyMsg", key),
+      confirmLabel: t(locale, "action.deleteKey"),
+      cancelLabel: t(locale, "dialog.cancel"),
+      danger: true,
+      requireExactMatch: key,
+      matchPrompt: t(locale, "dialog.typeToConfirm", key)
+    });
+    const accepted = await promise;
+    if (!accepted) return false;
+    const res = await deps.bridge.op({
+      op: "mutations.deleteConfigKey",
+      context: node.context,
+      namespace,
+      params: {
+        context: node.context,
+        kind,
+        name,
+        namespace,
+        key,
+        confirmName: key,
+        expectedUid: node.resource?.uid,
+        expectedResourceVersion: node.resource?.resourceVersion
+      }
+    });
+    if (res.stale) return false;
+    if (!res.response.ok) {
+      deps.toasts.show({ message: res.response.error.message, tone: "error" });
+      return false;
+    }
+    deps.toasts.show({ message: res.response.data.message, tone: "success" });
+    deps.onSuccess?.(res.response.data);
+    return true;
+  }
+  async function openDeleteNamespaceDialog(deps) {
+    const { locale, node } = deps;
+    const nsName = node.resource?.name ?? node.copyValue;
+    if (deps.readOnlyMode) {
+      deps.toasts.show({ message: t(locale, "editor.readOnlyNotice"), tone: "warning" });
+      return false;
+    }
+    const { promise } = openConfirmDialog({
+      title: t(locale, "dialog.deleteNsTitle", nsName),
+      message: t(locale, "dialog.deleteNsMsg", nsName),
+      confirmLabel: t(locale, "action.deleteNamespace"),
+      cancelLabel: t(locale, "dialog.cancel"),
+      danger: true,
+      requireExactMatch: nsName,
+      matchPrompt: t(locale, "dialog.typeToConfirm", nsName)
+    });
+    const accepted = await promise;
+    if (!accepted) return false;
+    const res = await deps.bridge.op({
+      op: "mutations.deleteNamespace",
+      context: node.context,
+      params: {
+        context: node.context,
+        name: nsName,
+        confirmName: nsName,
+        expectedUid: node.resource?.uid
+      }
+    });
+    if (res.stale) return false;
+    if (!res.response.ok) {
+      deps.toasts.show({ message: res.response.error.message, tone: "error" });
+      return false;
+    }
+    const data = res.response.data;
+    deps.toasts.show({ message: data.message, tone: "success" });
+    const totalActive = Object.values(data.activeResourceSummary).reduce((a, b) => a + b, 0);
+    if (totalActive > 0 || data.steps.some((s) => !s.ok)) {
+      const stepList = h(
+        "ul",
+        { className: "k8s-step-list" },
+        ...data.steps.map(
+          (s) => h(
+            "li",
+            { className: s.ok ? "k8s-step-ok" : "k8s-step-warn" },
+            h("strong", { className: "k8s-mono" }, `${s.step}: `),
+            s.detail
+          )
+        )
+      );
+      const reportModal = new Modal({
+        title: t(locale, "dialog.deleteNsSteps"),
+        width: "md",
+        body: [h("p", { className: "k8s-modal-message" }, data.message), stepList],
+        footer: [
+          h("button", { type: "button", className: "k8s-btn", onClick: () => reportModal.close() }, t(locale, "dialog.close"))
+        ]
+      });
+      reportModal.open();
+    }
+    deps.onSuccess?.(data);
+    return true;
+  }
+  function openDeleteContextDialog(deps) {
+    const { locale, contextName } = deps;
+    const planHost = h("div", { className: "k8s-delete-ctx-plan" }, h("div", { className: "k8s-muted-text" }, t(locale, "dialog.deleteCtxLoading")));
+    const errorEl = h("div", { className: "k8s-form-error", hidden: true, attrs: { role: "alert" } });
+    let deleteCluster = false;
+    let deleteUser = false;
+    let planLoaded = false;
+    const matchInput = h("input", {
+      type: "text",
+      className: "k8s-input k8s-mono",
+      placeholder: contextName,
+      attrs: { "aria-label": t(locale, "dialog.typeToConfirm", contextName), autocomplete: "off" },
+      onInput: () => {
+        syncButton();
+      }
+    });
+    const submitBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn k8s-btn-danger",
+        disabled: true,
+        onClick: () => {
+          void (async () => {
+            submitBtn.disabled = true;
+            errorEl.hidden = true;
+            const res = await deps.bridge.op(
+              {
+                op: "kubeconfig.deleteContext",
+                params: {
+                  contextName,
+                  confirmName: matchInput.value,
+                  deleteUnusedCluster: deleteCluster,
+                  deleteUnusedUser: deleteUser
+                }
+              },
+              { scope: "kubeconfig:deleteContext", bindEpoch: false }
+            );
+            if (res.stale) return;
+            if (!res.response.ok) {
+              errorEl.textContent = res.response.error.message;
+              errorEl.hidden = false;
+              syncButton();
+              return;
+            }
+            deps.toasts.show({ message: res.response.data.message, tone: "success" });
+            modal.close();
+            deps.onSuccess?.(res.response.data);
+          })();
+        }
+      },
+      t(locale, "action.deleteContext")
+    );
+    const syncButton = () => {
+      submitBtn.disabled = deps.readOnlyMode || !planLoaded || matchInput.value !== contextName;
+    };
+    const modal = new Modal({
+      title: t(locale, "dialog.deleteCtxTitle", contextName),
+      width: "md",
+      body: [
+        ...deps.readOnlyMode ? [h("div", { className: "k8s-notice k8s-notice-warning" }, t(locale, "editor.readOnlyNotice"))] : [],
+        planHost,
+        h("label", { className: "k8s-field" }, h("span", { className: "k8s-field-label" }, t(locale, "dialog.typeToConfirm", contextName)), matchInput),
+        errorEl
+      ],
+      footer: [
+        h("button", { type: "button", className: "k8s-btn", onClick: () => modal.close() }, t(locale, "dialog.cancel")),
+        submitBtn
+      ]
+    });
+    modal.open();
+    void deps.bridge.op({
+      op: "kubeconfig.planDeleteContext",
+      params: { contextName }
+    }).then((res) => {
+      if (res.stale) return;
+      clear(planHost);
+      if (!res.response.ok) {
+        errorEl.textContent = res.response.error.message;
+        errorEl.hidden = false;
+        return;
+      }
+      const plan = res.response.data;
+      planLoaded = true;
+      for (const warn of plan.warnings) {
+        planHost.appendChild(h("div", { className: "k8s-notice k8s-notice-warning" }, warn));
+      }
+      if (plan.clusterName) {
+        if (plan.canDeleteCluster) {
+          planHost.appendChild(
+            h(
+              "label",
+              { className: "k8s-checkbox-row" },
+              h("input", {
+                type: "checkbox",
+                onChange: (ev) => {
+                  deleteCluster = ev.target.checked;
+                }
+              }),
+              h("span", null, t(locale, "dialog.deleteCtxRemoveCluster", plan.clusterName))
+            )
+          );
+        } else {
+          planHost.appendChild(
+            h("div", { className: "k8s-muted-text" }, t(locale, "dialog.deleteCtxSharedCluster", plan.clusterName, plan.clusterSharedBy.join(", ")))
+          );
+        }
+      }
+      if (plan.userName) {
+        if (plan.canDeleteUser) {
+          planHost.appendChild(
+            h(
+              "label",
+              { className: "k8s-checkbox-row" },
+              h("input", {
+                type: "checkbox",
+                onChange: (ev) => {
+                  deleteUser = ev.target.checked;
+                }
+              }),
+              h("span", null, t(locale, "dialog.deleteCtxRemoveUser", plan.userName))
+            )
+          );
+        } else {
+          planHost.appendChild(
+            h("div", { className: "k8s-muted-text" }, t(locale, "dialog.deleteCtxSharedUser", plan.userName, plan.userSharedBy.join(", ")))
+          );
+        }
+      }
+      syncButton();
+    });
+    return modal;
+  }
+  function openKubeconfigManagerDialog(deps) {
+    const { locale } = deps;
+    const paths = [...deps.currentSources];
+    const renderPathsTab = () => {
+      const listHost = h("div", { className: "k8s-path-list" });
+      const errorEl = h("div", { className: "k8s-form-error", hidden: true, attrs: { role: "alert" } });
+      const addInput = h("input", {
+        type: "text",
+        className: "k8s-input k8s-mono",
+        placeholder: t(locale, "kubeconfig.addPathPlaceholder"),
+        attrs: { "aria-label": t(locale, "kubeconfig.addPathPlaceholder") }
+      });
+      const redraw = () => {
+        clear(listHost);
+        paths.forEach((p, idx) => {
+          listHost.appendChild(
+            h(
+              "div",
+              { className: "k8s-path-row" },
+              h("span", { className: "k8s-mono k8s-path-text" }, p),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "k8s-icon-btn",
+                  title: "Remove",
+                  attrs: { "aria-label": `Remove ${p}` },
+                  onClick: () => {
+                    paths.splice(idx, 1);
+                    redraw();
+                  }
+                },
+                createIcon("trash", "", 12)
+              )
+            )
+          );
+        });
+      };
+      redraw();
+      const addBtn = h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-xs",
+          onClick: () => {
+            const val = addInput.value.trim();
+            if (!val) return;
+            paths.push(val);
+            addInput.value = "";
+            redraw();
+          }
+        },
+        t(locale, "kubeconfig.addPath")
+      );
+      const applyPathsBtn = h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-primary",
+          onClick: () => {
+            void (async () => {
+              errorEl.hidden = true;
+              const res = await deps.bridge.op(
+                { op: "kubeconfig.setPaths", params: { paths } },
+                { scope: "kubeconfig:setPaths", bindEpoch: false }
+              );
+              if (res.stale) return;
+              if (!res.response.ok) {
+                errorEl.textContent = res.response.error.message;
+                errorEl.hidden = false;
+                return;
+              }
+              deps.toasts.show({ message: `Updated kubeconfig paths (${res.response.data.paths.length}).`, tone: "success" });
+              modal.close();
+              deps.onChanged?.(res.response.data.identityEpoch);
+            })();
+          }
+        },
+        t(locale, "kubeconfig.savePaths")
+      );
+      return h(
+        "div",
+        { className: "k8s-kc-section" },
+        h("p", { className: "k8s-modal-message" }, t(locale, "kubeconfig.pathsDesc")),
+        listHost,
+        h("div", { className: "k8s-form-row" }, addInput, addBtn),
+        errorEl,
+        h("div", { className: "k8s-kc-actions" }, applyPathsBtn)
+      );
+    };
+    const renderMergeTab = () => {
+      const errorEl = h("div", { className: "k8s-form-error", hidden: true, attrs: { role: "alert" } });
+      const targetInput = h("input", {
+        type: "text",
+        className: "k8s-input k8s-mono",
+        value: deps.currentSources[0] ?? "",
+        attrs: { "aria-label": t(locale, "kubeconfig.targetPath") }
+      });
+      const yamlInput = h("textarea", {
+        className: "k8s-editor-textarea k8s-code-pane",
+        rows: 9,
+        dir: "ltr",
+        attrs: { "aria-label": t(locale, "kubeconfig.tabMerge"), spellcheck: "false" }
+      });
+      let overwrite = false;
+      const overwriteBox = h("input", {
+        type: "checkbox",
+        onChange: (ev) => {
+          overwrite = ev.target.checked;
+        }
+      });
+      const submitBtn = h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-primary",
+          disabled: deps.readOnlyMode,
+          onClick: () => {
+            void (async () => {
+              errorEl.hidden = true;
+              const text = yamlInput.value.trim();
+              if (!text) {
+                errorEl.textContent = "Kubeconfig YAML is required.";
+                errorEl.hidden = false;
+                return;
+              }
+              submitBtn.disabled = true;
+              const staged = await stagePayloadIfLarge(deps.bridge, text);
+              if (!staged.ok) {
+                submitBtn.disabled = deps.readOnlyMode;
+                errorEl.textContent = staged.message;
+                errorEl.hidden = false;
+                return;
+              }
+              const res = await deps.bridge.op(
+                {
+                  op: "kubeconfig.merge",
+                  params: {
+                    yaml: staged.yaml,
+                    uploadId: staged.uploadId,
+                    targetPath: targetInput.value.trim() || void 0,
+                    overwriteConflicts: overwrite,
+                    confirmed: true
+                  }
+                },
+                { scope: "kubeconfig:merge", bindEpoch: false }
+              );
+              submitBtn.disabled = deps.readOnlyMode;
+              if (res.stale) return;
+              if (!res.response.ok) {
+                errorEl.textContent = res.response.error.message;
+                errorEl.hidden = false;
+                return;
+              }
+              deps.toasts.show({ message: res.response.data.message, tone: "success" });
+              modal.close();
+              deps.onChanged?.(res.response.data.identityEpoch);
+            })();
+          }
+        },
+        t(locale, "kubeconfig.mergeSubmit")
+      );
+      return h(
+        "div",
+        { className: "k8s-kc-section" },
+        h("p", { className: "k8s-modal-message" }, t(locale, "kubeconfig.mergeDesc")),
+        ...deps.readOnlyMode ? [h("div", { className: "k8s-notice k8s-notice-warning" }, t(locale, "editor.readOnlyNotice"))] : [],
+        h("label", { className: "k8s-field" }, h("span", { className: "k8s-field-label" }, t(locale, "kubeconfig.targetPath")), targetInput),
+        yamlInput,
+        h("label", { className: "k8s-checkbox-row" }, overwriteBox, h("span", null, t(locale, "kubeconfig.overwriteConflicts"))),
+        errorEl,
+        h("div", { className: "k8s-kc-actions" }, submitBtn)
+      );
+    };
+    const renderSaveTab = () => {
+      const errorEl = h("div", { className: "k8s-form-error", hidden: true, attrs: { role: "alert" } });
+      const targetInput = h("input", {
+        type: "text",
+        className: "k8s-input k8s-mono",
+        placeholder: "/path/to/kubeconfig.yaml",
+        attrs: { "aria-label": t(locale, "kubeconfig.targetPath") }
+      });
+      const yamlInput = h("textarea", {
+        className: "k8s-editor-textarea k8s-code-pane",
+        rows: 9,
+        dir: "ltr",
+        attrs: { "aria-label": t(locale, "kubeconfig.tabSave"), spellcheck: "false" }
+      });
+      let allowOverwrite = false;
+      const overwriteBox = h("input", {
+        type: "checkbox",
+        onChange: (ev) => {
+          allowOverwrite = ev.target.checked;
+        }
+      });
+      const submitBtn = h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-primary",
+          disabled: deps.readOnlyMode,
+          onClick: () => {
+            void (async () => {
+              errorEl.hidden = true;
+              const targetPath = targetInput.value.trim();
+              const text = yamlInput.value.trim();
+              if (!targetPath || !text) {
+                errorEl.textContent = "Target path and kubeconfig YAML are required.";
+                errorEl.hidden = false;
+                return;
+              }
+              submitBtn.disabled = true;
+              const staged = await stagePayloadIfLarge(deps.bridge, text);
+              if (!staged.ok) {
+                submitBtn.disabled = deps.readOnlyMode;
+                errorEl.textContent = staged.message;
+                errorEl.hidden = false;
+                return;
+              }
+              const res = await deps.bridge.op(
+                {
+                  op: "kubeconfig.save",
+                  params: {
+                    yaml: staged.yaml,
+                    uploadId: staged.uploadId,
+                    targetPath,
+                    allowOverwrite,
+                    confirmed: true
+                  }
+                },
+                { scope: "kubeconfig:save", bindEpoch: false }
+              );
+              submitBtn.disabled = deps.readOnlyMode;
+              if (res.stale) return;
+              if (!res.response.ok) {
+                errorEl.textContent = res.response.error.message;
+                errorEl.hidden = false;
+                return;
+              }
+              deps.toasts.show({ message: res.response.data.message, tone: "success" });
+              modal.close();
+              deps.onChanged?.(res.response.data.identityEpoch);
+            })();
+          }
+        },
+        t(locale, "kubeconfig.saveSubmit")
+      );
+      return h(
+        "div",
+        { className: "k8s-kc-section" },
+        h("p", { className: "k8s-modal-message" }, t(locale, "kubeconfig.saveDesc")),
+        ...deps.readOnlyMode ? [h("div", { className: "k8s-notice k8s-notice-warning" }, t(locale, "editor.readOnlyNotice"))] : [],
+        h("label", { className: "k8s-field" }, h("span", { className: "k8s-field-label" }, t(locale, "kubeconfig.targetPath")), targetInput),
+        yamlInput,
+        h("label", { className: "k8s-checkbox-row" }, overwriteBox, h("span", null, t(locale, "kubeconfig.allowOverwrite"))),
+        errorEl,
+        h("div", { className: "k8s-kc-actions" }, submitBtn)
+      );
+    };
+    const tabs = new Tabs(
+      [
+        { id: "paths", label: t(locale, "kubeconfig.tabPaths"), render: renderPathsTab },
+        { id: "merge", label: t(locale, "kubeconfig.tabMerge"), render: renderMergeTab },
+        { id: "save", label: t(locale, "kubeconfig.tabSave"), render: renderSaveTab }
+      ],
+      "paths"
+    );
+    const modal = new Modal({
+      title: t(locale, "kubeconfig.title"),
+      width: "lg",
+      body: tabs.element,
+      footer: [
+        h("button", { type: "button", className: "k8s-btn", onClick: () => modal.close() }, t(locale, "dialog.close"))
+      ]
+    });
+    modal.open();
+    return modal;
+  }
+
   // src/panel/views/clusters-explorer.ts
   var SPLIT_RATIO_STORAGE_KEY = "ui.splitRatio";
   function mapDtoIcon(icon) {
@@ -4631,7 +6856,9 @@
     selectedNodeId = null;
     currentInfo = null;
     warningsDismissed = false;
+    readOnlyMode = false;
     switchModal = null;
+    activeDialog = null;
     constructor(options) {
       this.bridge = options.bridge;
       this.orca = options.orca;
@@ -4649,7 +6876,10 @@
         onRefreshBranch: (nodeId) => {
           void this.refreshBranch(nodeId);
         },
-        onCopyNodeName: (dto) => this.copyNodeName(dto)
+        onCopyNodeName: (dto) => this.copyNodeName(dto),
+        onMutationApplied: (dto) => {
+          this.refreshParentOrBranch(dto);
+        }
       });
       this.inspectorHost = h("div", { className: "k8s-pane-scroll" }, this.inspector.element);
       const locale = this.getLocale();
@@ -4790,6 +7020,7 @@
       }
       const payload = result.response.data;
       this.lastBootstrap = payload;
+      this.setReadOnlyMode(payload.settings.readOnlyMode);
       this.onSettingsSynced?.(payload.settings);
       this.onBootstrapSynced?.(payload);
       if (forceReload) {
@@ -4918,11 +7149,178 @@
         });
       }
     }
+    setReadOnlyMode(readOnly) {
+      this.readOnlyMode = readOnly;
+      this.inspector.setReadOnlyMode(readOnly);
+    }
+    getActiveContext() {
+      return this.lastBootstrap?.activeContext ?? "";
+    }
+    openCreateDialog() {
+      const context = this.getActiveContext();
+      if (!context) {
+        this.toasts.show({ message: t(this.getLocale(), "app.noContextsTitle"), tone: "warning" });
+        return;
+      }
+      this.activeDialog?.close();
+      this.activeDialog = openCreateResourceDialog({
+        bridge: this.bridge,
+        toasts: this.toasts,
+        locale: this.getLocale(),
+        context,
+        namespace: this.lastBootstrap?.activeNamespace,
+        readOnlyMode: this.readOnlyMode,
+        onSuccess: () => {
+          void this.refreshExplorer(true);
+        }
+      });
+    }
+    openMultiDocModal(initialOperation = "apply") {
+      const context = this.getActiveContext();
+      if (!context) {
+        this.toasts.show({ message: t(this.getLocale(), "app.noContextsTitle"), tone: "warning" });
+        return;
+      }
+      this.activeDialog?.close();
+      this.activeDialog = openMultiDocDialog({
+        bridge: this.bridge,
+        toasts: this.toasts,
+        locale: this.getLocale(),
+        context,
+        readOnlyMode: this.readOnlyMode,
+        initialOperation,
+        onSuccess: () => {
+          void this.refreshExplorer(true);
+        }
+      });
+    }
+    openKubeconfigManager() {
+      this.activeDialog?.close();
+      this.activeDialog = openKubeconfigManagerDialog({
+        bridge: this.bridge,
+        toasts: this.toasts,
+        locale: this.getLocale(),
+        readOnlyMode: this.readOnlyMode,
+        currentSources: this.lastBootstrap?.kubeconfigSources ?? [],
+        onChanged: (nextEpoch) => {
+          this.loadedNodeIds.clear();
+          this.tree.collapseAll();
+          if (nextEpoch) {
+            this.bridge.resetBoundary(nextEpoch);
+          }
+          void this.refreshExplorer(true);
+        }
+      });
+    }
+    async useContext(contextName) {
+      const locale = this.getLocale();
+      if (this.readOnlyMode) {
+        this.toasts.show({ message: t(locale, "editor.readOnlyNotice"), tone: "warning" });
+        return;
+      }
+      const res = await this.bridge.op(
+        {
+          op: "kubeconfig.useContext",
+          params: { contextName }
+        },
+        { scope: "kubeconfig:useContext", bindEpoch: false }
+      );
+      if (res.stale) return;
+      if (!res.response.ok) {
+        this.toasts.show({ message: res.response.error.message, tone: "error" });
+        return;
+      }
+      this.loadedNodeIds.clear();
+      this.tree.collapseAll();
+      if (res.response.data.identityEpoch) {
+        this.bridge.resetBoundary(res.response.data.identityEpoch);
+      }
+      this.toasts.show({ message: t(locale, "app.contextSwitched", contextName), tone: "success" });
+      await this.refreshExplorer(false);
+    }
+    /**
+     * Switches the active namespace for `contextName` via `kubeconfig.useNamespace`.
+     * When changed, clears stale rows/cursors/watches, resets epoch, refreshes root,
+     * and reopens previously open built-in lists (groups & subgroups) in their exact order.
+     */
+    async useNamespace(contextName, namespace) {
+      const locale = this.getLocale();
+      if (this.readOnlyMode) {
+        this.toasts.show({ message: t(locale, "editor.readOnlyNotice"), tone: "warning" });
+        return;
+      }
+      const openBuiltinIds = [];
+      const collectOpenBuiltins = (nodes) => {
+        if (!nodes) return;
+        for (const n of nodes) {
+          const isOpen = this.tree.isExpanded(n.id) || Boolean(n.expanded);
+          if (isOpen && (n.kind === "group" || n.kind === "subgroup") && n.context === contextName) {
+            openBuiltinIds.push(n.id);
+          }
+          if (isOpen && n.children) {
+            collectOpenBuiltins(n.children);
+          }
+        }
+      };
+      collectOpenBuiltins(this.rootDtos);
+      const res = await this.bridge.op(
+        {
+          op: "kubeconfig.useNamespace",
+          context: contextName,
+          params: { context: contextName, namespace }
+        },
+        { scope: "kubeconfig:useNamespace", bindEpoch: false }
+      );
+      if (res.stale) return;
+      if (!res.response.ok) {
+        this.toasts.show({ message: res.response.error.message, tone: "error" });
+        return;
+      }
+      if (res.response.data.noOp) {
+        this.toasts.show({
+          message: t(locale, "kubeconfig.namespaceUnchanged", namespace),
+          tone: "info"
+        });
+        return;
+      }
+      this.loadedNodeIds.clear();
+      this.tree.collapseAll();
+      if (res.response.data.identityEpoch) {
+        this.bridge.resetBoundary(res.response.data.identityEpoch);
+      }
+      await this.refreshExplorer(false);
+      for (const branchId of openBuiltinIds) {
+        const targetDto = this.dtoById.get(branchId);
+        if (targetDto && targetDto.expandable) {
+          this.tree.setExpanded(targetDto.id, true, false);
+          await this.loadBranch(targetDto, true);
+        }
+      }
+      this.toasts.show({
+        message: t(locale, "kubeconfig.namespaceSwitched", namespace),
+        tone: "success"
+      });
+    }
     dispose() {
       this.switchModal?.close();
       this.switchModal = null;
+      this.activeDialog?.close();
+      this.activeDialog = null;
       this.inspector.dispose();
       this.tree.dispose();
+    }
+    refreshParentOrBranch(dto) {
+      const parentId = this.parentById.get(dto.id);
+      if (parentId && this.dtoById.has(parentId)) {
+        const parent = this.dtoById.get(parentId);
+        if (parent.expandable) {
+          void this.refreshBranch(parent.id);
+          return;
+        }
+      }
+      if (dto.expandable) {
+        void this.refreshBranch(dto.id);
+      }
     }
     deriveRootDtos(payload) {
       if (payload.rootNodes && payload.rootNodes.length > 0) {
@@ -4948,7 +7346,7 @@ ${ctx.server}` : ctx.name,
           context: ctx.name,
           namespace: effectiveNs,
           resource: { kind: "Context", name: ctx.name, namespace: effectiveNs },
-          actions: ctx.isCurrent ? ["refresh-branch", "cluster-info", "show-events", "follow-events", "explain", "copy-name", "show-info"] : ["copy-name", "show-info"],
+          actions: ctx.isCurrent ? ["refresh-branch", "cluster-info", "show-events", "follow-events", "explain", "deleteContext", "copy-name", "show-info"] : ["useContext", "deleteContext", "copy-name", "show-info"],
           children: ctx.isCurrent ? EXPLORER_GROUP_SPECS.map((g) => ({
             id: `${ctx.name}:group:${g.key}`,
             kind: "group",
@@ -5284,6 +7682,230 @@ ${ctx.server}` : ctx.name,
             icon: "watch",
             onSelect: () => openInspector(() => void this.inspector.addWatch(dto))
           });
+        } else if (actionId === "diff") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "diff",
+            label: t(locale, "action.diff"),
+            icon: "diff",
+            onSelect: () => openInspector(() => void this.inspector.openDiff(dto))
+          });
+        } else if (actionId === "apply") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "apply",
+            label: t(locale, "action.apply"),
+            icon: "edit",
+            disabled: this.readOnlyMode,
+            onSelect: () => openInspector(() => void this.inspector.openEditDraft(dto))
+          });
+        } else if (actionId === "scale") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "scale",
+            label: t(locale, "action.scale"),
+            icon: "scale",
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              this.activeDialog?.close();
+              this.activeDialog = openScaleDialog({
+                bridge: this.bridge,
+                toasts: this.toasts,
+                locale,
+                readOnlyMode: this.readOnlyMode,
+                node: dto,
+                onSuccess: () => this.refreshParentOrBranch(dto)
+              });
+            }
+          });
+        } else if (actionId === "expose") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "expose",
+            label: t(locale, "action.expose"),
+            icon: "service",
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              this.activeDialog?.close();
+              this.activeDialog = openExposeDialog({
+                bridge: this.bridge,
+                toasts: this.toasts,
+                locale,
+                readOnlyMode: this.readOnlyMode,
+                node: dto,
+                onSuccess: () => {
+                  const svcSub = `${dto.context}:subgroup:services`;
+                  if (this.dtoById.has(svcSub)) void this.refreshBranch(svcSub);
+                }
+              });
+            }
+          });
+        } else if (actionId === "runCronJobNow") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "runCronJobNow",
+            label: t(locale, "action.runCronJobNow"),
+            icon: "play",
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              this.activeDialog?.close();
+              this.activeDialog = openRunCronJobDialog({
+                bridge: this.bridge,
+                toasts: this.toasts,
+                locale,
+                readOnlyMode: this.readOnlyMode,
+                node: dto,
+                onSuccess: () => {
+                  const jobsSub = `${dto.context}:subgroup:jobs`;
+                  if (this.dtoById.has(jobsSub)) void this.refreshBranch(jobsSub);
+                }
+              });
+            }
+          });
+        } else if (actionId === "addKey") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "addKey",
+            label: t(locale, "action.addKey"),
+            icon: "plus",
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              this.activeDialog?.close();
+              this.activeDialog = openAddKeyDialog({
+                bridge: this.bridge,
+                toasts: this.toasts,
+                locale,
+                readOnlyMode: this.readOnlyMode,
+                node: dto,
+                onSuccess: () => {
+                  if (dto.expandable) void this.refreshBranch(dto.id);
+                }
+              });
+            }
+          });
+        } else if (actionId === "deleteKey") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "deleteKey",
+            label: t(locale, "action.deleteKey"),
+            icon: "trash",
+            danger: true,
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              void openDeleteKeyDialog({
+                bridge: this.bridge,
+                toasts: this.toasts,
+                locale,
+                readOnlyMode: this.readOnlyMode,
+                node: dto,
+                onSuccess: () => this.refreshParentOrBranch(dto)
+              });
+            }
+          });
+        } else if (actionId === "delete") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "delete",
+            label: t(locale, "action.delete"),
+            icon: "trash",
+            danger: true,
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              void openDeleteResourceDialog({
+                bridge: this.bridge,
+                toasts: this.toasts,
+                locale,
+                readOnlyMode: this.readOnlyMode,
+                node: dto,
+                deleteNow: false,
+                onSuccess: () => this.refreshParentOrBranch(dto)
+              });
+            }
+          });
+        } else if (actionId === "deleteNow") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "deleteNow",
+            label: t(locale, "action.deleteNow"),
+            icon: "zap",
+            danger: true,
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              void openDeleteResourceDialog({
+                bridge: this.bridge,
+                toasts: this.toasts,
+                locale,
+                readOnlyMode: this.readOnlyMode,
+                node: dto,
+                deleteNow: true,
+                onSuccess: () => this.refreshParentOrBranch(dto)
+              });
+            }
+          });
+        } else if (actionId === "useContext") {
+          out.push({
+            id: "useContext",
+            label: t(locale, "action.useContext"),
+            icon: "check",
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              void this.useContext(dto.context);
+            }
+          });
+        } else if (actionId === "deleteContext") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "deleteContext",
+            label: t(locale, "action.deleteContext"),
+            icon: "trash",
+            danger: true,
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              this.activeDialog?.close();
+              this.activeDialog = openDeleteContextDialog({
+                bridge: this.bridge,
+                toasts: this.toasts,
+                locale,
+                readOnlyMode: this.readOnlyMode,
+                contextName: dto.context,
+                onSuccess: (res) => {
+                  this.loadedNodeIds.clear();
+                  this.tree.collapseAll();
+                  if (res.identityEpoch) this.bridge.resetBoundary(res.identityEpoch);
+                  void this.refreshExplorer(false);
+                }
+              });
+            }
+          });
+        } else if (actionId === "useNamespace") {
+          out.push({
+            id: "useNamespace",
+            label: t(locale, "action.useNamespace"),
+            icon: "check",
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              void this.useNamespace(dto.context, dto.resource?.name ?? dto.copyValue);
+            }
+          });
+        } else if (actionId === "deleteNamespace") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "deleteNamespace",
+            label: t(locale, "action.deleteNamespace"),
+            icon: "trash",
+            danger: true,
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              void openDeleteNamespaceDialog({
+                bridge: this.bridge,
+                toasts: this.toasts,
+                locale,
+                readOnlyMode: this.readOnlyMode,
+                node: dto,
+                onSuccess: () => this.refreshParentOrBranch(dto)
+              });
+            }
+          });
         } else if (actionId === "copy-name") {
           if (!dto.copyValue) continue;
           out.push({
@@ -5464,6 +8086,39 @@ ${ctx.server}` : ctx.name,
           {
             type: "button",
             className: "k8s-icon-btn",
+            title: t(locale, "toolbar.createResource"),
+            attrs: { "aria-label": t(locale, "toolbar.createResource") },
+            onClick: () => explorer.openCreateDialog()
+          },
+          createIcon("plus", "", 14)
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-icon-btn",
+            title: t(locale, "toolbar.multiDoc"),
+            attrs: { "aria-label": t(locale, "toolbar.multiDoc") },
+            onClick: () => explorer.openMultiDocModal("apply")
+          },
+          createIcon("upload", "", 14)
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-icon-btn",
+            title: t(locale, "toolbar.kubeconfig"),
+            attrs: { "aria-label": t(locale, "toolbar.kubeconfig") },
+            onClick: () => explorer.openKubeconfigManager()
+          },
+          createIcon("sliders", "", 14)
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-icon-btn",
             title: t(locale, "inspector.tabWatches"),
             attrs: { "aria-label": t(locale, "inspector.tabWatches") },
             onClick: () => {
@@ -5526,12 +8181,14 @@ ${ctx.server}` : ctx.name,
       bridge.onEvent("k8s:settings", ({ settings }) => {
         currentSettings = settings;
         readOnlyBadge.hidden = !settings.readOnlyMode;
+        explorer.setReadOnlyMode(settings.readOnlyMode);
         explorer.inspector.syncWatchSetting(settings.enableWatchStream);
       })
     );
     disposables.push(
       bridge.onEvent("k8s:status", (status) => {
         readOnlyBadge.hidden = !status.readOnlyMode;
+        explorer.setReadOnlyMode(status.readOnlyMode);
         if (status.activeContext) {
           contextBadge.hidden = false;
           contextBadge.textContent = status.activeNamespace ? `${status.activeContext} (${status.activeNamespace})` : status.activeContext;

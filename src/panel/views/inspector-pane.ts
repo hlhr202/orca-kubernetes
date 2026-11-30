@@ -9,11 +9,14 @@ import type {
   ResourceDocumentFormat,
   ResourceGetSummaryDto,
 } from '../../shared/inspect-types.ts';
+import type {
+  ApplyPatchMode,
+  MutationResourceResult,
+} from '../../shared/mutation-types.ts';
 import type { ExplorerNodeDto, NodeInfoSummary } from '../../shared/tree-types.ts';
 import type { PanelBridge } from '../bridge.ts';
 import { openConfirmDialog } from '../ui/dialog.ts';
-import { clear, copyTextSync, h } from '../ui/dom.ts';
-import { renderHighlightedCode } from '../ui/highlight.ts';
+import { clear, h } from '../ui/dom.ts';
 import { createIcon } from '../ui/icons.ts';
 import {
   createEmptyState,
@@ -31,6 +34,13 @@ import {
   renderGetTabView,
   renderKeyTabView,
 } from './inspector-renderers.ts';
+import {
+  askApplyConfirmation,
+  getLiveDocumentText,
+  renderManifestEditorTab,
+  stagePayloadIfLarge,
+  type ManifestViewMode,
+} from './manifest-editor.ts';
 
 export type InspectorTabId =
   | 'info'
@@ -50,6 +60,7 @@ export interface InspectorPaneOptions {
   getLocale: () => string;
   onRefreshBranch: (nodeId: string) => void;
   onCopyNodeName: (node: ExplorerNodeDto) => void;
+  onMutationApplied?: (node: ExplorerNodeDto) => void;
 }
 
 export class InspectorPane {
@@ -60,6 +71,7 @@ export class InspectorPane {
   private readonly getLocale: () => string;
   private readonly onRefreshBranch: (nodeId: string) => void;
   private readonly onCopyNodeName: (node: ExplorerNodeDto) => void;
+  private readonly onMutationApplied?: (node: ExplorerNodeDto) => void;
 
   private readonly logsView: LogsView;
   private readonly eventsView: EventsView;
@@ -69,14 +81,20 @@ export class InspectorPane {
   private activeTab: InspectorTabId = 'info';
   private currentNode: ExplorerNodeDto | null = null;
   private currentInfo: NodeInfoSummary | null = null;
+  private readOnlyMode = false;
 
-  // Load (YAML / JSON) state
+  // Load (YAML / JSON) + Draft/Diff/Apply state
   private loadDoc: ResourceDocumentDto | null = null;
   private loadFormat: ResourceDocumentFormat = 'yaml';
   private loadWrap = false;
   private loadError: { code: string; message: string } | null = null;
   private loadLoading = false;
   private draftDirty = false;
+  private manifestViewMode: ManifestViewMode = 'live';
+  private applyPatchMode: ApplyPatchMode = 'merge';
+  private draftText: string | null = null;
+  private draftSavedText: string | null = null;
+  private applyInFlight = false;
 
   // Get state
   private getSummary: ResourceGetSummaryDto | null = null;
@@ -116,6 +134,7 @@ export class InspectorPane {
     this.getLocale = options.getLocale;
     this.onRefreshBranch = options.onRefreshBranch;
     this.onCopyNodeName = options.onCopyNodeName;
+    this.onMutationApplied = options.onMutationApplied;
 
     this.element = h('div', { className: 'k8s-inspector-host' });
 
@@ -166,12 +185,45 @@ export class InspectorPane {
     return this.activeTab;
   }
 
+  public getManifestViewMode(): ManifestViewMode {
+    return this.manifestViewMode;
+  }
+
+  public setReadOnlyMode(readOnly: boolean): void {
+    if (this.readOnlyMode === readOnly) return;
+    this.readOnlyMode = readOnly;
+    if (this.currentNode || this.activeTab === 'yaml') {
+      this.renderWorkspace();
+    }
+  }
+
   public setDraftDirty(dirty: boolean): void {
     this.draftDirty = dirty;
   }
 
   public isDraftDirty(): boolean {
-    return this.draftDirty;
+    if (this.draftDirty) return true;
+    if (this.draftText === null) return false;
+    return this.draftText !== getLiveDocumentText(this.loadDoc, this.loadFormat);
+  }
+
+  public getSavedDraftText(): string | null {
+    return this.draftSavedText;
+  }
+
+  public setDraftContent(text: string): void {
+    this.draftText = text;
+    this.draftDirty = text !== getLiveDocumentText(this.loadDoc, this.loadFormat);
+  }
+
+  public saveDraftLocally(): void {
+    if (this.draftText === null) return;
+    this.draftSavedText = this.draftText;
+    this.toasts.show({
+      message: t(this.getLocale(), 'editor.draftSavedToast'),
+      tone: 'info',
+    });
+    this.renderWorkspace();
   }
 
   public showEmpty(hasContexts: boolean): void {
@@ -209,6 +261,9 @@ export class InspectorPane {
       this.loadDoc = null;
       this.loadError = null;
       this.draftDirty = false;
+      this.draftText = null;
+      this.draftSavedText = null;
+      this.manifestViewMode = 'live';
       this.getSummary = null;
       this.getError = null;
       this.describeDoc = null;
@@ -221,11 +276,31 @@ export class InspectorPane {
     this.renderWorkspace();
   }
 
+  public async openDiff(node: ExplorerNodeDto): Promise<void> {
+    if (this.currentNode?.id === node.id && this.loadDoc) {
+      this.activeTab = 'yaml';
+      this.manifestViewMode = 'diff';
+      this.renderWorkspace();
+      return;
+    }
+    await this.openLoad(node, { viewMode: 'diff' });
+  }
+
+  public async openEditDraft(node: ExplorerNodeDto): Promise<void> {
+    if (this.currentNode?.id === node.id && this.loadDoc) {
+      this.activeTab = 'yaml';
+      this.manifestViewMode = 'draft';
+      this.renderWorkspace();
+      return;
+    }
+    await this.openLoad(node, { viewMode: 'draft' });
+  }
+
   public async openLoad(
     node: ExplorerNodeDto,
-    options: { format?: ResourceDocumentFormat; pinUid?: boolean } = {}
+    options: { format?: ResourceDocumentFormat; pinUid?: boolean; viewMode?: ManifestViewMode } = {}
   ): Promise<void> {
-    if (options.pinUid && this.draftDirty) {
+    if (options.pinUid && this.isDraftDirty()) {
       const locale = this.getLocale();
       const { promise } = openConfirmDialog({
         title: t(locale, 'inspector.unsavedDraftTitle'),
@@ -236,12 +311,15 @@ export class InspectorPane {
       const accepted = await promise;
       if (!accepted) return;
       this.draftDirty = false;
+      this.draftText = null;
+      this.draftSavedText = null;
     }
 
     const sameNode = this.currentNode?.id === node.id;
     this.currentNode = node;
     this.activeTab = 'yaml';
     if (options.format) this.loadFormat = options.format;
+    if (options.viewMode) this.manifestViewMode = options.viewMode;
     const expectedUid = options.pinUid && sameNode ? (this.loadDoc?.uid ?? node.resource?.uid) : undefined;
 
     this.loadLoading = true;
@@ -275,6 +353,8 @@ export class InspectorPane {
     this.loadDoc = res.response.data;
     this.loadFormat = res.response.data.format;
     this.draftDirty = false;
+    this.draftText = null;
+    this.draftSavedText = null;
     this.renderWorkspace();
   }
 
@@ -763,174 +843,126 @@ export class InspectorPane {
   private renderYamlTab(): HTMLDivElement {
     const locale = this.getLocale();
     const node = this.currentNode;
-    const activeCode =
-      this.loadDoc
-        ? this.loadFormat === 'json'
-          ? this.loadDoc.json || this.loadDoc.content
-          : this.loadDoc.yaml || this.loadDoc.content
-        : '';
+    const widthPx = this.element.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 0);
 
-    const toolbar = h(
-      'div',
-      { className: 'k8s-inspector-toolbar' },
-      h(
-        'div',
-        { className: 'k8s-btn-group', role: 'group' },
-        h(
-          'button',
-          {
-            type: 'button',
-            className: this.loadFormat === 'yaml' ? 'k8s-btn k8s-btn-xs is-active' : 'k8s-btn k8s-btn-xs',
-            attrs: { 'aria-pressed': String(this.loadFormat === 'yaml') },
-            onClick: () => {
-              this.loadFormat = 'yaml';
-              if (this.loadDoc && !this.loadDoc.yaml && node) {
-                void this.openLoad(node, { format: 'yaml' });
-              } else {
-                this.renderWorkspace();
-              }
-            },
-          },
-          t(locale, 'inspector.formatYaml')
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: this.loadFormat === 'json' ? 'k8s-btn k8s-btn-xs is-active' : 'k8s-btn k8s-btn-xs',
-            attrs: { 'aria-pressed': String(this.loadFormat === 'json') },
-            onClick: () => {
-              this.loadFormat = 'json';
-              if (this.loadDoc && !this.loadDoc.json && node) {
-                void this.openLoad(node, { format: 'json' });
-              } else {
-                this.renderWorkspace();
-              }
-            },
-          },
-          t(locale, 'inspector.formatJson')
-        )
-      ),
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'k8s-btn k8s-btn-xs',
-          disabled: !node || this.loadLoading,
-          onClick: () => {
-            if (node) void this.openLoad(node, { format: this.loadFormat, pinUid: true });
-          },
-        },
-        createIcon('refresh', '', 12),
-        t(locale, 'inspector.refresh')
-      ),
-      h(
-        'button',
-        {
-          type: 'button',
-          className: this.loadWrap ? 'k8s-btn k8s-btn-xs is-active' : 'k8s-btn k8s-btn-xs',
-          attrs: { 'aria-pressed': String(this.loadWrap) },
-          onClick: () => {
-            this.loadWrap = !this.loadWrap;
-            this.renderWorkspace();
-          },
-        },
-        createIcon('wrap', '', 12),
-        t(locale, 'inspector.wrap')
-      ),
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'k8s-btn k8s-btn-xs',
-          disabled: !activeCode,
-          onClick: () => {
-            const ok = copyTextSync(activeCode);
-            this.toasts.show({
-              message: ok
-                ? t(locale, 'toast.copied', `${this.loadDoc?.name ?? 'manifest'}.${this.loadFormat}`)
-                : t(locale, 'toast.copyFailed'),
-              tone: ok ? 'success' : 'warning',
-            });
-          },
-        },
-        createIcon('copy', '', 12),
-        t(locale, 'inspector.copy')
-      ),
-      this.bridge.canSaveAs()
-        ? h(
-            'button',
-            {
-              type: 'button',
-              className: 'k8s-btn k8s-btn-xs',
-              disabled: !activeCode,
-              onClick: () => {
-                const ext = this.loadFormat === 'json' ? 'json' : 'yaml';
-                const suggestedName = `${this.loadDoc?.name ?? 'resource'}.${ext}`;
-                void this.bridge
-                  .saveAs({
-                    suggestedName,
-                    mimeType: ext === 'json' ? 'application/json' : 'application/yaml',
-                    data: activeCode,
-                  })
-                  .then((ok) => {
-                    if (ok) {
-                      this.toasts.show({ message: t(locale, 'inspector.exported', suggestedName), tone: 'success' });
-                    }
-                  });
-              },
-            },
-            createIcon('download', '', 12),
-            t(locale, 'inspector.export')
-          )
-        : null,
-      this.loadDoc?.uid ? h('span', { className: 'k8s-badge k8s-mono' }, `rv:${this.loadDoc.resourceVersion ?? '-'}`) : null
-    );
+    return renderManifestEditorTab({
+      locale,
+      bridge: this.bridge,
+      toasts: this.toasts,
+      node,
+      doc: this.loadDoc,
+      format: this.loadFormat,
+      wrap: this.loadWrap,
+      loading: this.loadLoading,
+      error: this.loadError,
+      readOnlyMode: this.readOnlyMode,
+      viewMode: this.manifestViewMode,
+      patchMode: this.applyPatchMode,
+      draftText: this.draftText,
+      draftSavedText: this.draftSavedText,
+      applying: this.applyInFlight,
+      containerWidthPx: widthPx,
+      onFormatChange: (fmt) => {
+        this.loadFormat = fmt;
+        if (this.loadDoc && node) {
+          const hasText = fmt === 'json' ? Boolean(this.loadDoc.json) : Boolean(this.loadDoc.yaml);
+          if (!hasText) {
+            void this.openLoad(node, { format: fmt });
+            return;
+          }
+        }
+        this.renderWorkspace();
+      },
+      onViewModeChange: (mode) => {
+        this.manifestViewMode = mode;
+        this.renderWorkspace();
+      },
+      onPatchModeChange: (mode) => {
+        this.applyPatchMode = mode;
+      },
+      onToggleWrap: () => {
+        this.loadWrap = !this.loadWrap;
+        this.renderWorkspace();
+      },
+      onRefresh: (pinUid) => {
+        if (node) void this.openLoad(node, { format: this.loadFormat, pinUid });
+      },
+      onDraftInput: (nextText) => {
+        this.setDraftContent(nextText);
+      },
+      onSaveDraft: () => {
+        this.saveDraftLocally();
+      },
+      onDiscardDraft: () => {
+        this.draftText = null;
+        this.draftSavedText = null;
+        this.draftDirty = false;
+        this.manifestViewMode = 'live';
+        this.renderWorkspace();
+      },
+      onApply: () => {
+        void this.applyCurrentDraft();
+      },
+    });
+  }
 
-    const body = h('div', { className: 'k8s-inspector-body' }, toolbar);
-
-    if (this.loadError) {
-      const isReplaced = this.loadError.code === 'RESOURCE_CHANGED';
-      body.appendChild(
-        createErrorState({
-          title: isReplaced ? t(locale, 'inspector.resourceChanged') : t(locale, 'action.load'),
-          description: this.loadError.message,
-          actionLabel: t(locale, 'app.retry'),
-          onAction: () => {
-            if (node) void this.openLoad(node, { format: this.loadFormat, pinUid: false });
-          },
-        })
-      );
-      return body;
+  private async applyCurrentDraft(): Promise<void> {
+    const locale = this.getLocale();
+    const node = this.currentNode;
+    const doc = this.loadDoc;
+    if (this.readOnlyMode || !node || !doc || this.draftText === null) {
+      return;
     }
 
-    if (this.loadLoading) {
-      body.appendChild(h('div', { className: 'k8s-muted-text' }, t(locale, 'info.loading')));
-      return body;
+    const targetLabel = doc.namespace ? `${doc.kind} ${doc.namespace}/${doc.name}` : `${doc.kind} ${doc.name}`;
+    const accepted = await askApplyConfirmation(locale, targetLabel, this.applyPatchMode);
+    if (!accepted) return;
+
+    this.applyInFlight = true;
+    this.renderWorkspace();
+
+    const staged = await stagePayloadIfLarge(this.bridge, this.draftText);
+    if (!staged.ok) {
+      this.applyInFlight = false;
+      this.toasts.show({ message: staged.message, tone: 'error' });
+      this.renderWorkspace();
+      return;
     }
 
-    if (this.loadDoc?.maskedSecret) {
-      body.appendChild(
-        h('div', { className: 'k8s-notice k8s-notice-warning' }, t(locale, 'inspector.secretMaskedNotice'))
-      );
+    const res = await this.bridge.op<MutationResourceResult>({
+      op: 'mutations.apply',
+      context: node.context,
+      namespace: node.namespace,
+      params: {
+        context: node.context,
+        resource: node.resource,
+        yaml: staged.yaml,
+        uploadId: staged.uploadId,
+        expectedUid: doc.uid,
+        expectedResourceVersion: doc.resourceVersion,
+        mode: this.applyPatchMode,
+        confirmed: true,
+      },
+    });
+
+    this.applyInFlight = false;
+    if (res.stale) return;
+    if (!res.response.ok) {
+      this.toasts.show({ message: res.response.error.message, tone: 'error' });
+      this.renderWorkspace();
+      return;
     }
 
-    if (this.loadDoc?.truncated && this.loadDoc.warning) {
-      body.appendChild(h('div', { className: 'k8s-notice k8s-notice-warning' }, this.loadDoc.warning));
-    }
-
-    if (activeCode) {
-      body.appendChild(
-        renderHighlightedCode({
-          code: activeCode,
-          format: this.loadFormat,
-          wrap: this.loadWrap,
-          showLineNumbers: true,
-        })
-      );
-    }
-
-    return body;
+    this.draftText = null;
+    this.draftSavedText = null;
+    this.draftDirty = false;
+    this.manifestViewMode = 'live';
+    this.toasts.show({
+      message: res.response.data.message || t(locale, 'editor.applySuccess', doc.name),
+      tone: 'success',
+    });
+    this.onMutationApplied?.(node);
+    await this.openLoad(node, { format: this.loadFormat, pinUid: false, viewMode: 'live' });
   }
 
   private renderGetTab(): HTMLDivElement {

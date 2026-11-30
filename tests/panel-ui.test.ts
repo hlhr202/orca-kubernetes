@@ -33,6 +33,7 @@ import {
   mountPanelApp,
 } from '../src/panel/main.ts';
 import { openConfirmDialog, openEditorDialog, Modal } from '../src/panel/ui/dialog.ts';
+import { openAddKeyDialog, openDeleteResourceDialog, openScaleDialog } from '../src/panel/views/mutation-dialogs.ts';
 import { h } from '../src/panel/ui/dom.ts';
 import { renderHighlightedCode } from '../src/panel/ui/highlight.ts';
 import { InspectorPane } from '../src/panel/views/inspector-pane.ts';
@@ -1245,5 +1246,344 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     assert.ok(inspector.element.textContent?.includes('v1.31.2'));
 
     inspector.dispose();
+  });
+
+  it('supports Phase 3 Manifest Live/Draft separation (Save Draft != Apply), DiffView, readOnlyMode gating, Delete/Scale/AddKey dialogs & Use Namespace ordered branch reopen', async () => {
+    const calledOps: Array<{ op: string; params?: Record<string, unknown> }> = [];
+    let currentNamespace = 'default';
+    let currentEpoch = 'k8s-p3-epoch-1';
+    let addKeyConflictOnce = true;
+
+    const mockOrca = {
+      api: { major: 1, minor: 10 },
+      locale: 'en-US',
+      host: { has: () => false, call: async () => undefined },
+      plugin: {
+        request: async (name: string, input: unknown) => {
+          if (name === 'k8s:bootstrap') {
+            const payload: BootstrapPayload = {
+              pluginVersion: '1.0.0',
+              apiVersion: { major: 1, minor: 10 },
+              identityEpoch: currentEpoch,
+              settings: { ...DEFAULT_PLUGIN_SETTINGS },
+              contexts: [{ name: 'dev-ctx', namespace: currentNamespace, isCurrent: true }],
+              activeContext: 'dev-ctx',
+              activeNamespace: currentNamespace,
+              warnings: [],
+              kubeconfigSources: ['/tmp/kc.yaml'],
+              capabilities: { statusBar: true, notifications: false },
+            };
+            return okResponse(payload, currentEpoch);
+          }
+          if (name === 'k8s:op') {
+            const req = input as OperationRequestInput;
+            calledOps.push({ op: req.op, params: req.params });
+
+            if (req.op === 'inspect.load') {
+              return okResponse(
+                {
+                  context: 'dev-ctx',
+                  kind: 'ConfigMap',
+                  name: 'app-config',
+                  namespace: currentNamespace,
+                  uid: 'cm-ui-1',
+                  resourceVersion: '700',
+                  format: 'yaml',
+                  content: 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: app-config\ndata:\n  mode: live\n',
+                  yaml: 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: app-config\ndata:\n  mode: live\n',
+                  json: '{"kind":"ConfigMap"}',
+                  maskedSecret: false,
+                  truncated: false,
+                  fetchedAt: Date.now(),
+                },
+                currentEpoch
+              );
+            }
+            if (req.op === 'mutations.apply') {
+              return okResponse(
+                { action: 'applied', kind: 'ConfigMap', name: 'app-config', namespace: currentNamespace, uid: 'cm-ui-1', resourceVersion: '701', message: 'Applied ConfigMap app-config.' },
+                currentEpoch
+              );
+            }
+            if (req.op === 'mutations.delete') {
+              return okResponse(
+                { action: req.params?.deleteNow ? 'deleted-now' : 'deleted', kind: 'Pod', name: 'web-1', message: 'Deleted Pod web-1.' },
+                currentEpoch
+              );
+            }
+            if (req.op === 'mutations.scale') {
+              return okResponse(
+                { action: 'scaled', kind: 'Deployment', name: 'web', message: 'Scaled Deployment web to 4.' },
+                currentEpoch
+              );
+            }
+            if (req.op === 'mutations.addConfigKey') {
+              if (addKeyConflictOnce && req.params?.allowOverwrite !== true) {
+                addKeyConflictOnce = false;
+                return {
+                  ok: false,
+                  error: { code: 'CONFLICT', message: 'Key exists', details: { keyExists: true, key: 'api.key' } },
+                  identityEpoch: currentEpoch,
+                };
+              }
+              return okResponse(
+                { action: 'updated', kind: 'Secret', name: 'app-secret', namespace: 'default', key: 'api.key', keyCount: 2, overwritten: true, message: 'Updated key api.key.' },
+                currentEpoch
+              );
+            }
+            if (req.op === 'kubeconfig.useNamespace') {
+              currentNamespace = String(req.params?.namespace ?? 'staging');
+              currentEpoch = 'k8s-p3-epoch-2';
+              return okResponse(
+                {
+                  action: 'use-namespace',
+                  changed: true,
+                  noOp: false,
+                  targetPath: '/tmp/kc.yaml',
+                  activeContext: 'dev-ctx',
+                  activeNamespace: currentNamespace,
+                  identityEpoch: currentEpoch,
+                  message: `Switched namespace to ${currentNamespace}.`,
+                },
+                currentEpoch
+              );
+            }
+            if (req.op === 'clusters.getChildren') {
+              const nodeId = String(req.params?.nodeId ?? '');
+              if (nodeId === 'dev-ctx:group:workloads') {
+                return okResponse(
+                  {
+                    nodes: [
+                      {
+                        id: 'dev-ctx:subgroup:deployments',
+                        kind: 'subgroup',
+                        label: 'Deployments',
+                        copyValue: 'Deployments',
+                        expandable: true,
+                        context: 'dev-ctx',
+                        namespace: currentNamespace,
+                        resource: { subgroupKey: 'deployments', name: 'Deployments' },
+                        actions: ['refresh-branch'],
+                      },
+                    ],
+                    fetchedAt: Date.now(),
+                  },
+                  currentEpoch
+                );
+              }
+              if (nodeId === 'dev-ctx:group:configuration') {
+                return okResponse(
+                  {
+                    nodes: [
+                      {
+                        id: 'dev-ctx:subgroup:configmaps',
+                        kind: 'subgroup',
+                        label: 'Config Maps',
+                        copyValue: 'Config Maps',
+                        expandable: true,
+                        context: 'dev-ctx',
+                        namespace: currentNamespace,
+                        resource: { subgroupKey: 'configmaps', name: 'Config Maps' },
+                        actions: ['refresh-branch'],
+                      },
+                    ],
+                    fetchedAt: Date.now(),
+                  },
+                  currentEpoch
+                );
+              }
+              return okResponse({ nodes: [], fetchedAt: Date.now() }, currentEpoch);
+            }
+            if (req.op === 'clusters.getNodeInfo') {
+              return okResponse({ nodeId: 'n1', nodeKind: 'pod', title: 'web-1', fields: [] }, currentEpoch);
+            }
+          }
+          return okResponse({}, currentEpoch);
+        },
+        on: (): Disposable => ({ dispose: () => {} }),
+      },
+      storage: {} as OrcaFrameApi['storage'],
+      settings: {} as OrcaFrameApi['settings'],
+      on: (): Disposable => ({ dispose: () => {} }),
+    } as unknown as OrcaFrameApi;
+
+    const appRoot = document.createElement('div');
+    document.body.appendChild(appRoot);
+    const app = mountPanelApp(appRoot, mockOrca);
+    await app.refresh(false);
+
+    // 1. Live vs Draft separation: Edit Draft + Save Draft != Apply + client-side DiffView (zero write dry-runs)
+    const cmNode: ExplorerNodeDto = {
+      id: 'dev-ctx:configmap:default:app-config',
+      kind: 'configmap',
+      label: 'app-config',
+      copyValue: 'app-config',
+      expandable: true,
+      context: 'dev-ctx',
+      namespace: 'default',
+      resource: { kind: 'ConfigMap', plural: 'configmaps', version: 'v1', name: 'app-config', namespace: 'default', uid: 'cm-ui-1', resourceVersion: '700' },
+      actions: ['load', 'diff', 'apply', 'addKey', 'delete', 'deleteNow'],
+    };
+
+    await app.inspector.openLoad(cmNode);
+    const editBtn = app.inspector.element.querySelector<HTMLButtonElement>('[data-manifest-mode="draft"]')!;
+    editBtn.click();
+    const editorArea = app.inspector.element.querySelector<HTMLTextAreaElement>('textarea.k8s-editor-textarea')!;
+    assert.ok(editorArea);
+    editorArea.value = 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: app-config\ndata:\n  mode: draft-edited\n';
+    dispatchInput(editorArea);
+    assert.equal(app.inspector.isDraftDirty(), true);
+
+    // Save Draft locally MUST NOT invoke mutations.apply
+    app.inspector.saveDraftLocally();
+    assert.equal(calledOps.some((c) => c.op === 'mutations.apply'), false, 'Save Draft must NOT call mutations.apply');
+    assert.ok(app.inspector.element.querySelector('[data-draft-badge="saved"]'));
+
+    // Client-side DiffView shows added/removed lines with ZERO worker write calls
+    const diffBtn = app.inspector.element.querySelector<HTMLButtonElement>('[data-manifest-mode="diff"]')!;
+    diffBtn.click();
+    assert.ok(app.inspector.element.querySelector('.k8s-diff-view'));
+    assert.ok(app.inspector.element.textContent?.includes('mode: draft-edited'));
+    assert.equal(calledOps.some((c) => c.op === 'mutations.apply'), false, 'Diff must NOT invoke write dry-runs');
+
+    // Read-Only Mode disables Apply button & renders read-only notice
+    app.explorer.setReadOnlyMode(true);
+    const applyBtnRo = app.inspector.element.querySelector<HTMLButtonElement>('[data-action="apply-manifest"]')!;
+    assert.equal(applyBtnRo.disabled, true);
+    assert.ok(app.inspector.element.textContent?.includes('Read-Only Mode'));
+
+    // Re-enable writes -> Apply opens confirmation modal and sends mutations.apply
+    app.explorer.setReadOnlyMode(false);
+    const applyBtnRw = app.inspector.element.querySelector<HTMLButtonElement>('[data-action="apply-manifest"]')!;
+    assert.equal(applyBtnRw.disabled, false);
+    applyBtnRw.click();
+    const applyDialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    assert.ok(applyDialog);
+    applyDialog.querySelector<HTMLButtonElement>('.k8s-btn-primary')!.click();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(calledOps.some((c) => c.op === 'mutations.apply'), true);
+
+    // 2. Delete Now dialog requires exact resource name before enabling confirm
+    const podNode: ExplorerNodeDto = {
+      id: 'dev-ctx:pod:default:web-1',
+      kind: 'pod',
+      label: 'web-1',
+      copyValue: 'web-1',
+      expandable: true,
+      context: 'dev-ctx',
+      namespace: 'default',
+      resource: { kind: 'Pod', name: 'web-1', namespace: 'default', uid: 'pod-web-1' },
+      actions: ['delete', 'deleteNow'],
+    };
+    const delPromise = openDeleteResourceDialog({
+      bridge: app.bridge,
+      toasts: app.toasts,
+      locale: 'en-US',
+      readOnlyMode: false,
+      node: podNode,
+      deleteNow: true,
+    });
+    const delDialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    assert.ok(delDialog.textContent?.includes('gracePeriodSeconds=0'));
+    const delConfirmBtn = delDialog.querySelector<HTMLButtonElement>('.k8s-btn-danger')!;
+    const delInput = delDialog.querySelector<HTMLInputElement>('input')!;
+    assert.equal(delConfirmBtn.disabled, true);
+    delInput.value = 'web-1';
+    dispatchInput(delInput);
+    assert.equal(delConfirmBtn.disabled, false);
+    delConfirmBtn.click();
+    assert.equal(await delPromise, true);
+
+    // 3. Scale dialog submits mutations.scale
+    const depNode: ExplorerNodeDto = {
+      id: 'dev-ctx:deployment:default:web',
+      kind: 'deployment',
+      label: 'web',
+      copyValue: 'web',
+      expandable: true,
+      context: 'dev-ctx',
+      namespace: 'default',
+      resource: { kind: 'Deployment', name: 'web', namespace: 'default', uid: 'dep-web', replicas: '2/2' },
+      actions: ['scale'],
+    };
+    const scaleModal = openScaleDialog({
+      bridge: app.bridge,
+      toasts: app.toasts,
+      locale: 'en-US',
+      readOnlyMode: false,
+      node: depNode,
+    });
+    const scaleInput = scaleModal.dialog.querySelector<HTMLInputElement>('input[type="number"]')!;
+    scaleInput.value = '4';
+    scaleModal.dialog.querySelector<HTMLButtonElement>('.k8s-btn-primary')!.click();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(
+      calledOps.some((c) => c.op === 'mutations.scale' && c.params?.replicas === 4),
+      true
+    );
+
+    // 4. Add Key dialog on Secret: masked password input + 409 keyExists overwrite confirmation flow
+    const secNode: ExplorerNodeDto = {
+      id: 'dev-ctx:secret:default:app-secret',
+      kind: 'secret',
+      label: 'app-secret',
+      copyValue: 'app-secret',
+      expandable: true,
+      context: 'dev-ctx',
+      namespace: 'default',
+      resource: { kind: 'Secret', name: 'app-secret', namespace: 'default', uid: 'sec-1' },
+      actions: ['addKey'],
+    };
+    const addKeyModal = openAddKeyDialog({
+      bridge: app.bridge,
+      toasts: app.toasts,
+      locale: 'en-US',
+      readOnlyMode: false,
+      node: secNode,
+    });
+    const keyNameInput = addKeyModal.dialog.querySelector<HTMLInputElement>('input[type="text"]')!;
+    const secretValInput = addKeyModal.dialog.querySelector<HTMLInputElement>('input[type="password"]')!;
+    assert.ok(secretValInput, 'Secret value input must be masked (type="password") by default');
+    keyNameInput.value = 'api.key';
+    secretValInput.value = 'NEW_MASKED_SECRET_VALUE';
+    addKeyModal.dialog.querySelector<HTMLButtonElement>('.k8s-btn-primary')!.click();
+    await new Promise((r) => setTimeout(r, 20));
+    // Overwrite ConfirmDialog should now be open
+    const overwriteDialog = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).find((d) =>
+      d.textContent?.includes('Overwrite')
+    )!;
+    assert.ok(overwriteDialog, '409 keyExists conflict must prompt overwrite confirmation');
+    overwriteDialog.querySelector<HTMLButtonElement>('.k8s-btn-danger')!.click();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(
+      calledOps.some((c) => c.op === 'mutations.addConfigKey' && c.params?.allowOverwrite === true),
+      true
+    );
+
+    // 5. Use Namespace reopens previously open built-in branches in exact order with fresh forceRefresh=true
+    await app.explorer.refreshBranch('dev-ctx:group:workloads');
+    await app.explorer.refreshBranch('dev-ctx:subgroup:deployments');
+    await app.explorer.refreshBranch('dev-ctx:group:configuration');
+    await app.explorer.refreshBranch('dev-ctx:subgroup:configmaps');
+
+    calledOps.length = 0;
+    await app.explorer.useNamespace('dev-ctx', 'staging');
+
+    const reopenedOrder = calledOps
+      .filter((c) => c.op === 'clusters.getChildren')
+      .map((c) => ({
+        nodeId: c.params?.nodeId,
+        namespace: c.params?.namespace,
+        forceRefresh: c.params?.forceRefresh,
+      }));
+    assert.deepEqual(reopenedOrder, [
+      { nodeId: 'dev-ctx:group:workloads', namespace: 'staging', forceRefresh: true },
+      { nodeId: 'dev-ctx:subgroup:deployments', namespace: 'staging', forceRefresh: true },
+      { nodeId: 'dev-ctx:group:configuration', namespace: 'staging', forceRefresh: true },
+      { nodeId: 'dev-ctx:subgroup:configmaps', namespace: 'staging', forceRefresh: true },
+    ]);
+    assert.equal(app.bridge.getIdentityEpoch(), 'k8s-p3-epoch-2');
+
+    app.dispose();
   });
 });

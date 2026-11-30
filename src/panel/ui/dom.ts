@@ -12,6 +12,7 @@ export interface DomProps {
   placeholder?: string;
   disabled?: boolean;
   checked?: boolean;
+  selected?: boolean;
   hidden?: boolean;
   readOnly?: boolean;
   rows?: number;
@@ -65,6 +66,9 @@ export function h<K extends keyof HTMLElementTagNameMap>(
     }
     if (props.checked !== undefined && 'checked' in el) {
       (el as HTMLInputElement).checked = props.checked;
+    }
+    if (props.selected !== undefined && 'selected' in el) {
+      (el as HTMLOptionElement).selected = props.selected;
     }
     if (props.readOnly !== undefined && 'readOnly' in el) {
       (el as HTMLInputElement).readOnly = props.readOnly;

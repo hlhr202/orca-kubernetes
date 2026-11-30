@@ -37,6 +37,11 @@ import { ClustersTreeService } from './k8s/tree-service.ts';
 import { WatchStreamManager } from './k8s/watch-manager.ts';
 import { AuthResolver, KubeAuthError } from './kubeconfig/auth.ts';
 import { KubeconfigLoader, type KubeconfigSnapshot } from './kubeconfig/loader.ts';
+import { handlePhase3Operation } from './mutations/handlers.ts';
+import { KubeconfigMutationService } from './mutations/kubeconfig-mutations.ts';
+import { ResourceMutationService } from './mutations/resource-mutations.ts';
+import { PayloadStagingStore } from './mutations/staging.ts';
+import { WriteGate, isWriteOperation } from './mutations/write-gate.ts';
 import { createWorkerLogger, type WorkerLogger } from './security/logs.ts';
 import { redactErrorMessage } from './security/redact.ts';
 
@@ -56,6 +61,10 @@ interface WorkerRuntimeState {
   inspectService: InspectService;
   logManager: LogSessionManager;
   watchManager: WatchStreamManager;
+  writeGate: WriteGate;
+  staging: PayloadStagingStore;
+  resourceMutations: ResourceMutationService;
+  kubeconfigMutations: KubeconfigMutationService;
   snapshot: KubeconfigSnapshot;
   startedAt: number;
   settings: PluginSettings;
@@ -107,6 +116,8 @@ async function reloadSnapshot(state: WorkerRuntimeState): Promise<KubeconfigSnap
     state.coordinator.clearAll();
     state.authResolver.clearCache();
     state.inspectService.clearCache();
+    state.staging.clear();
+    state.writeGate.clearState();
     state.logManager.stopAll();
     state.watchManager.stopAll();
   }
@@ -276,9 +287,11 @@ async function handleOperation(
     input.op === 'clusters.refresh' ||
     input.op === 'clusters.clearCache' ||
     input.op === 'clusters.selectContext' ||
+    input.op === 'kubeconfig.setPaths' ||
     input.op === 'logs.stop' ||
     input.op === 'watch.delete' ||
-    input.op === 'watch.list';
+    input.op === 'watch.list' ||
+    isWriteOperation(input.op);
 
   if (!bypassEpochCheck && input.identityEpoch && input.identityEpoch !== epoch) {
     return errorResponse(
@@ -292,6 +305,21 @@ async function handleOperation(
   const params = input.params ?? {};
 
   try {
+    const phase3Result = await handlePhase3Operation(
+      {
+        writeGate: state.writeGate,
+        staging: state.staging,
+        resourceMutations: state.resourceMutations,
+        kubeconfigMutations: state.kubeconfigMutations,
+        getSnapshot: () => state.snapshot,
+      },
+      input,
+      ctx?.signal
+    );
+    if (phase3Result !== null) {
+      return phase3Result;
+    }
+
     switch (input.op) {
       case 'health.ping': {
         return okResponse({ pong: true, timestamp: Date.now() }, epoch);
@@ -951,6 +979,39 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   });
 
   let stateRef: WorkerRuntimeState | null = null;
+  const staging = new PayloadStagingStore();
+  const writeGate = new WriteGate({
+    isReadOnly: () => stateRef?.settings.readOnlyMode ?? settings.readOnlyMode,
+    getCurrentEpoch: () => stateRef?.snapshot.identityEpoch ?? snapshot.identityEpoch,
+    coordinator,
+    logger,
+  });
+  const resourceMutations = new ResourceMutationService({
+    transport,
+    writeGate,
+    staging,
+  });
+  const kubeconfigMutations = new KubeconfigMutationService({
+    writeGate,
+    staging,
+    persistKubeconfigPaths: async (joinedPath) => {
+      if (!stateRef) return snapshot.identityEpoch;
+      const res = await handleSettingsUpdate(stateRef, { kubeconfigPath: joinedPath });
+      return res.identityEpoch ?? stateRef.snapshot.identityEpoch;
+    },
+    onKubeconfigMutated: async (opts) => {
+      if (!stateRef) return snapshot;
+      if (opts?.clearOverrides) {
+        stateRef.activeContextOverride = undefined;
+        stateRef.activeNamespaceOverride = undefined;
+      }
+      const next = await reloadSnapshot(stateRef);
+      broadcastStatus(stateRef);
+      await syncStatusBar(stateRef);
+      return next;
+    },
+  });
+
   const watchManager = new WatchStreamManager({
     transport,
     emitStream: (payload) => orca.panels.post('k8s:stream', payload),
@@ -981,6 +1042,10 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     inspectService,
     logManager,
     watchManager,
+    writeGate,
+    staging,
+    resourceMutations,
+    kubeconfigMutations,
     snapshot,
     startedAt: Date.now(),
     settings,
@@ -999,6 +1064,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     state.watchManager.stopAll();
     state.cliAdapter.close();
     state.inspectService.clearCache();
+    state.staging.clear();
+    state.writeGate.clearState();
     state.transport.close();
     state.coordinator.clearAll();
     state.authResolver.clearCache();
