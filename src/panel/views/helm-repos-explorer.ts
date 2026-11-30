@@ -280,12 +280,15 @@ export class HelmReposExplorer {
       toasts: this.toasts,
       locale: this.getLocale(),
       readOnlyMode: this.readOnlyMode,
+      context: this.getActiveContext(),
+      namespace: this.getActiveNamespace(),
       initialTool,
       prefill,
       onResult: (payload) => {
         this.splitView.setActivePane('secondary');
         this.onShowHelmPayload(payload);
       },
+      onReleaseMutated: () => this.onReleaseMutated?.(),
     });
   }
 

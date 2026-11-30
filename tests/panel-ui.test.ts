@@ -1731,6 +1731,17 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     assert.equal(savedFiles.length, 1);
     assert.ok(savedFiles[0]?.suggestedName?.includes('ingress-nginx'));
 
+    // Epoch change resets revealed Helm values & clears cluster-bound release-get payload
+    app.bridge.resetBoundary('k8s-phase5-new-epoch');
+    assert.equal(app.inspector.element.textContent?.includes('TOP_SECRET_HELM_VAL'), false);
+    assert.equal(app.inspector.element.querySelector('[data-helm-values-revealed="true"]'), null);
+
+    // Chart Tools modal includes Install entry point for local/OCI charts
+    app.helmRepos.element.querySelector<HTMLButtonElement>('[data-action="helm-chart-tools"]')!.click();
+    const installToolBtn = document.body.querySelector<HTMLButtonElement>('.k8s-modal [data-helm-tool="install"]');
+    assert.ok(installToolBtn, 'Helm Chart Tools must expose Install for local/OCI charts');
+    document.body.querySelector<HTMLButtonElement>('.k8s-modal .k8s-modal-header .k8s-icon-btn')!.click();
+
     // 3. Helm Uninstall requires exact release name match before enabling confirm button
     const uninstallPromise = openHelmUninstallDialog({
       bridge: app.bridge,

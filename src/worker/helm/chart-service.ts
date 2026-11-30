@@ -27,6 +27,7 @@ import { redactErrorMessage } from '../security/redact.ts';
 import {
   MAX_CLI_OUTPUT_BYTES,
   MAX_LOCAL_YAML_BYTES,
+  assertJsonWithinIpcBudget,
   assertSafeChartName,
   assertSafeChartRef,
   assertSafeCliArg,
@@ -52,6 +53,35 @@ export interface HelmChartServiceOptions {
   writeGate: WriteGate;
   getHelmPath: () => string | undefined;
   homeDir?: string;
+  maxIpcResponseBytes?: number;
+}
+
+function clampStringFieldToBudget<T extends object, K extends keyof T>(
+  dto: T,
+  field: K,
+  maxBytes: number,
+  markTruncated?: (next: T) => T
+): T {
+  const measure = (candidate: T): number => Buffer.byteLength(JSON.stringify(candidate), 'utf8');
+  if (measure(dto) <= maxBytes) {
+    return dto;
+  }
+
+  const original = String(dto[field] ?? '');
+  let cap = Math.max(512, maxBytes - 4096);
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    const truncatedVal = truncateUtf8Text(original, cap).text;
+    let candidate = { ...dto, [field]: truncatedVal } as T;
+    if (markTruncated) candidate = markTruncated(candidate);
+    if (measure(candidate) <= maxBytes) {
+      return candidate;
+    }
+    cap = Math.max(128, Math.floor(cap * 0.72));
+  }
+
+  let fallback = { ...dto, [field]: '' } as T;
+  if (markTruncated) fallback = markTruncated(fallback);
+  return fallback;
 }
 
 async function writeFileAtomic(targetRealPath: string, content: string): Promise<void> {
@@ -242,6 +272,7 @@ export class HelmChartService {
   private readonly writeGate: WriteGate;
   private readonly getHelmPath: () => string | undefined;
   private readonly homeDir?: string;
+  private readonly maxIpcResponseBytes: number;
 
   constructor(options: HelmChartServiceOptions) {
     this.cliAdapter = options.cliAdapter;
@@ -249,6 +280,7 @@ export class HelmChartService {
     this.writeGate = options.writeGate;
     this.getHelmPath = options.getHelmPath;
     this.homeDir = options.homeDir;
+    this.maxIpcResponseBytes = options.maxIpcResponseBytes ?? MAX_RESPONSE_BYTES;
   }
 
   /* ------------------------------------------------------------------------ */
@@ -287,12 +319,17 @@ export class HelmChartService {
       signal,
     });
 
-    return {
-      chartRef,
-      version,
-      chartYaml: res.stdout,
-      truncated: res.truncated,
-    };
+    return clampStringFieldToBudget(
+      {
+        chartRef,
+        version,
+        chartYaml: res.stdout,
+        truncated: res.truncated,
+      },
+      'chartYaml',
+      this.maxIpcResponseBytes,
+      (d) => ({ ...d, truncated: true })
+    );
   }
 
   public async fetchValues(
@@ -313,12 +350,17 @@ export class HelmChartService {
       signal,
     });
 
-    return {
-      chartRef,
-      version,
-      valuesYaml: res.stdout,
-      truncated: res.truncated,
-    };
+    return clampStringFieldToBudget(
+      {
+        chartRef,
+        version,
+        valuesYaml: res.stdout,
+        truncated: res.truncated,
+      },
+      'valuesYaml',
+      this.maxIpcResponseBytes,
+      (d) => ({ ...d, truncated: true })
+    );
   }
 
   public async dependencies(
@@ -338,11 +380,22 @@ export class HelmChartService {
       signal,
     });
 
-    return {
+    let dto: HelmDependenciesDto = {
       chartDir: chartTarget.realPath,
       dependencies: parseDependencyTable(res.stdout),
       raw: res.stdout,
     };
+    dto = clampStringFieldToBudget(dto, 'raw', this.maxIpcResponseBytes);
+    while (
+      dto.dependencies.length > 0 &&
+      Buffer.byteLength(JSON.stringify(dto), 'utf8') > this.maxIpcResponseBytes
+    ) {
+      dto = {
+        ...dto,
+        dependencies: dto.dependencies.slice(0, Math.floor(dto.dependencies.length / 2)),
+      };
+    }
+    return dto;
   }
 
   public async template(
@@ -375,10 +428,15 @@ export class HelmChartService {
       signal,
     });
 
-    return {
-      yaml: res.stdout,
-      truncated: res.truncated,
-    };
+    return clampStringFieldToBudget(
+      {
+        yaml: res.stdout,
+        truncated: res.truncated,
+      },
+      'yaml',
+      this.maxIpcResponseBytes,
+      (d) => ({ ...d, truncated: true })
+    );
   }
 
   public async templatePreview(
@@ -401,8 +459,8 @@ export class HelmChartService {
     let rawYaml = rendered.yaml;
     let truncated = rendered.truncated;
 
-    // Enforce safe 820 KiB serialized IPC DTO budget (both rawYaml and structured documents)
-    const maxBudget = MAX_RESPONSE_BYTES - 16 * 1024;
+    // Enforce safe 820 KiB serialized IPC DTO budget (handles JSON escape expansion cleanly)
+    const maxBudget = this.maxIpcResponseBytes;
     const measure = (): number =>
       Buffer.byteLength(
         JSON.stringify({ releaseName, chartRef, version, namespace, documents, rawYaml, truncated }),
@@ -411,18 +469,25 @@ export class HelmChartService {
 
     if (measure() > maxBudget) {
       truncated = true;
-      const halfBudget = Math.floor(maxBudget / 2);
-      rawYaml = truncateUtf8Text(rawYaml, halfBudget).text;
-      while (documents.length > 1 && measure() > maxBudget) {
-        documents = documents.slice(0, documents.length - 1);
+      let rawCap = Math.max(512, Math.floor((maxBudget - 4096) * 0.45));
+      for (let attempt = 0; attempt < 16 && measure() > maxBudget; attempt += 1) {
+        rawYaml = truncateUtf8Text(rawYaml, rawCap).text;
+        while (documents.length > 1 && measure() > maxBudget) {
+          documents = documents.slice(0, Math.max(1, Math.floor(documents.length * 0.75)));
+        }
+        if (documents.length === 1 && measure() > maxBudget) {
+          documents = [
+            {
+              ...documents[0]!,
+              yaml: truncateUtf8Text(documents[0]!.yaml, Math.max(256, Math.floor(rawCap * 0.7))).text,
+            },
+          ];
+        }
+        rawCap = Math.max(256, Math.floor(rawCap * 0.7));
       }
-      if (documents.length === 1 && measure() > maxBudget) {
-        documents = [
-          {
-            ...documents[0]!,
-            yaml: truncateUtf8Text(documents[0]!.yaml, Math.floor(maxBudget / 3)).text,
-          },
-        ];
+      if (measure() > maxBudget) {
+        documents = [];
+        rawYaml = '';
       }
     }
 
@@ -466,7 +531,7 @@ export class HelmChartService {
     const bounded = truncateUtf8Text(combined, MAX_CLI_OUTPUT_BYTES);
     const messages = parseLintOutput(bounded.text);
 
-    return {
+    let dto: HelmLintDto = {
       chartDir: chartTarget.realPath,
       passed: res.exitCode === 0,
       exitCode: res.exitCode,
@@ -474,6 +539,21 @@ export class HelmChartService {
       output: bounded.text,
       truncated: res.truncated || bounded.truncated,
     };
+    dto = clampStringFieldToBudget(dto, 'output', this.maxIpcResponseBytes, (d) => ({
+      ...d,
+      truncated: true,
+    }));
+    while (
+      dto.messages.length > 0 &&
+      Buffer.byteLength(JSON.stringify(dto), 'utf8') > this.maxIpcResponseBytes
+    ) {
+      dto = {
+        ...dto,
+        messages: dto.messages.slice(0, Math.floor(dto.messages.length / 2)),
+        truncated: true,
+      };
+    }
+    return dto;
   }
 
   public async dryRun(
@@ -508,15 +588,20 @@ export class HelmChartService {
       signal,
     });
 
-    return {
-      context,
-      namespace,
-      releaseName,
-      chartRef,
-      version,
-      output: res.stdout || res.stderr,
-      truncated: res.truncated,
-    };
+    return clampStringFieldToBudget(
+      {
+        context,
+        namespace,
+        releaseName,
+        chartRef,
+        version,
+        output: res.stdout || res.stderr,
+        truncated: res.truncated,
+      },
+      'output',
+      this.maxIpcResponseBytes,
+      (d) => ({ ...d, truncated: true })
+    );
   }
 
   /* ------------------------------------------------------------------------ */
@@ -564,15 +649,20 @@ export class HelmChartService {
           signal,
         });
 
-        return {
-          action: 'fetch',
-          ok: true,
-          target: chartRef,
-          path: dest.realPath,
-          output: res.stdout || res.stderr,
-          truncated: res.truncated,
-          message: `Fetched "${chartRef}" into ${dest.realPath}.`,
-        };
+        return clampStringFieldToBudget(
+          {
+            action: 'fetch',
+            ok: true,
+            target: chartRef,
+            path: dest.realPath,
+            output: res.stdout || res.stderr,
+            truncated: res.truncated,
+            message: `Fetched "${chartRef}" into ${dest.realPath}.`,
+          },
+          'output',
+          this.maxIpcResponseBytes,
+          (d) => ({ ...d, truncated: true })
+        );
       },
     });
   }
@@ -615,15 +705,20 @@ export class HelmChartService {
           }
         );
 
-        return {
-          action: 'depUp',
-          ok: true,
-          target: chartDir.realPath,
-          path: chartDir.realPath,
-          output: res.stdout || res.stderr,
-          truncated: res.truncated,
-          message: `Updated Helm chart dependencies in ${chartDir.realPath}.`,
-        };
+        return clampStringFieldToBudget(
+          {
+            action: 'depUp',
+            ok: true,
+            target: chartDir.realPath,
+            path: chartDir.realPath,
+            output: res.stdout || res.stderr,
+            truncated: res.truncated,
+            message: `Updated Helm chart dependencies in ${chartDir.realPath}.`,
+          },
+          'output',
+          this.maxIpcResponseBytes,
+          (d) => ({ ...d, truncated: true })
+        );
       },
     });
   }
@@ -673,15 +768,20 @@ export class HelmChartService {
           signal,
         });
 
-        return {
-          action: 'create',
-          ok: true,
-          target: chartName,
-          path: targetPath,
-          output: res.stdout || res.stderr,
-          truncated: res.truncated,
-          message: `Created Helm chart "${chartName}" at ${targetPath}.`,
-        };
+        return clampStringFieldToBudget(
+          {
+            action: 'create',
+            ok: true,
+            target: chartName,
+            path: targetPath,
+            output: res.stdout || res.stderr,
+            truncated: res.truncated,
+            message: `Created Helm chart "${chartName}" at ${targetPath}.`,
+          },
+          'output',
+          this.maxIpcResponseBytes,
+          (d) => ({ ...d, truncated: true })
+        );
       },
     });
   }
@@ -738,15 +838,20 @@ export class HelmChartService {
           signal,
         });
 
-        return {
-          action: 'package',
-          ok: true,
-          target: chartDir.realPath,
-          path: destRealPath,
-          output: res.stdout || res.stderr,
-          truncated: res.truncated,
-          message: `Packaged Helm chart from ${chartDir.realPath}.`,
-        };
+        return clampStringFieldToBudget(
+          {
+            action: 'package',
+            ok: true,
+            target: chartDir.realPath,
+            path: destRealPath,
+            output: res.stdout || res.stderr,
+            truncated: res.truncated,
+            message: `Packaged Helm chart from ${chartDir.realPath}.`,
+          },
+          'output',
+          this.maxIpcResponseBytes,
+          (d) => ({ ...d, truncated: true })
+        );
       },
     });
   }
@@ -830,14 +935,19 @@ export class HelmChartService {
         const serialized = stringifyYaml(nextDoc, { lineWidth: 0 });
         await writeFileAtomic(chartYaml.realPath, serialized);
 
-        return {
-          action: 'insertDependency',
-          ok: true,
-          target: `${name}@${version}`,
-          path: chartYaml.realPath,
-          output: serialized,
-          message: `Added dependency "${name}" (${version}) to ${chartYaml.realPath}.`,
-        };
+        return clampStringFieldToBudget(
+          {
+            action: 'insertDependency',
+            ok: true,
+            target: `${name}@${version}`,
+            path: chartYaml.realPath,
+            output: serialized,
+            message: `Added dependency "${name}" (${version}) to ${chartYaml.realPath}.`,
+          },
+          'output',
+          this.maxIpcResponseBytes,
+          (d) => ({ ...d, truncated: true })
+        );
       },
     });
   }
@@ -969,11 +1079,13 @@ export class HelmChartService {
 
     if (!params.writeFile) {
       const { templateYaml, replacements } = await performTransform();
-      return {
+      const result: HelmConvertResult = {
         templateYaml,
         replacements,
         message: `Converted YAML into Helm template (${replacements} template expression(s)).`,
       };
+      assertJsonWithinIpcBudget(result, this.maxIpcResponseBytes);
+      return result;
     }
 
     const rawChartDir = assertSafeCliArg(params.chartDir ?? '', 'chartDir');
@@ -1018,19 +1130,22 @@ export class HelmChartService {
           path.join('templates', templateName),
           {
             mustExist: false,
+            expectFile: true,
             rejectSymlink: true,
             label: 'template file',
           }
         );
 
-        await writeFileAtomic(outTarget.realPath, templateYaml);
-
-        return {
+        const result: HelmConvertResult = {
           templateYaml,
           replacements,
           writtenPath: outTarget.realPath,
           message: `Wrote Helm template (${replacements} replacements) to ${outTarget.realPath}.`,
         };
+        assertJsonWithinIpcBudget(result, this.maxIpcResponseBytes);
+
+        await writeFileAtomic(outTarget.realPath, templateYaml);
+        return result;
       },
     });
   }
@@ -1172,13 +1287,15 @@ export class HelmChartService {
 
     if (!params.writeFile) {
       const { templateYaml, valuesYaml } = runTransform();
-      return {
+      const result: HelmParameteriseResult = {
         templateYaml,
         valuesYaml,
         propertyPath,
         parameterName,
         message: `Parameterised "${propertyPath}" as {{ .Values.${parameterName} }}.`,
       };
+      assertJsonWithinIpcBudget(result, this.maxIpcResponseBytes);
+      return result;
     }
 
     const rawChartDir = assertSafeCliArg(params.chartDir ?? '', 'chartDir');
@@ -1203,6 +1320,7 @@ export class HelmChartService {
 
         const templateFile = await validatePathInsideBase(chartDir.realPath, rawRelPath, {
           mustExist: false,
+          expectFile: true,
           rejectSymlink: true,
           maxBytes: MAX_LOCAL_YAML_BYTES,
           label: 'templateRelPath',
@@ -1210,6 +1328,7 @@ export class HelmChartService {
 
         const valuesFile = await validatePathInsideBase(chartDir.realPath, 'values.yaml', {
           mustExist: false,
+          expectFile: true,
           rejectSymlink: true,
           maxBytes: MAX_LOCAL_YAML_BYTES,
           label: 'values.yaml',
@@ -1222,10 +1341,7 @@ export class HelmChartService {
 
         const { templateYaml, valuesYaml } = runTransform(diskValuesText);
 
-        await writeFileAtomic(templateFile.realPath, templateYaml);
-        await writeFileAtomic(valuesFile.realPath, valuesYaml);
-
-        return {
+        const result: HelmParameteriseResult = {
           templateYaml,
           valuesYaml,
           propertyPath,
@@ -1234,6 +1350,11 @@ export class HelmChartService {
           writtenValuesPath: valuesFile.realPath,
           message: `Parameterised "${propertyPath}" -> {{ .Values.${parameterName} }} and updated ${templateFile.realPath} & ${valuesFile.realPath}.`,
         };
+        assertJsonWithinIpcBudget(result, this.maxIpcResponseBytes);
+
+        await writeFileAtomic(templateFile.realPath, templateYaml);
+        await writeFileAtomic(valuesFile.realPath, valuesYaml);
+        return result;
       },
     });
   }

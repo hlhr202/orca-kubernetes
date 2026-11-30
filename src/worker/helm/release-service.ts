@@ -55,39 +55,60 @@ function fitReleaseDetailToIpcBudget(
     return detail;
   }
 
-  // Reserve space for metadata envelope and allocate proportional budgets to manifest, valuesYaml, notes
-  const safeBodyBudget = Math.max(4096, maxBytes - 8192);
-  const manifestCap = Math.floor(safeBodyBudget * 0.55);
-  const valuesCap = Math.floor(safeBodyBudget * 0.30);
-  const notesCap = Math.floor(safeBodyBudget * 0.15);
+  let safeBodyBudget = Math.max(2048, maxBytes - 8192);
+  let candidate: HelmReleaseDetailDto = { ...detail, truncated: true };
 
-  const boundedManifest = truncateUtf8Text(detail.manifest, manifestCap);
-  const boundedValues = truncateUtf8Text(detail.valuesYaml, valuesCap);
-  const boundedNotes = truncateUtf8Text(detail.notes, notesCap);
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    const manifestCap = Math.max(256, Math.floor(safeBodyBudget * 0.55));
+    const valuesCap = Math.max(256, Math.floor(safeBodyBudget * 0.30));
+    const notesCap = Math.max(128, Math.floor(safeBodyBudget * 0.15));
 
-  const candidate: HelmReleaseDetailDto = {
-    ...detail,
-    manifest: boundedManifest.text,
-    valuesYaml: boundedValues.text,
-    notes: boundedNotes.text,
-    truncated: true,
-  };
+    candidate = {
+      ...detail,
+      manifest: truncateUtf8Text(detail.manifest, manifestCap).text,
+      valuesYaml: truncateUtf8Text(detail.valuesYaml, valuesCap).text,
+      notes: truncateUtf8Text(detail.notes, notesCap).text,
+      truncated: true,
+    };
 
-  if (measure(candidate) <= maxBytes) {
-    return candidate;
+    if (measure(candidate) <= maxBytes) {
+      return candidate;
+    }
+    safeBodyBudget = Math.max(512, Math.floor(safeBodyBudget * 0.72));
   }
 
-  // Hard fallback if JSON escaping expanded bytes further
-  const tightManifest = truncateUtf8Text(candidate.manifest, Math.floor(manifestCap * 0.5));
-  const tightValues = truncateUtf8Text(candidate.valuesYaml, Math.floor(valuesCap * 0.5));
-  const tightNotes = truncateUtf8Text(candidate.notes, Math.floor(notesCap * 0.5));
+  // Final deterministic hard clamp if metadata + suffix still approaches budget
   return {
-    ...candidate,
-    manifest: tightManifest.text,
-    valuesYaml: tightValues.text,
-    notes: tightNotes.text,
+    ...detail,
+    manifest: '',
+    valuesYaml: '',
+    notes: '',
     truncated: true,
   };
+}
+
+function fitMutationOutputToIpcBudget(
+  result: HelmMutationResult,
+  maxBytes: number
+): HelmMutationResult {
+  const measure = (candidate: HelmMutationResult): number =>
+    Buffer.byteLength(JSON.stringify(candidate), 'utf8');
+  if (measure(result) <= maxBytes) {
+    return result;
+  }
+  let cap = Math.max(1024, maxBytes - 4096);
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const candidate: HelmMutationResult = {
+      ...result,
+      output: truncateUtf8Text(result.output, cap).text,
+      truncated: true,
+    };
+    if (measure(candidate) <= maxBytes) {
+      return candidate;
+    }
+    cap = Math.max(256, Math.floor(cap * 0.7));
+  }
+  return { ...result, output: '', truncated: true };
 }
 
 /**
@@ -229,14 +250,17 @@ export class HelmReleaseService {
           signal,
         });
 
-        return {
-          action: 'install',
-          ok: true,
-          target: `${namespace}/${releaseName}`,
-          output: res.stdout || res.stderr,
-          truncated: res.truncated,
-          message: `Installed Helm release "${releaseName}" in namespace "${namespace}".`,
-        };
+        return fitMutationOutputToIpcBudget(
+          {
+            action: 'install',
+            ok: true,
+            target: `${namespace}/${releaseName}`,
+            output: res.stdout || res.stderr,
+            truncated: res.truncated,
+            message: `Installed Helm release "${releaseName}" in namespace "${namespace}".`,
+          },
+          this.maxIpcResponseBytes
+        );
       },
     });
   }
@@ -282,14 +306,17 @@ export class HelmReleaseService {
           signal,
         });
 
-        return {
-          action: 'rollback',
-          ok: true,
-          target: `${namespace}/${releaseName}`,
-          output: res.stdout || res.stderr,
-          truncated: res.truncated,
-          message: `Rolled back Helm release "${releaseName}" in "${namespace}" to revision ${revision}.`,
-        };
+        return fitMutationOutputToIpcBudget(
+          {
+            action: 'rollback',
+            ok: true,
+            target: `${namespace}/${releaseName}`,
+            output: res.stdout || res.stderr,
+            truncated: res.truncated,
+            message: `Rolled back Helm release "${releaseName}" in "${namespace}" to revision ${revision}.`,
+          },
+          this.maxIpcResponseBytes
+        );
       },
     });
   }
@@ -333,14 +360,17 @@ export class HelmReleaseService {
           signal,
         });
 
-        return {
-          action: 'uninstall',
-          ok: true,
-          target: `${namespace}/${releaseName}`,
-          output: res.stdout || res.stderr,
-          truncated: res.truncated,
-          message: `Uninstalled Helm release "${releaseName}" from namespace "${namespace}".`,
-        };
+        return fitMutationOutputToIpcBudget(
+          {
+            action: 'uninstall',
+            ok: true,
+            target: `${namespace}/${releaseName}`,
+            output: res.stdout || res.stderr,
+            truncated: res.truncated,
+            message: `Uninstalled Helm release "${releaseName}" from namespace "${namespace}".`,
+          },
+          this.maxIpcResponseBytes
+        );
       },
     });
   }

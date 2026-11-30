@@ -509,7 +509,12 @@ describe('Phase 5 — Helm Repos, Chart Inspection/Authoring, Release Lifecycle 
       assert.ok(dryRunCall);
       assert.equal(dryRunCall.env.HELM_KUBEAPISERVER, server.url);
       assert.equal(dryRunCall.env.HELM_KUBETOKEN, 'helm-secret-bearer-token-999');
-      assert.equal(dryRunCall.env.KUBECONFIG, undefined, 'Bearer dry-run must NOT pass KUBECONFIG');
+      assert.equal(
+        dryRunCall.env.KUBECONFIG,
+        path.join(root, 'orca-k8s-no-kubeconfig'),
+        'Bearer dry-run must neutralize KUBECONFIG to a non-existent path so client-go never reads ~/.kube/config'
+      );
+      await assert.rejects(() => stat(dryRunCall.env.KUBECONFIG!));
       assert.equal(dryRunCall.caFileExistsDuringRun, true);
       assert.equal(dryRunCall.caFileMode, 0o600);
       assert.equal(dryRunCall.caFileContainsPrivateKey, false, 'Ephemeral CA file must ONLY contain public CA PEM');
@@ -1106,6 +1111,214 @@ describe('Phase 5 — Helm Repos, Chart Inspection/Authoring, Release Lifecycle 
       transport.close();
       cliAdapter.close();
     } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('enforces Phase 5 review guardrails: Basic auth isolation/fail-closed, repo URL redaction & traversal rejection, directory target check, and <= 820 KiB IPC budgets', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'orca-helm-guardrails-'));
+    const logPath = path.join(root, 'shim.log');
+    const server = new MockK8sServer({
+      expectedBasicAuth: Buffer.from('alice:secret-basic-pw', 'utf8').toString('base64'),
+    });
+
+    try {
+      await server.start();
+      const helmShim = await createHelmShim(root, logPath);
+      const caB64 = Buffer.from(server.pki.caCertPem, 'utf8').toString('base64');
+      const basicKcPath = path.join(root, 'basic-kc.yaml');
+      await writeFile(
+        basicKcPath,
+        [
+          'apiVersion: v1',
+          'kind: Config',
+          'current-context: basic-ctx',
+          'clusters:',
+          '  - name: basic-cluster',
+          '    cluster:',
+          `      server: ${server.url}`,
+          `      certificate-authority-data: ${caB64}`,
+          'contexts:',
+          '  - name: basic-ctx',
+          '    context:',
+          '      cluster: basic-cluster',
+          '      user: basic-user',
+          'users:',
+          '  - name: basic-user',
+          '    user:',
+          '      username: alice',
+          '      password: secret-basic-pw',
+        ].join('\n'),
+        'utf8'
+      );
+
+      const loader = new KubeconfigLoader();
+      const basicSnapshot = await loader.discover({ settingsKubeconfigPath: basicKcPath });
+      const authResolver = new AuthResolver({ loader });
+      const coordinator = new QueryCoordinator();
+      const writeGate = new WriteGate({
+        isReadOnly: () => false,
+        getCurrentEpoch: () => basicSnapshot.identityEpoch,
+        coordinator,
+        logger: createWorkerLogger(() => {}),
+      });
+      const cliAdapter = new HelmCliAdapter({ authResolver, tempDir: root });
+
+      // 1. Basic auth with file-backed kubeconfig uses read-only KUBECONFIG + --kube-context WITHOUT conflicting HELM_KUBE* env vars
+      await cliAdapter.runHelmWithClusterAuth(basicSnapshot, 'basic-ctx', ['install', '--dry-run', 'b-rel', 'bitnami/nginx'], {
+        binaryPath: helmShim,
+      });
+      const calls = await readShimLog(logPath);
+      const basicCall = calls.find((c) => c.argv.includes('b-rel'));
+      assert.ok(basicCall);
+      assert.equal(basicCall.env.KUBECONFIG, basicKcPath);
+      assert.ok(basicCall.argv.includes('--kube-context'));
+      assert.equal(basicCall.env.HELM_KUBEAPISERVER, undefined);
+      assert.equal(basicCall.env.HELM_KUBECAFILE, undefined);
+      assert.equal(basicCall.env.HELM_KUBEINSECURE_SKIP_TLS_VERIFY, undefined);
+
+      // 2. Basic auth with NO existingSources fails closed with 503 UNAVAILABLE
+      const noSourceSnapshot = { ...basicSnapshot, existingSources: [] };
+      await assert.rejects(
+        () =>
+          cliAdapter.runHelmWithClusterAuth(noSourceSnapshot, 'basic-ctx', ['install', '--dry-run', 'b-rel2', 'bitnami/nginx'], {
+            binaryPath: helmShim,
+          }),
+        (err: { code?: string; statusCode?: number }) => err.code === 'UNAVAILABLE' && err.statusCode === 503
+      );
+
+      // 3. Repo URL credential redaction & traversal repo-name rejection
+      const repoConfigPath = path.join(root, 'repositories.yaml');
+      const userCacheDir = path.join(root, 'cache');
+      await mkdir(userCacheDir, { recursive: true });
+      await writeFile(
+        repoConfigPath,
+        [
+          'repositories:',
+          '  - name: secure-repo',
+          '    url: https://alice:top-secret-pw@charts.example.local/repo?token=tok123',
+          '  - name: ../../outside',
+          '    url: https://charts.example.local/evil',
+        ].join('\n'),
+        'utf8'
+      );
+      const repoSvc = new HelmRepoService({
+        cliAdapter,
+        getHelmPath: () => helmShim,
+        repositoryConfigPath: repoConfigPath,
+        repositoryCacheDir: userCacheDir,
+        isolatedCacheDir: path.join(root, 'iso-cache'),
+      });
+      const listed = await repoSvc.listRepos();
+      const serializedList = JSON.stringify(listed);
+      assert.equal(listed.repos.length, 1);
+      assert.equal(listed.repos[0]?.name, 'secure-repo');
+      assert.equal(serializedList.includes('top-secret-pw'), false, 'URL password must be redacted');
+      assert.equal(serializedList.includes('tok123'), false, 'URL query token must be redacted');
+      assert.ok(listed.warnings.some((w) => w.includes('invalid name')), 'Traversal repo name must produce warning');
+
+      // 4. Tight IPC budget enforcement on listRepos, chart inspection, convertToTemplate, parameterise, and release get
+      const tightRepoSvc = new HelmRepoService({
+        cliAdapter,
+        getHelmPath: () => helmShim,
+        repositoryConfigPath: repoConfigPath,
+        repositoryCacheDir: userCacheDir,
+        isolatedCacheDir: path.join(root, 'iso-cache-tight'),
+        maxIpcResponseBytes: 512,
+      });
+      const tightList = await tightRepoSvc.listRepos();
+      assert.ok(Buffer.byteLength(JSON.stringify(tightList), 'utf8') <= 512);
+
+      const chartDir = path.join(root, 'chart');
+      await mkdir(path.join(chartDir, 'templates', 'subdir'), { recursive: true });
+      await writeFile(path.join(chartDir, 'Chart.yaml'), 'apiVersion: v2\nname: chart\nversion: 0.1.0\n', 'utf8');
+
+      const tightChartSvc = new HelmChartService({
+        cliAdapter,
+        repoService: repoSvc,
+        writeGate,
+        getHelmPath: () => helmShim,
+        homeDir: root,
+        maxIpcResponseBytes: 1024,
+      });
+
+      const tmplSmall = await tightChartSvc.template({ releaseName: 'a', chartRef: 'bitnami/nginx' });
+      assert.ok(Buffer.byteLength(JSON.stringify(tmplSmall), 'utf8') <= 1024);
+
+      const previewSmall = await tightChartSvc.templatePreview({ releaseName: 'a', chartRef: 'bitnami/nginx' });
+      assert.ok(Buffer.byteLength(JSON.stringify(previewSmall), 'utf8') <= 1024);
+
+      const bigYaml = `apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: cm\ndata:\n  blob: "${'x'.repeat(2048)}"\n`;
+      await assert.rejects(
+        () => tightChartSvc.convertToTemplate({ yaml: bigYaml }),
+        (err: { code?: string; statusCode?: number }) => err.code === 'TOO_LARGE' && err.statusCode === 413
+      );
+      await assert.rejects(
+        () =>
+          tightChartSvc.parameterise({
+            templateYaml: bigYaml,
+            propertyPath: 'data.blob',
+            parameterName: 'blob',
+          }),
+        (err: { code?: string; statusCode?: number }) => err.code === 'TOO_LARGE' && err.statusCode === 413
+      );
+
+      // 5. parameterise rejects existing directory as templateRelPath & allows legitimate `..file.yaml` inside templates
+      const normalChartSvc = new HelmChartService({
+        cliAdapter,
+        repoService: repoSvc,
+        writeGate,
+        getHelmPath: () => helmShim,
+        homeDir: root,
+      });
+      await assert.rejects(
+        () =>
+          normalChartSvc.parameterise({
+            templateYaml: 'spec:\n  replicas: 2\n',
+            chartDir,
+            templateRelPath: 'templates/subdir',
+            propertyPath: 'spec.replicas',
+            parameterName: 'replicas',
+            writeFile: true,
+            confirmed: true,
+          }),
+        (err: { code?: string }) => err.code === 'INVALID_PARAMS'
+      );
+
+      const dotDotFileRes = await normalChartSvc.parameterise({
+        templateYaml: 'spec:\n  replicas: 2\n',
+        chartDir,
+        templateRelPath: 'templates/..ok.yaml',
+        propertyPath: 'spec.replicas',
+        parameterName: 'replicas',
+        writeFile: true,
+        confirmed: true,
+      });
+      assert.ok(dotDotFileRes.writtenTemplatePath?.endsWith('templates/..ok.yaml'));
+
+      // 6. Release Get shrinking loop clamps JSON-escape-heavy payloads strictly <= budget
+      const transport = new K8sTransport({ authResolver });
+      const tightReleaseSvc = new HelmReleaseService({
+        transport,
+        cliAdapter,
+        repoService: repoSvc,
+        writeGate,
+        getHelmPath: () => helmShim,
+        maxIpcResponseBytes: 4096,
+      });
+      const clampedRel = await tightReleaseSvc.getRelease(basicSnapshot, {
+        context: 'basic-ctx',
+        namespace: 'default',
+        releaseName: 'huge-rel',
+        revision: 1,
+      });
+      assert.equal(clampedRel.truncated, true);
+      assert.ok(Buffer.byteLength(JSON.stringify(clampedRel), 'utf8') <= 4096);
+
+      transport.close();
+      cliAdapter.close();
+    } finally {
+      await server.stop();
       await rm(root, { recursive: true, force: true });
     }
   });

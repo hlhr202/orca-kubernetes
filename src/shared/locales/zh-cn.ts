@@ -475,6 +475,12 @@ export const ZH_CN_MESSAGES: LocaleCatalog = {
   'helm.lintPassed': 'Lint 通过 (退出码 0)',
   'helm.lintFailed': 'Lint 失败 (退出码 {0})',
   'helm.readOnlyBlocked': '当前为只读模式，已禁用写入操作。',
+  'helm.noNotes': '（无发布说明）',
+  'helm.emptyManifest': '# （空清单）',
+  'helm.emptyOutput': '# （空输出）',
+  'helm.noDependencies': '（无依赖）',
+  'helm.invalidRevision': '修订版本必须是大于等于 1 的整数。',
+  'helm.versionDesc': '检查当前配置的本地 Helm CLI 版本。',
 
   'minikube.statusTitle': 'Minikube 状态 ({0})',
   'minikube.startTitle': '启动 Minikube "{0}"？',

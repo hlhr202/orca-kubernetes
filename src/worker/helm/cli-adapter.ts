@@ -19,7 +19,7 @@ const NAMESPACE_RE = /^[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?$/;
 const CHART_NAME_RE = /^[a-z0-9](?:[-a-z0-9]{0,62}[a-z0-9])?$/;
 const VERSION_RE = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/;
 const PROFILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-const REPO_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+export const REPO_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const TEMPLATE_FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(?:ya?ml|tpl)$/;
 const UNSAFE_ARG_CHAR_RE = /[\0\r\n]/;
 
@@ -247,13 +247,23 @@ export async function validateLocalPath(
   };
 }
 
+function escapesBaseDir(rel: string): boolean {
+  return rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+}
+
 /**
  * Ensures `relPath` resolves strictly inside `baseRealDir` without `..` traversal or symlink escape.
  */
 export async function validatePathInsideBase(
   baseRealDir: string,
   relPath: string,
-  options: { mustExist?: boolean; rejectSymlink?: boolean; maxBytes?: number; label?: string } = {}
+  options: {
+    mustExist?: boolean;
+    expectFile?: boolean;
+    rejectSymlink?: boolean;
+    maxBytes?: number;
+    label?: string;
+  } = {}
 ): Promise<ValidatedLocalPath> {
   const label = options.label ?? 'relative path';
   const safeRel = assertSafeCliArg(relPath, label);
@@ -262,20 +272,20 @@ export async function validatePathInsideBase(
   }
   const joined = path.resolve(baseRealDir, safeRel);
   const relativeCheck = path.relative(baseRealDir, joined);
-  if (relativeCheck.startsWith('..') || path.isAbsolute(relativeCheck)) {
+  if (escapesBaseDir(relativeCheck)) {
     throw new K8sTransportError('FORBIDDEN', `${label} escapes the chart directory.`, 403);
   }
 
   const validated = await validateLocalPath(joined, {
     mustExist: options.mustExist,
-    expectFile: options.mustExist,
+    expectFile: options.expectFile ?? options.mustExist,
     rejectSymlink: options.rejectSymlink ?? true,
     maxBytes: options.maxBytes,
     label,
   });
 
   const realRel = path.relative(baseRealDir, validated.realPath);
-  if (realRel.startsWith('..') || path.isAbsolute(realRel)) {
+  if (escapesBaseDir(realRel)) {
     throw new K8sTransportError('FORBIDDEN', `${label} resolves outside the chart directory.`, 403);
   }
 
@@ -380,6 +390,9 @@ export class HelmCliAdapter {
     const usesFileBackedMtls = Boolean(
       user && (user.clientCertificate || user.clientKey || user.clientCertificateData || user.clientKeyData)
     );
+    const usesBasicAuth = Boolean(user && user.username !== undefined && user.password !== undefined);
+    // Neutralizes client-go default fallback to `$HOME/.kube/config` on env-var auth paths.
+    const isolatedEmptyKubeconfig = path.join(this.tempDir, 'orca-k8s-no-kubeconfig');
 
     try {
       if (this.authResolver) {
@@ -387,6 +400,9 @@ export class HelmCliAdapter {
         for (const s of resolved.secretValues) {
           if (s) extraSecrets.push(s);
         }
+
+        const authHeader = resolved.headers.Authorization;
+        const isBasic = Boolean(authHeader && authHeader.startsWith('Basic '));
 
         if (resolved.cert && resolved.key) {
           // NEVER write private keys or credential-bearing kubeconfigs to temp files!
@@ -399,22 +415,26 @@ export class HelmCliAdapter {
           }
           childEnv.KUBECONFIG = snapshot.existingSources.join(path.delimiter);
           finalArgs.push('--kube-context', safeContext);
+        } else if (isBasic) {
+          // Basic auth is not supported via HELM_KUBETOKEN; fail closed unless a file-backed kubeconfig exists.
+          if (snapshot.existingSources.length === 0) {
+            throw new K8sTransportError(
+              'UNAVAILABLE',
+              'Basic authentication credentials are never written to temporary files; provide a file-backed kubeconfig for server-side Helm operations.',
+              503
+            );
+          }
+          childEnv.KUBECONFIG = snapshot.existingSources.join(path.delimiter);
+          finalArgs.push('--kube-context', safeContext);
         } else {
-          // Restricted env-var isolation: zero kubeconfig file writes!
+          // Restricted env-var isolation: neutralize KUBECONFIG so client-go never reads ~/.kube/config!
+          childEnv.KUBECONFIG = isolatedEmptyKubeconfig;
           childEnv.HELM_KUBEAPISERVER = resolved.server;
-          const authHeader = resolved.headers.Authorization;
           if (authHeader && authHeader.startsWith('Bearer ')) {
             const token = authHeader.slice('Bearer '.length).trim();
             if (token) {
               childEnv.HELM_KUBETOKEN = token;
               extraSecrets.push(token);
-            }
-          } else if (authHeader && authHeader.startsWith('Basic ')) {
-            // Basic auth is not directly supported via HELM_KUBETOKEN; use existing read-only kubeconfig if present
-            if (snapshot.existingSources.length > 0) {
-              delete childEnv.HELM_KUBEAPISERVER;
-              childEnv.KUBECONFIG = snapshot.existingSources.join(path.delimiter);
-              finalArgs.push('--kube-context', safeContext);
             }
           }
 
@@ -426,24 +446,25 @@ export class HelmCliAdapter {
               : path.resolve(cluster.sourceDir, cluster.certificateAuthority);
             childEnv.HELM_KUBECAFILE = caPath;
           } else if (resolved.ca) {
-            // Ephemeral 0o600 temp file containing ONLY the public CA certificate PEM (never private keys/tokens)
+            // Ephemeral exclusive-create 0o600 temp file containing ONLY the public CA certificate PEM
             tempCaFile = path.join(this.tempDir, `orca-helm-ca-${randomBytes(12).toString('hex')}.crt`);
-            await writeFile(tempCaFile, resolved.ca, { mode: 0o600 });
+            await writeFile(tempCaFile, resolved.ca, { mode: 0o600, flag: 'wx' });
             await chmod(tempCaFile, 0o600);
             childEnv.HELM_KUBECAFILE = tempCaFile;
           }
         }
-      } else if (usesFileBackedMtls) {
+      } else if (usesFileBackedMtls || usesBasicAuth) {
         if (snapshot.existingSources.length === 0) {
           throw new K8sTransportError(
             'UNAVAILABLE',
-            'mTLS kubeconfig sources are required for server-side Helm commands.',
+            'File-backed kubeconfig sources are required for mTLS/Basic auth server-side Helm commands.',
             503
           );
         }
         childEnv.KUBECONFIG = snapshot.existingSources.join(path.delimiter);
         finalArgs.push('--kube-context', safeContext);
       } else {
+        childEnv.KUBECONFIG = isolatedEmptyKubeconfig;
         childEnv.HELM_KUBEAPISERVER = cluster.server.replace(/\/+$/, '');
         if (user?.token) {
           childEnv.HELM_KUBETOKEN = user.token;

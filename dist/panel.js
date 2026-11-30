@@ -559,6 +559,12 @@
     "helm.lintPassed": "Lint Passed (exit 0)",
     "helm.lintFailed": "Lint Failed (exit {0})",
     "helm.readOnlyBlocked": "Read-Only Mode is active. Write operations are disabled.",
+    "helm.noNotes": "(no release notes)",
+    "helm.emptyManifest": "# (empty manifest)",
+    "helm.emptyOutput": "# (empty output)",
+    "helm.noDependencies": "(no dependencies)",
+    "helm.invalidRevision": "Revision must be an integer >= 1.",
+    "helm.versionDesc": "Check the configured local Helm CLI version.",
     "minikube.statusTitle": "Minikube Status ({0})",
     "minikube.startTitle": 'Start Minikube "{0}"?',
     "minikube.startMsg": 'Starts the local Minikube cluster for profile "{0}".',
@@ -999,6 +1005,12 @@
     "helm.lintPassed": "Lint \u901A\u8FC7 (\u9000\u51FA\u7801 0)",
     "helm.lintFailed": "Lint \u5931\u8D25 (\u9000\u51FA\u7801 {0})",
     "helm.readOnlyBlocked": "\u5F53\u524D\u4E3A\u53EA\u8BFB\u6A21\u5F0F\uFF0C\u5DF2\u7981\u7528\u5199\u5165\u64CD\u4F5C\u3002",
+    "helm.noNotes": "\uFF08\u65E0\u53D1\u5E03\u8BF4\u660E\uFF09",
+    "helm.emptyManifest": "# \uFF08\u7A7A\u6E05\u5355\uFF09",
+    "helm.emptyOutput": "# \uFF08\u7A7A\u8F93\u51FA\uFF09",
+    "helm.noDependencies": "\uFF08\u65E0\u4F9D\u8D56\uFF09",
+    "helm.invalidRevision": "\u4FEE\u8BA2\u7248\u672C\u5FC5\u987B\u662F\u5927\u4E8E\u7B49\u4E8E 1 \u7684\u6574\u6570\u3002",
+    "helm.versionDesc": "\u68C0\u67E5\u5F53\u524D\u914D\u7F6E\u7684\u672C\u5730 Helm CLI \u7248\u672C\u3002",
     "minikube.statusTitle": "Minikube \u72B6\u6001 ({0})",
     "minikube.startTitle": '\u542F\u52A8 Minikube "{0}"\uFF1F',
     "minikube.startMsg": '\u5C06\u542F\u52A8 profile "{0}" \u5BF9\u5E94\u7684\u672C\u5730 Minikube \u96C6\u7FA4\u3002',
@@ -16487,9 +16499,9 @@ ${h2.join(`
         root.appendChild(
           makeCopySaveButtons(bridge, toasts, locale, d.manifest, `${d.releaseName}-r${d.revision}-manifest.yaml`)
         );
-        root.appendChild(renderHighlightedCode({ code: d.manifest || "# (empty manifest)", format: "yaml" }));
+        root.appendChild(renderHighlightedCode({ code: d.manifest || t(locale, "helm.emptyManifest"), format: "yaml" }));
       } else if (state.releaseSubTab === "notes") {
-        root.appendChild(h("pre", { className: "k8s-helm-pre" }, d.notes || "(no release notes)"));
+        root.appendChild(h("pre", { className: "k8s-helm-pre" }, d.notes || t(locale, "helm.noNotes")));
       } else {
         const revealBtn = h(
           "button",
@@ -16583,7 +16595,7 @@ ${h2.join(`
       if (activeDoc?.source) {
         root.appendChild(h("div", { className: "k8s-muted-text k8s-mono" }, `# Source: ${activeDoc.source}`));
       }
-      root.appendChild(renderHighlightedCode({ code: activeYaml || "# (empty output)", format: "yaml" }));
+      root.appendChild(renderHighlightedCode({ code: activeYaml || t(locale, "helm.emptyOutput"), format: "yaml" }));
       return root;
     }
     if (payload.kind === "inspect-chart") {
@@ -16702,7 +16714,7 @@ ${h2.join(`
         table.setRows(d.dependencies);
         root.appendChild(table.element);
       } else {
-        root.appendChild(h("pre", { className: "k8s-helm-pre" }, d.raw || "(no dependencies)"));
+        root.appendChild(h("pre", { className: "k8s-helm-pre" }, d.raw || t(locale, "helm.noDependencies")));
       }
       return root;
     }
@@ -16925,7 +16937,7 @@ ${d.raw}`));
       if (readOnlyMode) return;
       const revision = Number(revInput.value);
       if (!Number.isInteger(revision) || revision < 1) {
-        errEl.textContent = "Revision must be an integer >= 1.";
+        errEl.textContent = t(locale, "helm.invalidRevision");
         errEl.hidden = false;
         return;
       }
@@ -17077,6 +17089,7 @@ ${d.raw}`));
     const errEl = h("div", { className: "k8s-form-error", hidden: true, attrs: { role: "alert" } });
     const toolItems = [
       { id: "version", labelKey: "action.helmVersion" },
+      { id: "install", labelKey: "action.helmInstall", isWrite: true },
       { id: "lint", labelKey: "action.helmLint" },
       { id: "dependencies", labelKey: "action.helmDependencies" },
       { id: "fetch", labelKey: "action.helmFetch", isWrite: true },
@@ -17102,6 +17115,7 @@ ${d.raw}`));
             {
               type: "button",
               className: activeTool === item.id ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+              dataset: { helmTool: item.id },
               onClick: () => {
                 activeTool = item.id;
                 renderToolForm();
@@ -17118,7 +17132,7 @@ ${d.raw}`));
         formHost.appendChild(h("div", { className: "k8s-notice-box" }, t(locale, "helm.readOnlyBlocked")));
       }
       if (activeTool === "version") {
-        formHost.appendChild(h("p", { className: "k8s-modal-message" }, "Check the configured local Helm CLI version."));
+        formHost.appendChild(h("p", { className: "k8s-modal-message" }, t(locale, "helm.versionDesc")));
         runHandler = async () => {
           const res = await bridge.op({ op: "helm.version" });
           if (res.stale) return;
@@ -17129,6 +17143,54 @@ ${d.raw}`));
           }
           options.onResult({ kind: "version", data: res.response.data });
           modal.close();
+        };
+      } else if (activeTool === "install") {
+        const releaseInput = h("input", { type: "text", className: "k8s-input k8s-mono", placeholder: "my-release" });
+        const nsInput = h("input", { type: "text", className: "k8s-input k8s-mono", value: options.namespace || "default" });
+        const chartInput = h("input", {
+          type: "text",
+          className: "k8s-input k8s-mono",
+          value: options.prefill?.chartRef ?? "",
+          placeholder: "./my-chart or oci://registry/chart"
+        });
+        const verInput = h("input", { type: "text", className: "k8s-input k8s-mono", value: options.prefill?.version ?? "" });
+        const createNsCheck = h("input", { type: "checkbox" });
+        const valsArea = h("textarea", { className: "k8s-editor-textarea k8s-code-pane", rows: 4, dir: "ltr" });
+        formHost.append(
+          makeField(t(locale, "helm.releaseName"), releaseInput),
+          makeField(t(locale, "helm.namespace"), nsInput),
+          makeField(t(locale, "helm.chartRef"), chartInput),
+          makeField(t(locale, "helm.versionOptional"), verInput),
+          h("label", { className: "k8s-checkbox-label" }, createNsCheck, h("span", null, t(locale, "helm.createNamespace"))),
+          makeField(t(locale, "helm.valuesYaml"), valsArea)
+        );
+        runHandler = async () => {
+          const ctx = options.context ?? "";
+          const ns2 = nsInput.value.trim() || "default";
+          const res = await bridge.op({
+            op: "helm.release.install",
+            context: ctx,
+            namespace: ns2,
+            params: {
+              context: ctx,
+              namespace: ns2,
+              releaseName: releaseInput.value.trim(),
+              chartRef: chartInput.value.trim(),
+              version: verInput.value.trim() || void 0,
+              valuesYaml: valsArea.value || void 0,
+              createNamespace: createNsCheck.checked,
+              confirmed: true
+            }
+          });
+          if (res.stale) return;
+          if (!res.response.ok) {
+            errEl.textContent = res.response.error.message;
+            errEl.hidden = false;
+            return;
+          }
+          toasts.show({ message: res.response.data.message, tone: "success" });
+          modal.close();
+          options.onReleaseMutated?.();
         };
       } else if (activeTool === "lint") {
         const dirInput = h("input", { type: "text", className: "k8s-input k8s-mono", placeholder: "/path/to/chart" });
@@ -17520,6 +17582,16 @@ ${d.raw}`));
           this.portForwardsView.reset();
           this.eventsView.reset();
           this.watchesView.reset();
+          const kind = this.helmState.payload?.kind;
+          const isClusterBound = kind === "release-get" || kind === "dry-run" || kind === "minikube-status";
+          this.helmState = {
+            ...this.helmState,
+            valuesRevealed: false,
+            ...isClusterBound ? { payload: null, loading: false, error: null } : {}
+          };
+          if (this.activeTab === "helm") {
+            this.renderWorkspace();
+          }
         })
       );
     }
@@ -21045,12 +21117,15 @@ ${ctx.server}` : ctx.name,
         toasts: this.toasts,
         locale: this.getLocale(),
         readOnlyMode: this.readOnlyMode,
+        context: this.getActiveContext(),
+        namespace: this.getActiveNamespace(),
         initialTool,
         prefill,
         onResult: (payload) => {
           this.splitView.setActivePane("secondary");
           this.onShowHelmPayload(payload);
-        }
+        },
+        onReleaseMutated: () => this.onReleaseMutated?.()
       });
     }
     dispose() {

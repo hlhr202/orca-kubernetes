@@ -243,6 +243,16 @@ export class InspectorPane {
         this.portForwardsView.reset();
         this.eventsView.reset();
         this.watchesView.reset();
+        const kind = this.helmState.payload?.kind;
+        const isClusterBound = kind === 'release-get' || kind === 'dry-run' || kind === 'minikube-status';
+        this.helmState = {
+          ...this.helmState,
+          valuesRevealed: false,
+          ...(isClusterBound ? { payload: null, loading: false, error: null } : {}),
+        };
+        if (this.activeTab === 'helm') {
+          this.renderWorkspace();
+        }
       })
     );
   }

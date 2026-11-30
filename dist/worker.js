@@ -19840,6 +19840,17 @@ function truncateUtf8Text(text, maxBytes) {
   }
   return { text: `${slice}${suffix}`, truncated: true };
 }
+function assertJsonWithinIpcBudget(payload, maxBytes = MAX_RESPONSE_BYTES) {
+  const bytes = Buffer.byteLength(JSON.stringify(payload), "utf8");
+  if (bytes > maxBytes) {
+    throw new K8sTransportError(
+      "TOO_LARGE",
+      `Serialized response (${bytes} bytes) exceeded the ${Math.floor(maxBytes / 1024)} KiB IPC budget.`,
+      413
+    );
+  }
+  return bytes;
+}
 async function validateLocalPath(rawPath, options = {}) {
   const label = options.label ?? "path";
   const safeRaw = assertSafeCliArg(rawPath, label);
@@ -19900,6 +19911,9 @@ async function validateLocalPath(rawPath, options = {}) {
     exists: true
   };
 }
+function escapesBaseDir(rel) {
+  return rel === ".." || rel.startsWith(`..${path6.sep}`) || path6.isAbsolute(rel);
+}
 async function validatePathInsideBase(baseRealDir, relPath, options = {}) {
   const label = options.label ?? "relative path";
   const safeRel = assertSafeCliArg(relPath, label);
@@ -19908,18 +19922,18 @@ async function validatePathInsideBase(baseRealDir, relPath, options = {}) {
   }
   const joined = path6.resolve(baseRealDir, safeRel);
   const relativeCheck = path6.relative(baseRealDir, joined);
-  if (relativeCheck.startsWith("..") || path6.isAbsolute(relativeCheck)) {
+  if (escapesBaseDir(relativeCheck)) {
     throw new K8sTransportError("FORBIDDEN", `${label} escapes the chart directory.`, 403);
   }
   const validated = await validateLocalPath(joined, {
     mustExist: options.mustExist,
-    expectFile: options.mustExist,
+    expectFile: options.expectFile ?? options.mustExist,
     rejectSymlink: options.rejectSymlink ?? true,
     maxBytes: options.maxBytes,
     label
   });
   const realRel = path6.relative(baseRealDir, validated.realPath);
-  if (realRel.startsWith("..") || path6.isAbsolute(realRel)) {
+  if (escapesBaseDir(realRel)) {
     throw new K8sTransportError("FORBIDDEN", `${label} resolves outside the chart directory.`, 403);
   }
   return validated;
@@ -19988,12 +20002,16 @@ var HelmCliAdapter = class {
     const usesFileBackedMtls = Boolean(
       user && (user.clientCertificate || user.clientKey || user.clientCertificateData || user.clientKeyData)
     );
+    const usesBasicAuth = Boolean(user && user.username !== void 0 && user.password !== void 0);
+    const isolatedEmptyKubeconfig = path6.join(this.tempDir, "orca-k8s-no-kubeconfig");
     try {
       if (this.authResolver) {
         const resolved = await this.authResolver.resolveAuth(snapshot, safeContext, options.signal);
         for (const s of resolved.secretValues) {
           if (s) extraSecrets.push(s);
         }
+        const authHeader = resolved.headers.Authorization;
+        const isBasic = Boolean(authHeader && authHeader.startsWith("Basic "));
         if (resolved.cert && resolved.key) {
           if (snapshot.existingSources.length === 0) {
             throw new K8sTransportError(
@@ -20004,20 +20022,24 @@ var HelmCliAdapter = class {
           }
           childEnv.KUBECONFIG = snapshot.existingSources.join(path6.delimiter);
           finalArgs.push("--kube-context", safeContext);
+        } else if (isBasic) {
+          if (snapshot.existingSources.length === 0) {
+            throw new K8sTransportError(
+              "UNAVAILABLE",
+              "Basic authentication credentials are never written to temporary files; provide a file-backed kubeconfig for server-side Helm operations.",
+              503
+            );
+          }
+          childEnv.KUBECONFIG = snapshot.existingSources.join(path6.delimiter);
+          finalArgs.push("--kube-context", safeContext);
         } else {
+          childEnv.KUBECONFIG = isolatedEmptyKubeconfig;
           childEnv.HELM_KUBEAPISERVER = resolved.server;
-          const authHeader = resolved.headers.Authorization;
           if (authHeader && authHeader.startsWith("Bearer ")) {
             const token = authHeader.slice("Bearer ".length).trim();
             if (token) {
               childEnv.HELM_KUBETOKEN = token;
               extraSecrets.push(token);
-            }
-          } else if (authHeader && authHeader.startsWith("Basic ")) {
-            if (snapshot.existingSources.length > 0) {
-              delete childEnv.HELM_KUBEAPISERVER;
-              childEnv.KUBECONFIG = snapshot.existingSources.join(path6.delimiter);
-              finalArgs.push("--kube-context", safeContext);
             }
           }
           if (!resolved.rejectUnauthorized) {
@@ -20027,22 +20049,23 @@ var HelmCliAdapter = class {
             childEnv.HELM_KUBECAFILE = caPath;
           } else if (resolved.ca) {
             tempCaFile = path6.join(this.tempDir, `orca-helm-ca-${randomBytes6(12).toString("hex")}.crt`);
-            await writeFile(tempCaFile, resolved.ca, { mode: 384 });
+            await writeFile(tempCaFile, resolved.ca, { mode: 384, flag: "wx" });
             await chmod2(tempCaFile, 384);
             childEnv.HELM_KUBECAFILE = tempCaFile;
           }
         }
-      } else if (usesFileBackedMtls) {
+      } else if (usesFileBackedMtls || usesBasicAuth) {
         if (snapshot.existingSources.length === 0) {
           throw new K8sTransportError(
             "UNAVAILABLE",
-            "mTLS kubeconfig sources are required for server-side Helm commands.",
+            "File-backed kubeconfig sources are required for mTLS/Basic auth server-side Helm commands.",
             503
           );
         }
         childEnv.KUBECONFIG = snapshot.existingSources.join(path6.delimiter);
         finalArgs.push("--kube-context", safeContext);
       } else {
+        childEnv.KUBECONFIG = isolatedEmptyKubeconfig;
         childEnv.HELM_KUBEAPISERVER = cluster.server.replace(/\/+$/, "");
         if (user?.token) {
           childEnv.HELM_KUBETOKEN = user.token;
@@ -20217,6 +20240,26 @@ var MAX_CONVERT_DOCS = 16;
 var PARAMETER_NAME_RE = /^[a-zA-Z_][a-zA-Z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)*$/;
 var DEP_VERSION_RE = /^[A-Za-z0-9*^~>=<][A-Za-z0-9._+\-*^~>=<|\s,]{0,63}$/;
 var REPO_URL_RE = /^(?:https?:\/\/|oci:\/\/|file:\/\/)\S+$/i;
+function clampStringFieldToBudget(dto, field, maxBytes, markTruncated) {
+  const measure = (candidate) => Buffer.byteLength(JSON.stringify(candidate), "utf8");
+  if (measure(dto) <= maxBytes) {
+    return dto;
+  }
+  const original = String(dto[field] ?? "");
+  let cap = Math.max(512, maxBytes - 4096);
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    const truncatedVal = truncateUtf8Text(original, cap).text;
+    let candidate = { ...dto, [field]: truncatedVal };
+    if (markTruncated) candidate = markTruncated(candidate);
+    if (measure(candidate) <= maxBytes) {
+      return candidate;
+    }
+    cap = Math.max(128, Math.floor(cap * 0.72));
+  }
+  let fallback = { ...dto, [field]: "" };
+  if (markTruncated) fallback = markTruncated(fallback);
+  return fallback;
+}
 async function writeFileAtomic(targetRealPath, content) {
   const dir = path7.dirname(targetRealPath);
   const tmpName = `.orca-helm-${randomBytes7(8).toString("hex")}.tmp`;
@@ -20380,12 +20423,14 @@ var HelmChartService = class {
   writeGate;
   getHelmPath;
   homeDir;
+  maxIpcResponseBytes;
   constructor(options) {
     this.cliAdapter = options.cliAdapter;
     this.repoService = options.repoService;
     this.writeGate = options.writeGate;
     this.getHelmPath = options.getHelmPath;
     this.homeDir = options.homeDir;
+    this.maxIpcResponseBytes = options.maxIpcResponseBytes ?? MAX_RESPONSE_BYTES;
   }
   /* ------------------------------------------------------------------------ */
   /* 8 Inspection & Preview Commands                                          */
@@ -20415,12 +20460,17 @@ var HelmChartService = class {
       binaryPath: this.getHelmPath(),
       signal
     });
-    return {
-      chartRef,
-      version,
-      chartYaml: res.stdout,
-      truncated: res.truncated
-    };
+    return clampStringFieldToBudget(
+      {
+        chartRef,
+        version,
+        chartYaml: res.stdout,
+        truncated: res.truncated
+      },
+      "chartYaml",
+      this.maxIpcResponseBytes,
+      (d) => ({ ...d, truncated: true })
+    );
   }
   async fetchValues(params, signal) {
     const chartRef = assertSafeChartRef(params.chartRef);
@@ -20434,12 +20484,17 @@ var HelmChartService = class {
       binaryPath: this.getHelmPath(),
       signal
     });
-    return {
-      chartRef,
-      version,
-      valuesYaml: res.stdout,
-      truncated: res.truncated
-    };
+    return clampStringFieldToBudget(
+      {
+        chartRef,
+        version,
+        valuesYaml: res.stdout,
+        truncated: res.truncated
+      },
+      "valuesYaml",
+      this.maxIpcResponseBytes,
+      (d) => ({ ...d, truncated: true })
+    );
   }
   async dependencies(params, signal) {
     const chartTarget = await validateLocalPath(params.chartDir, {
@@ -20453,11 +20508,19 @@ var HelmChartService = class {
       binaryPath: this.getHelmPath(),
       signal
     });
-    return {
+    let dto = {
       chartDir: chartTarget.realPath,
       dependencies: parseDependencyTable(res.stdout),
       raw: res.stdout
     };
+    dto = clampStringFieldToBudget(dto, "raw", this.maxIpcResponseBytes);
+    while (dto.dependencies.length > 0 && Buffer.byteLength(JSON.stringify(dto), "utf8") > this.maxIpcResponseBytes) {
+      dto = {
+        ...dto,
+        dependencies: dto.dependencies.slice(0, Math.floor(dto.dependencies.length / 2))
+      };
+    }
+    return dto;
   }
   async template(params, signal) {
     const releaseName = assertSafeReleaseName(params.releaseName);
@@ -20477,10 +20540,15 @@ var HelmChartService = class {
       stdinText: valuesYaml && valuesYaml.trim().length > 0 ? valuesYaml : void 0,
       signal
     });
-    return {
-      yaml: res.stdout,
-      truncated: res.truncated
-    };
+    return clampStringFieldToBudget(
+      {
+        yaml: res.stdout,
+        truncated: res.truncated
+      },
+      "yaml",
+      this.maxIpcResponseBytes,
+      (d) => ({ ...d, truncated: true })
+    );
   }
   async templatePreview(params, signal) {
     const releaseName = assertSafeReleaseName(params.releaseName);
@@ -20491,25 +20559,32 @@ var HelmChartService = class {
     let documents = splitRenderedManifests(rendered.yaml);
     let rawYaml = rendered.yaml;
     let truncated = rendered.truncated;
-    const maxBudget = MAX_RESPONSE_BYTES - 16 * 1024;
+    const maxBudget = this.maxIpcResponseBytes;
     const measure = () => Buffer.byteLength(
       JSON.stringify({ releaseName, chartRef, version, namespace, documents, rawYaml, truncated }),
       "utf8"
     );
     if (measure() > maxBudget) {
       truncated = true;
-      const halfBudget = Math.floor(maxBudget / 2);
-      rawYaml = truncateUtf8Text(rawYaml, halfBudget).text;
-      while (documents.length > 1 && measure() > maxBudget) {
-        documents = documents.slice(0, documents.length - 1);
+      let rawCap = Math.max(512, Math.floor((maxBudget - 4096) * 0.45));
+      for (let attempt = 0; attempt < 16 && measure() > maxBudget; attempt += 1) {
+        rawYaml = truncateUtf8Text(rawYaml, rawCap).text;
+        while (documents.length > 1 && measure() > maxBudget) {
+          documents = documents.slice(0, Math.max(1, Math.floor(documents.length * 0.75)));
+        }
+        if (documents.length === 1 && measure() > maxBudget) {
+          documents = [
+            {
+              ...documents[0],
+              yaml: truncateUtf8Text(documents[0].yaml, Math.max(256, Math.floor(rawCap * 0.7))).text
+            }
+          ];
+        }
+        rawCap = Math.max(256, Math.floor(rawCap * 0.7));
       }
-      if (documents.length === 1 && measure() > maxBudget) {
-        documents = [
-          {
-            ...documents[0],
-            yaml: truncateUtf8Text(documents[0].yaml, Math.floor(maxBudget / 3)).text
-          }
-        ];
+      if (measure() > maxBudget) {
+        documents = [];
+        rawYaml = "";
       }
     }
     return {
@@ -20544,7 +20619,7 @@ var HelmChartService = class {
     const combined = [res.stdout.trim(), res.stderr.trim()].filter(Boolean).join("\n");
     const bounded = truncateUtf8Text(combined, MAX_CLI_OUTPUT_BYTES);
     const messages = parseLintOutput(bounded.text);
-    return {
+    let dto = {
       chartDir: chartTarget.realPath,
       passed: res.exitCode === 0,
       exitCode: res.exitCode,
@@ -20552,6 +20627,18 @@ var HelmChartService = class {
       output: bounded.text,
       truncated: res.truncated || bounded.truncated
     };
+    dto = clampStringFieldToBudget(dto, "output", this.maxIpcResponseBytes, (d) => ({
+      ...d,
+      truncated: true
+    }));
+    while (dto.messages.length > 0 && Buffer.byteLength(JSON.stringify(dto), "utf8") > this.maxIpcResponseBytes) {
+      dto = {
+        ...dto,
+        messages: dto.messages.slice(0, Math.floor(dto.messages.length / 2)),
+        truncated: true
+      };
+    }
+    return dto;
   }
   async dryRun(snapshot, params, signal) {
     const context = assertSafeCliArg(params.context, "context");
@@ -20571,15 +20658,20 @@ var HelmChartService = class {
       stdinText: valuesYaml && valuesYaml.trim().length > 0 ? valuesYaml : void 0,
       signal
     });
-    return {
-      context,
-      namespace,
-      releaseName,
-      chartRef,
-      version,
-      output: res.stdout || res.stderr,
-      truncated: res.truncated
-    };
+    return clampStringFieldToBudget(
+      {
+        context,
+        namespace,
+        releaseName,
+        chartRef,
+        version,
+        output: res.stdout || res.stderr,
+        truncated: res.truncated
+      },
+      "output",
+      this.maxIpcResponseBytes,
+      (d) => ({ ...d, truncated: true })
+    );
   }
   /* ------------------------------------------------------------------------ */
   /* 7 Authoring & Packaging Commands (Write-Gated + Path/Symlink Validated)  */
@@ -20612,15 +20704,20 @@ var HelmChartService = class {
           binaryPath: this.getHelmPath(),
           signal
         });
-        return {
-          action: "fetch",
-          ok: true,
-          target: chartRef,
-          path: dest.realPath,
-          output: res.stdout || res.stderr,
-          truncated: res.truncated,
-          message: `Fetched "${chartRef}" into ${dest.realPath}.`
-        };
+        return clampStringFieldToBudget(
+          {
+            action: "fetch",
+            ok: true,
+            target: chartRef,
+            path: dest.realPath,
+            output: res.stdout || res.stderr,
+            truncated: res.truncated,
+            message: `Fetched "${chartRef}" into ${dest.realPath}.`
+          },
+          "output",
+          this.maxIpcResponseBytes,
+          (d) => ({ ...d, truncated: true })
+        );
       }
     });
   }
@@ -20656,15 +20753,20 @@ var HelmChartService = class {
             signal
           }
         );
-        return {
-          action: "depUp",
-          ok: true,
-          target: chartDir.realPath,
-          path: chartDir.realPath,
-          output: res.stdout || res.stderr,
-          truncated: res.truncated,
-          message: `Updated Helm chart dependencies in ${chartDir.realPath}.`
-        };
+        return clampStringFieldToBudget(
+          {
+            action: "depUp",
+            ok: true,
+            target: chartDir.realPath,
+            path: chartDir.realPath,
+            output: res.stdout || res.stderr,
+            truncated: res.truncated,
+            message: `Updated Helm chart dependencies in ${chartDir.realPath}.`
+          },
+          "output",
+          this.maxIpcResponseBytes,
+          (d) => ({ ...d, truncated: true })
+        );
       }
     });
   }
@@ -20706,15 +20808,20 @@ var HelmChartService = class {
           binaryPath: this.getHelmPath(),
           signal
         });
-        return {
-          action: "create",
-          ok: true,
-          target: chartName,
-          path: targetPath,
-          output: res.stdout || res.stderr,
-          truncated: res.truncated,
-          message: `Created Helm chart "${chartName}" at ${targetPath}.`
-        };
+        return clampStringFieldToBudget(
+          {
+            action: "create",
+            ok: true,
+            target: chartName,
+            path: targetPath,
+            output: res.stdout || res.stderr,
+            truncated: res.truncated,
+            message: `Created Helm chart "${chartName}" at ${targetPath}.`
+          },
+          "output",
+          this.maxIpcResponseBytes,
+          (d) => ({ ...d, truncated: true })
+        );
       }
     });
   }
@@ -20761,15 +20868,20 @@ var HelmChartService = class {
           cwd: destRealPath,
           signal
         });
-        return {
-          action: "package",
-          ok: true,
-          target: chartDir.realPath,
-          path: destRealPath,
-          output: res.stdout || res.stderr,
-          truncated: res.truncated,
-          message: `Packaged Helm chart from ${chartDir.realPath}.`
-        };
+        return clampStringFieldToBudget(
+          {
+            action: "package",
+            ok: true,
+            target: chartDir.realPath,
+            path: destRealPath,
+            output: res.stdout || res.stderr,
+            truncated: res.truncated,
+            message: `Packaged Helm chart from ${chartDir.realPath}.`
+          },
+          "output",
+          this.maxIpcResponseBytes,
+          (d) => ({ ...d, truncated: true })
+        );
       }
     });
   }
@@ -20835,14 +20947,19 @@ var HelmChartService = class {
         };
         const serialized = (0, import_yaml6.stringify)(nextDoc, { lineWidth: 0 });
         await writeFileAtomic(chartYaml.realPath, serialized);
-        return {
-          action: "insertDependency",
-          ok: true,
-          target: `${name}@${version}`,
-          path: chartYaml.realPath,
-          output: serialized,
-          message: `Added dependency "${name}" (${version}) to ${chartYaml.realPath}.`
-        };
+        return clampStringFieldToBudget(
+          {
+            action: "insertDependency",
+            ok: true,
+            target: `${name}@${version}`,
+            path: chartYaml.realPath,
+            output: serialized,
+            message: `Added dependency "${name}" (${version}) to ${chartYaml.realPath}.`
+          },
+          "output",
+          this.maxIpcResponseBytes,
+          (d) => ({ ...d, truncated: true })
+        );
       }
     });
   }
@@ -20953,11 +21070,13 @@ var HelmChartService = class {
     };
     if (!params.writeFile) {
       const { templateYaml, replacements } = await performTransform();
-      return {
+      const result = {
         templateYaml,
         replacements,
         message: `Converted YAML into Helm template (${replacements} template expression(s)).`
       };
+      assertJsonWithinIpcBudget(result, this.maxIpcResponseBytes);
+      return result;
     }
     const rawChartDir = assertSafeCliArg(params.chartDir ?? "", "chartDir");
     const templateName = assertSafeTemplateFileName(params.templateName ?? "template.yaml");
@@ -20997,17 +21116,20 @@ var HelmChartService = class {
           path7.join("templates", templateName),
           {
             mustExist: false,
+            expectFile: true,
             rejectSymlink: true,
             label: "template file"
           }
         );
-        await writeFileAtomic(outTarget.realPath, templateYaml);
-        return {
+        const result = {
           templateYaml,
           replacements,
           writtenPath: outTarget.realPath,
           message: `Wrote Helm template (${replacements} replacements) to ${outTarget.realPath}.`
         };
+        assertJsonWithinIpcBudget(result, this.maxIpcResponseBytes);
+        await writeFileAtomic(outTarget.realPath, templateYaml);
+        return result;
       }
     });
   }
@@ -21120,13 +21242,15 @@ var HelmChartService = class {
     };
     if (!params.writeFile) {
       const { templateYaml, valuesYaml } = runTransform();
-      return {
+      const result = {
         templateYaml,
         valuesYaml,
         propertyPath,
         parameterName,
         message: `Parameterised "${propertyPath}" as {{ .Values.${parameterName} }}.`
       };
+      assertJsonWithinIpcBudget(result, this.maxIpcResponseBytes);
+      return result;
     }
     const rawChartDir = assertSafeCliArg(params.chartDir ?? "", "chartDir");
     const rawRelPath = assertSafeCliArg(params.templateRelPath ?? "", "templateRelPath");
@@ -21148,12 +21272,14 @@ var HelmChartService = class {
         });
         const templateFile = await validatePathInsideBase(chartDir.realPath, rawRelPath, {
           mustExist: false,
+          expectFile: true,
           rejectSymlink: true,
           maxBytes: MAX_LOCAL_YAML_BYTES,
           label: "templateRelPath"
         });
         const valuesFile = await validatePathInsideBase(chartDir.realPath, "values.yaml", {
           mustExist: false,
+          expectFile: true,
           rejectSymlink: true,
           maxBytes: MAX_LOCAL_YAML_BYTES,
           label: "values.yaml"
@@ -21163,9 +21289,7 @@ var HelmChartService = class {
           diskValuesText = await readFile5(valuesFile.realPath, "utf8");
         }
         const { templateYaml, valuesYaml } = runTransform(diskValuesText);
-        await writeFileAtomic(templateFile.realPath, templateYaml);
-        await writeFileAtomic(valuesFile.realPath, valuesYaml);
-        return {
+        const result = {
           templateYaml,
           valuesYaml,
           propertyPath,
@@ -21174,6 +21298,10 @@ var HelmChartService = class {
           writtenValuesPath: valuesFile.realPath,
           message: `Parameterised "${propertyPath}" -> {{ .Values.${parameterName} }} and updated ${templateFile.realPath} & ${valuesFile.realPath}.`
         };
+        assertJsonWithinIpcBudget(result, this.maxIpcResponseBytes);
+        await writeFileAtomic(templateFile.realPath, templateYaml);
+        await writeFileAtomic(valuesFile.realPath, valuesYaml);
+        return result;
       }
     });
   }
@@ -21711,33 +21839,50 @@ function fitReleaseDetailToIpcBudget(detail, maxBytes) {
   if (measure(detail) <= maxBytes) {
     return detail;
   }
-  const safeBodyBudget = Math.max(4096, maxBytes - 8192);
-  const manifestCap = Math.floor(safeBodyBudget * 0.55);
-  const valuesCap = Math.floor(safeBodyBudget * 0.3);
-  const notesCap = Math.floor(safeBodyBudget * 0.15);
-  const boundedManifest = truncateUtf8Text(detail.manifest, manifestCap);
-  const boundedValues = truncateUtf8Text(detail.valuesYaml, valuesCap);
-  const boundedNotes = truncateUtf8Text(detail.notes, notesCap);
-  const candidate = {
-    ...detail,
-    manifest: boundedManifest.text,
-    valuesYaml: boundedValues.text,
-    notes: boundedNotes.text,
-    truncated: true
-  };
-  if (measure(candidate) <= maxBytes) {
-    return candidate;
+  let safeBodyBudget = Math.max(2048, maxBytes - 8192);
+  let candidate = { ...detail, truncated: true };
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    const manifestCap = Math.max(256, Math.floor(safeBodyBudget * 0.55));
+    const valuesCap = Math.max(256, Math.floor(safeBodyBudget * 0.3));
+    const notesCap = Math.max(128, Math.floor(safeBodyBudget * 0.15));
+    candidate = {
+      ...detail,
+      manifest: truncateUtf8Text(detail.manifest, manifestCap).text,
+      valuesYaml: truncateUtf8Text(detail.valuesYaml, valuesCap).text,
+      notes: truncateUtf8Text(detail.notes, notesCap).text,
+      truncated: true
+    };
+    if (measure(candidate) <= maxBytes) {
+      return candidate;
+    }
+    safeBodyBudget = Math.max(512, Math.floor(safeBodyBudget * 0.72));
   }
-  const tightManifest = truncateUtf8Text(candidate.manifest, Math.floor(manifestCap * 0.5));
-  const tightValues = truncateUtf8Text(candidate.valuesYaml, Math.floor(valuesCap * 0.5));
-  const tightNotes = truncateUtf8Text(candidate.notes, Math.floor(notesCap * 0.5));
   return {
-    ...candidate,
-    manifest: tightManifest.text,
-    valuesYaml: tightValues.text,
-    notes: tightNotes.text,
+    ...detail,
+    manifest: "",
+    valuesYaml: "",
+    notes: "",
     truncated: true
   };
+}
+function fitMutationOutputToIpcBudget(result, maxBytes) {
+  const measure = (candidate) => Buffer.byteLength(JSON.stringify(candidate), "utf8");
+  if (measure(result) <= maxBytes) {
+    return result;
+  }
+  let cap = Math.max(1024, maxBytes - 4096);
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const candidate = {
+      ...result,
+      output: truncateUtf8Text(result.output, cap).text,
+      truncated: true
+    };
+    if (measure(candidate) <= maxBytes) {
+      return candidate;
+    }
+    cap = Math.max(256, Math.floor(cap * 0.7));
+  }
+  return { ...result, output: "", truncated: true };
 }
 var HelmReleaseService = class {
   transport;
@@ -21835,14 +21980,17 @@ var HelmReleaseService = class {
           stdinText: hasValues ? params.valuesYaml : void 0,
           signal
         });
-        return {
-          action: "install",
-          ok: true,
-          target: `${namespace}/${releaseName}`,
-          output: res.stdout || res.stderr,
-          truncated: res.truncated,
-          message: `Installed Helm release "${releaseName}" in namespace "${namespace}".`
-        };
+        return fitMutationOutputToIpcBudget(
+          {
+            action: "install",
+            ok: true,
+            target: `${namespace}/${releaseName}`,
+            output: res.stdout || res.stderr,
+            truncated: res.truncated,
+            message: `Installed Helm release "${releaseName}" in namespace "${namespace}".`
+          },
+          this.maxIpcResponseBytes
+        );
       }
     });
   }
@@ -21874,14 +22022,17 @@ var HelmReleaseService = class {
           binaryPath: this.getHelmPath(),
           signal
         });
-        return {
-          action: "rollback",
-          ok: true,
-          target: `${namespace}/${releaseName}`,
-          output: res.stdout || res.stderr,
-          truncated: res.truncated,
-          message: `Rolled back Helm release "${releaseName}" in "${namespace}" to revision ${revision}.`
-        };
+        return fitMutationOutputToIpcBudget(
+          {
+            action: "rollback",
+            ok: true,
+            target: `${namespace}/${releaseName}`,
+            output: res.stdout || res.stderr,
+            truncated: res.truncated,
+            message: `Rolled back Helm release "${releaseName}" in "${namespace}" to revision ${revision}.`
+          },
+          this.maxIpcResponseBytes
+        );
       }
     });
   }
@@ -21912,14 +22063,17 @@ var HelmReleaseService = class {
           binaryPath: this.getHelmPath(),
           signal
         });
-        return {
-          action: "uninstall",
-          ok: true,
-          target: `${namespace}/${releaseName}`,
-          output: res.stdout || res.stderr,
-          truncated: res.truncated,
-          message: `Uninstalled Helm release "${releaseName}" from namespace "${namespace}".`
-        };
+        return fitMutationOutputToIpcBudget(
+          {
+            action: "uninstall",
+            ok: true,
+            target: `${namespace}/${releaseName}`,
+            output: res.stdout || res.stderr,
+            truncated: res.truncated,
+            message: `Uninstalled Helm release "${releaseName}" from namespace "${namespace}".`
+          },
+          this.maxIpcResponseBytes
+        );
       }
     });
   }
@@ -21986,6 +22140,38 @@ function fitNodesToBudget(nodes, warning, maxBytes) {
     }
   }
   return { nodes: nodes.slice(0, best), warning: truncWarning };
+}
+function fitReposListResponseToBudget(response, maxBytes) {
+  const measure = (candidate) => Buffer.byteLength(JSON.stringify(candidate), "utf8");
+  if (measure(response) <= maxBytes) {
+    return response;
+  }
+  const truncWarning = `Helm Repos list truncated to stay within the ${Math.floor(maxBytes / 1024)} KiB IPC budget.`;
+  const baseWarnings = response.warnings.includes(truncWarning) ? response.warnings : [...response.warnings, truncWarning];
+  let low = 0;
+  let high = Math.min(response.repos.length, response.nodes.length);
+  let best = 0;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const candidate = {
+      ...response,
+      repos: response.repos.slice(0, mid),
+      nodes: response.nodes.slice(0, mid),
+      warnings: baseWarnings
+    };
+    if (measure(candidate) <= maxBytes) {
+      best = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return {
+    ...response,
+    repos: response.repos.slice(0, best),
+    nodes: response.nodes.slice(0, best),
+    warnings: baseWarnings
+  };
 }
 var HelmRepoService = class {
   cliAdapter;
@@ -22080,12 +22266,15 @@ var HelmRepoService = class {
     }
     const nodes = this.buildRepoRootNodes(repos);
     const activeCacheDir = this.isolatedCachePopulated ? this.isolatedCacheDir : this.getReadOnlyCacheDir();
-    return {
-      repos,
-      cacheDir: activeCacheDir,
-      warnings,
-      nodes
-    };
+    return fitReposListResponseToBudget(
+      {
+        repos,
+        cacheDir: activeCacheDir,
+        warnings,
+        nodes
+      },
+      this.maxIpcResponseBytes
+    );
   }
   async getChildren(req) {
     if (req.nodeKind === "root") {
@@ -22270,14 +22459,25 @@ var HelmRepoService = class {
     );
     this.isolatedCachePopulated = true;
     const listed = await this.listRepos();
-    return {
+    let output = res.stdout.trim() || res.stderr.trim();
+    const buildRefresh = (reposList, nodesList, outText, warns) => ({
       refreshed: true,
       cacheDir: this.isolatedCacheDir,
-      repos: listed.repos,
-      nodes: listed.nodes,
-      output: res.stdout.trim() || res.stderr.trim(),
-      warnings: listed.warnings.length > 0 ? listed.warnings : void 0
-    };
+      repos: reposList,
+      nodes: nodesList,
+      output: outText,
+      warnings: warns.length > 0 ? warns : void 0
+    });
+    let candidate = buildRefresh(listed.repos, listed.nodes, output, listed.warnings);
+    if (Buffer.byteLength(JSON.stringify(candidate), "utf8") > this.maxIpcResponseBytes) {
+      output = truncateUtf8Text(output, Math.min(32 * 1024, Math.floor(this.maxIpcResponseBytes / 4))).text;
+      const fitted = fitReposListResponseToBudget(
+        listed,
+        Math.max(8 * 1024, this.maxIpcResponseBytes - Buffer.byteLength(output, "utf8") - 4096)
+      );
+      candidate = buildRefresh(fitted.repos, fitted.nodes, output, fitted.warnings);
+    }
+    return candidate;
   }
   buildRepoRootNodes(repos) {
     return repos.map((repo) => ({
@@ -22375,10 +22575,15 @@ ${repo.warning ?? "Index file missing"}`,
     for (const item of parsed.repositories) {
       if (!isRecord2(item)) continue;
       const name = typeof item.name === "string" ? item.name.trim() : "";
-      const url = typeof item.url === "string" ? item.url.trim() : "";
-      if (!name || !url || seen.has(name)) continue;
+      const rawUrl = typeof item.url === "string" ? item.url.trim() : "";
+      if (!name || !rawUrl) continue;
+      if (!REPO_NAME_RE.test(name)) {
+        warnings.push(`Skipped Helm repository with invalid name "${name.slice(0, 64)}".`);
+        continue;
+      }
+      if (seen.has(name)) continue;
       seen.add(name);
-      entries.push({ name, url });
+      entries.push({ name, url: redactUrl(rawUrl) });
     }
     entries.sort((a, b) => a.name.localeCompare(b.name));
     return { entries, warnings };

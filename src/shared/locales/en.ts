@@ -468,6 +468,12 @@ export const EN_MESSAGES = {
   'helm.lintPassed': 'Lint Passed (exit 0)',
   'helm.lintFailed': 'Lint Failed (exit {0})',
   'helm.readOnlyBlocked': 'Read-Only Mode is active. Write operations are disabled.',
+  'helm.noNotes': '(no release notes)',
+  'helm.emptyManifest': '# (empty manifest)',
+  'helm.emptyOutput': '# (empty output)',
+  'helm.noDependencies': '(no dependencies)',
+  'helm.invalidRevision': 'Revision must be an integer >= 1.',
+  'helm.versionDesc': 'Check the configured local Helm CLI version.',
 
   'minikube.statusTitle': 'Minikube Status ({0})',
   'minikube.startTitle': 'Start Minikube "{0}"?',

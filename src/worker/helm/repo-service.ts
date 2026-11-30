@@ -16,8 +16,13 @@ import type {
 import type { ExplorerNodeDto } from '../../shared/tree-types.ts';
 import { K8sTransportError } from '../k8s/transport.ts';
 import { isRecord } from '../k8s/tree-projection.ts';
-import { redactErrorMessage } from '../security/redact.ts';
-import { assertSafeRepoName, type HelmCliAdapter } from './cli-adapter.ts';
+import { redactErrorMessage, redactUrl } from '../security/redact.ts';
+import {
+  REPO_NAME_RE,
+  assertSafeRepoName,
+  truncateUtf8Text,
+  type HelmCliAdapter,
+} from './cli-adapter.ts';
 
 export const MAX_REPO_CONFIG_BYTES = 1024 * 1024;
 export const MAX_REPO_INDEX_BYTES = 8 * 1024 * 1024;
@@ -124,6 +129,48 @@ function fitNodesToBudget(
     }
   }
   return { nodes: nodes.slice(0, best), warning: truncWarning };
+}
+
+function fitReposListResponseToBudget(
+  response: HelmReposListResponse,
+  maxBytes: number
+): HelmReposListResponse {
+  const measure = (candidate: HelmReposListResponse): number =>
+    Buffer.byteLength(JSON.stringify(candidate), 'utf8');
+
+  if (measure(response) <= maxBytes) {
+    return response;
+  }
+
+  const truncWarning = `Helm Repos list truncated to stay within the ${Math.floor(maxBytes / 1024)} KiB IPC budget.`;
+  const baseWarnings = response.warnings.includes(truncWarning)
+    ? response.warnings
+    : [...response.warnings, truncWarning];
+
+  let low = 0;
+  let high = Math.min(response.repos.length, response.nodes.length);
+  let best = 0;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const candidate: HelmReposListResponse = {
+      ...response,
+      repos: response.repos.slice(0, mid),
+      nodes: response.nodes.slice(0, mid),
+      warnings: baseWarnings,
+    };
+    if (measure(candidate) <= maxBytes) {
+      best = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return {
+    ...response,
+    repos: response.repos.slice(0, best),
+    nodes: response.nodes.slice(0, best),
+    warnings: baseWarnings,
+  };
 }
 
 /**
@@ -246,12 +293,15 @@ export class HelmRepoService {
       ? this.isolatedCacheDir
       : this.getReadOnlyCacheDir();
 
-    return {
-      repos,
-      cacheDir: activeCacheDir,
-      warnings,
-      nodes,
-    };
+    return fitReposListResponseToBudget(
+      {
+        repos,
+        cacheDir: activeCacheDir,
+        warnings,
+        nodes,
+      },
+      this.maxIpcResponseBytes
+    );
   }
 
   public async getChildren(req: HelmReposChildrenRequest): Promise<HelmReposChildrenResponse> {
@@ -455,15 +505,31 @@ export class HelmRepoService {
 
     this.isolatedCachePopulated = true;
     const listed = await this.listRepos();
-
-    return {
+    let output = res.stdout.trim() || res.stderr.trim();
+    const buildRefresh = (
+      reposList: HelmRepoSummary[],
+      nodesList: ExplorerNodeDto[],
+      outText: string,
+      warns: string[]
+    ): HelmReposRefreshResponse => ({
       refreshed: true,
       cacheDir: this.isolatedCacheDir,
-      repos: listed.repos,
-      nodes: listed.nodes,
-      output: res.stdout.trim() || res.stderr.trim(),
-      warnings: listed.warnings.length > 0 ? listed.warnings : undefined,
-    };
+      repos: reposList,
+      nodes: nodesList,
+      output: outText,
+      warnings: warns.length > 0 ? warns : undefined,
+    });
+
+    let candidate = buildRefresh(listed.repos, listed.nodes, output, listed.warnings);
+    if (Buffer.byteLength(JSON.stringify(candidate), 'utf8') > this.maxIpcResponseBytes) {
+      output = truncateUtf8Text(output, Math.min(32 * 1024, Math.floor(this.maxIpcResponseBytes / 4))).text;
+      const fitted = fitReposListResponseToBudget(
+        listed,
+        Math.max(8 * 1024, this.maxIpcResponseBytes - Buffer.byteLength(output, 'utf8') - 4096)
+      );
+      candidate = buildRefresh(fitted.repos, fitted.nodes, output, fitted.warnings);
+    }
+    return candidate;
   }
 
   private buildRepoRootNodes(repos: HelmRepoSummary[]): ExplorerNodeDto[] {
@@ -579,11 +645,16 @@ export class HelmRepoService {
     for (const item of parsed.repositories) {
       if (!isRecord(item)) continue;
       const name = typeof item.name === 'string' ? item.name.trim() : '';
-      const url = typeof item.url === 'string' ? item.url.trim() : '';
-      if (!name || !url || seen.has(name)) continue;
-      // Intentionally ignore username/password/certFile/keyFile/caFile so zero repo secrets ever surface!
+      const rawUrl = typeof item.url === 'string' ? item.url.trim() : '';
+      if (!name || !rawUrl) continue;
+      if (!REPO_NAME_RE.test(name)) {
+        warnings.push(`Skipped Helm repository with invalid name "${name.slice(0, 64)}".`);
+        continue;
+      }
+      if (seen.has(name)) continue;
+      // Intentionally ignore username/password/certFile/keyFile/caFile and redact embedded URL credentials!
       seen.add(name);
-      entries.push({ name, url });
+      entries.push({ name, url: redactUrl(rawUrl) });
     }
 
     entries.sort((a, b) => a.name.localeCompare(b.name));
