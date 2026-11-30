@@ -1,24 +1,35 @@
 # Orca Kubernetes
 
-A full-featured **Kubernetes & Helm extension for [Orca](https://github.com/stablyai/orca)** (`>=1.4.274`, Manifest v2, Host API `1.10`), migrated from [OpenChamber Kubernetes](https://github.com/hlhr202/Openchamber-Kubernetes) and modeled after the **VS Code Kubernetes (`1.4.1`)** resource tree and operational workflow. Browse clusters through a compact, hierarchical node tree, inspect and diff YAML manifests, stream Pod logs and Watch events, open interactive container terminals and port forwards, and manage Helm repositories and releases directly from Orca's right sidebar—styled natively with your active Orca theme, editor typography, and locale.
+A full-featured **Kubernetes & Helm extension for [Orca](https://github.com/stablyai/orca)** (`>=1.4.274`, Manifest v2, Host API `1.10`), modeled after the **VS Code Kubernetes (`1.4.1`)** resource tree and operational workflow. Browse clusters through a compact hierarchical node tree, inspect and diff YAML manifests, stream Pod logs and Watch events, open interactive container terminals and loopback port forwards, and manage Helm repositories and releases directly from Orca's right sidebar—styled natively with your active Orca theme, editor typography, and locale.
 
-> **Project Status**: **Release v1.0.0** — All **63 / 63** in-scope VS Code Kubernetes `1.4.1` commands implemented and verified across Phases 0–6 (see [docs/roadmap.md](./docs/roadmap.md) and [docs/rules.md](./docs/rules.md)).
+## Previews
+
+![Orca Kubernetes Dark — Explorer Tree & YAML Manifest](images/dark-explorer-yaml.png)
+![Orca Kubernetes Dark — Live Streaming Pod Logs](images/dark-logs.png)
+![Orca Kubernetes Light — Helm Repos & Structured Describe](images/light-describe.png)
+![Orca Kubernetes Light — Side-by-Side YAML Hunk Diff](images/light-diff.png)
 
 ## Highlights
 
-- **VS Code Kubernetes `1.4.1` Resource Tree**: Compact single-line hierarchical explorer for both **`Clusters`** (`Namespaces`, `Nodes`, `Workloads`, `Network`, `Storage`, `Configuration`, `Custom Resources`, `Helm Releases`) and **`Helm Repos`** (`Repository → Chart → Version`) with lazy on-demand expansion, theme-adaptive type icons, semantic workload status indicators, and full keyboard navigation (`role="tree"`, roving `tabindex`).
-- **Direct Kubernetes API + Safe CLI Integration**: Runs a self-contained zero-`node_modules` Node.js `trusted-worker` for direct HTTPS/TLS/mTLS Kubernetes API access with `PartialObjectMetadataList` negotiation, bounded single-flight caching, and fixed-argument `kubectl` / `helm` / `minikube` adapters—never executing shell strings or auto-installing host tools.
-- **Zero Separate Login**: Reuses your existing local kubeconfig (`settings.kubeconfigPath` → `$KUBECONFIG` → `~/.kube/config`) with lazy on-demand credential resolution (mTLS, bearer token, tokenFile, basic auth, and bounded non-interactive `ExecCredential`), multi-context browsing, `readOnlyMode` safety lock, UID/`resourceVersion` freshness checks, and three-layer secret redaction.
-- **Complete Troubleshooting, Operations & Helm Parity (`63 / 63` Commands)**:
-  - **Inspection & Live Observation**: YAML/JSON `Load` (UID-pinned refresh), `Get`, `Describe` (API + optional `kubectl`), `Explain`, `Cluster Info`, ConfigMap/Secret on-demand key inspection, Pod/Job `Logs` (`Follow` + search + `files.saveAs` export), Namespace `Events`, and bounded Live `Watch` streams.
-  - **Safe Resource & Kubeconfig Mutations**: Live vs. Editing Draft separation (`Save Draft ≠ Apply`), unified & side-by-side LCS hunk `Diff`, `Apply` / `Create` / `Delete` / `Delete Now` (`gracePeriodSeconds=0`), multi-document YAML operations (with chunked >60 KiB IPC staging), `Scale`, `Expose`, `Run CronJob Now`, `Add Key` / `Delete Key`, and atomic locked `Set Kubeconfig` / `Use Context` / `Use Namespace` / `Delete Context` / `Delete Namespace` / `Merge` / `Save Kubeconfig`.
-  - **Live Sessions**: Interactive **Container Terminal** (`@xterm/xterm` over Kubernetes `v4/v5.channel.k8s.io` WebSocket with reattach persistence), non-interactive **Exec**, loopback-only **Port Forwarding** (`Pod` / `Service` / `Deployment` with explicit backend Pod selection), and **Kubernetes Dashboard** loopback proxy.
-  - **Helm & Minikube**: Read-only `Helm Repos` explorer with isolated cache refresh, all 15 Helm chart inspection/rendering/authoring commands, `Helm Releases` lifecycle (`Get`, `Install`, `Rollback`, `Uninstall` with isolated credential injection), and context-scoped `Minikube` (`Start`, `Stop`, `Status`).
-- **Native Orca Look & Feel + 15 Locales & RTL**: Built exclusively on Orca's 22 `--orca-*` theme tokens (zero hardcoded hex colors) with live Light/Dark switching, `editor.readTypography` sync, responsive `@container` right-sidebar layouts (`<560px` narrow / `560–959px` split / `≥960px` wide with adjustable splitter), inline theme-colored Kubernetes sidebar icon, live **Status Bar** summary, **Command Palette** actions, `files.saveAs` exports, `shell.openExternal`, and **15 locales** (`en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `de`, `es`, `fr`, `pt-BR`, `nl`, `pl`, `tr`, `uk`, `ar`, `he`) with live zero-query locale switching and full RTL (`ar`/`he`) layout mirroring + LTR code/YAML/logs/terminal isolation.
+- **VS Code Kubernetes `1.4.1` Explorer Tree (`Clusters` & `Helm Repos`)**: Compact single-line hierarchical explorer with lazy on-demand expansion, theme-adaptive type icons, semantic workload status indicators, edge-flipping context menus, and full keyboard accessibility (`role="tree"`, roving `tabindex`).
+- **Direct Kubernetes API + Safe CLI Integration**: Self-contained zero-`node_modules` Node.js `trusted-worker` for direct HTTPS/TLS/mTLS Kubernetes API access with `PartialObjectMetadataList` negotiation, bounded single-flight caching, and fixed-argument `kubectl` / `helm` / `minikube` adapters—never executing shell strings or auto-installing host binaries.
+- **Zero Separate Login & Defense-in-Depth**: Reuses your existing local kubeconfig (`kubeconfigPath` setting → `$KUBECONFIG` → `~/.kube/config`) with lazy on-demand credential resolution (mTLS, bearer token, `tokenFile`, basic auth, and bounded non-interactive `ExecCredential`), multi-context browsing, `readOnlyMode` safety lock, UID/`resourceVersion` freshness checks, and three-layer secret redaction.
+- **Native Orca Look & Feel + 15 Locales & RTL**: Built exclusively on Orca's 22 `--orca-*` theme tokens (zero hardcoded hex colors) with live Light/Dark switching, `editor.readTypography` sync, responsive `@container` layouts with an adjustable splitter, inline theme-colored Kubernetes sidebar icon, live **Status Bar** summary, **Command Palette** actions, `files.saveAs` exports, `shell.openExternal`, and **15 locales** (`en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `de`, `es`, `fr`, `pt-BR`, `nl`, `pl`, `tr`, `uk`, `ar`, `he`) with live zero-query locale switching and full RTL (`ar`/`he`) layout mirroring.
 
-## Explorer Node Tree (`Clusters` & `Helm Repos`)
+## Command Coverage (`63 / 63` In-Scope VS Code Kubernetes `1.4.1` Commands)
 
-Modeled after **VS Code Kubernetes `1.4.1`**, contexts and Helm repositories appear directly under their view heading without redundant root nodes. Explorer headings (`Clusters`, `Helm Repos`) and the 8 cluster group names stay in English across all 15 locales:
+| Area | Commands | Capabilities |
+| --- | :---: | --- |
+| **Explorer & Navigation** | **3** | `Clusters` 8-group tree (`Namespaces`, `Nodes`, `Workloads`, `Network`, `Storage`, `Configuration`, `Custom Resources`, `Helm Releases`), `Refresh Explorer`, `Refresh Branch`, `Collapse All`, `Copy Name`, `Show Info` |
+| **Inspection, Logs, Events & Watch** | **12** | `Load` (YAML/JSON + UID-pinned refresh), `Get`, `Describe` & `Describe Refresh` (API + optional `kubectl`), `Load ConfigMap / Secret Key` (masked toggle + binary/decode states), Pod/Job `Logs` & `Follow` (`150ms` coalesced batches, search, export), `Show Events` & `Follow Events`, `Explain` (OpenAPI + `kubectl` fallback), `Cluster Info`, `Add Watch` & `Delete Watch` |
+| **Editing, Diff, Workloads & Kubeconfig** | **20** | Live vs. Draft separation (`Save Draft ≠ Apply`), unified & side-by-side LCS hunk `Diff`, `Apply`, `Create`, `Delete`, `Delete Now` (`gracePeriodSeconds=0`), multi-doc `Apply File` / `Create File` / `Delete File` (chunked >60 KiB IPC staging), `Scale`, `Expose`, `Run CronJob Now`, `Add Key` / `Delete Key`, atomic locked `Use Context`, `Delete Context` (shared-ref check), `Use Namespace`, `Set Kubeconfig`, `Merge into Kubeconfig`, `Save Kubeconfig` |
+| **Terminal, Exec, Port Forward & Dashboard** | **5** | Interactive Container `Terminal` (`@xterm/xterm` over Kubernetes `v4`/`v5.channel.k8s.io` WebSocket with panel reattach), fixed-argv `Exec` (stdout/stderr/exitCode), loopback-only `Port Forward` (`Pod`/`Service`/`Deployment` with explicit Pod picker), `Show Port Forward Sessions`, hardened `Dashboard` loopback proxy |
+| **Helm & Minikube** | **23** | `Helm Repos` tree & isolated-cache `Refresh Helm Repos`, `Helm Get` / `Install` / `Rollback` / `Uninstall` (env-isolated credentials), `Version`, `Inspect Chart`, `Fetch Values`, `Dependencies`, `Fetch`, `Template`, `Template Preview`, `Lint`, `Dry Run`, `Dep Up`, `Create`, `Package`, `Insert Dependency`, `Convert to Template`, `Parameterise`, context-scoped `Minikube Start` / `Stop` / `Status` |
+| **Total** | **63** | **100% of in-scope v1 operational & troubleshooting commands** |
+
+## Explorer Hierarchy (`Clusters` & `Helm Repos`)
+
+Contexts and Helm repositories appear directly under their view heading without redundant root nodes. View headings (`Clusters`, `Helm Repos`) and the 8 cluster group names stay in English across all 15 locales:
 
 ```text
 Clusters
@@ -58,36 +69,36 @@ Helm Repos
         └── <version (description & appVersion in tooltip)>
 ```
 
-## Architecture at a Glance
-
-- **Isolated HTML Panel (`dist/panel.html`, `dist/panel.js`, `dist/panel.css`)**: Zero external network access (Orca session CSP); renders the resource trees, manifest/diff/logs/describe/events/Helm panes, and `xterm.js` container terminal purely via typed `window.orca.plugin.request` and coalesced `orca.panels.post` streams.
-- **Trusted Worker (`dist/worker.js`)**: Prebuilt self-contained zero-runtime-`node_modules` Node.js ESM bundle executing Kubernetes HTTPS/WebSocket/Watch connections, loopback port-forward & Dashboard proxies, kubeconfig/RBAC/write safety gates, and bounded CLI adapters.
-- **Minimal Capabilities**: `storage:own` (non-sensitive UI preferences), `settings:own` (plugin settings), and `notifications:show` (optional workload failure alerts).
-
 ## Prerequisites
 
 - **Orca `>=1.4.274`** (Manifest v2, Host API `1.10`).
 - A valid local **kubeconfig** accessible to your desktop OS user (and any external `ExecCredential` plugin configured by your cluster).
-- Optional local CLIs on `PATH` (or configured in plugin Settings): **`kubectl`** (optional `describe`/`explain` adapters), **`helm`** (Helm chart inspection/authoring and release lifecycle), and **`minikube`** (Minikube context controls). The extension never downloads or installs host binaries.
+- Optional local CLIs on `PATH` (or configured in plugin Settings): **`kubectl`** (optional `describe`/`explain` fallback), **`helm`** (Helm chart authoring & release operations), and **`minikube`** (Minikube context controls). The extension never downloads or installs host binaries.
 
 ## Installation
 
 ### From Orca Community Plugins / Git URL
 
 1. Open **Orca → Settings → Plugins**.
-2. Choose **Add plugin → From Git URL…** and enter:
+2. Search for **Kubernetes** in the catalog, or choose **Add plugin → From Git URL…** and enter:
    `https://github.com/hlhr202/orca-kubernetes`
-3. Approve the plugin permissions (`storage:own`, `settings:own`, `notifications:show`) when prompted and open **Kubernetes** from Orca's right sidebar.
+3. Approve the minimal plugin permissions (`storage:own`, `settings:own`, `notifications:show`) when prompted and open **Kubernetes** from Orca's right sidebar.
 
 ### From a Local Folder
 
 1. Open **Orca → Settings → Plugins → Add plugin → From a folder…**
-2. Select the cloned repository folder (`orca-kubernetes`) with prebuilt `dist/` artifacts.
+2. Select the cloned repository folder (`orca-kubernetes`).
 3. Ensure your kubeconfig is configured (or set **Kubeconfig Path** in plugin Settings).
+
+### Validate Locally
+
+```sh
+orca plugin validate .
+```
 
 ## Development Workflow (Docker-Only)
 
-> **Mandatory**: All development, dependency installation, typechecking (`tsgo`), bundling (`esbuild`), offline validation, and automated testing run strictly inside **Docker containers** with only this repository mounted. Never run dev commands directly on the host or read host kubeconfigs/secrets. See [docs/rules.md](./docs/rules.md).
+All development, dependency installation, typechecking (`tsgo`), bundling (`esbuild`), validation, and testing run strictly inside **Docker containers** with only this repository mounted (see [docs/rules.md](./docs/rules.md)):
 
 ```sh
 docker compose build dev
@@ -95,35 +106,15 @@ docker compose run --rm dev pnpm install --frozen-lockfile
 docker compose run --rm dev pnpm check
 ```
 
-`pnpm check` runs:
-1. `pnpm typecheck` (`tsgo --noEmit` — TypeScript native preview strict check)
-2. `pnpm build` (`esbuild` zero-dependency bundles `dist/worker.js`, `dist/panel.js`, `dist/panel.css`, `dist/panel.html`, and auto-generated `THIRD_PARTY_NOTICES.txt`)
-3. `pnpm validate` (offline Manifest v2 schema, capability, bundle cap, and ≤2,000-line rules verification)
-4. `pnpm test` (all consolidated domain test suites inside Docker, including mock Kubernetes API/WebSocket servers, synthetic Helm/Minikube shims, VS Code `1.4.1` `V01`–`V14` visual matrix, 15-locale/RTL & accessibility suites, and isolated zero-`node_modules` `dist/worker.js` subprocess smoke test)
-
-## Manual Host-Side Orca Desktop Acceptance Checklist
-
-Once in-container `docker compose run --rm dev pnpm check` passes, perform final host-side verification directly with Orca Desktop:
-
-```sh
-# 1. Validate Manifest v2 and bundle limits with the Orca CLI
-orca plugin validate .
-
-# 2. Load the built plugin into Orca Desktop in dev mode
-orca plugin dev load .
-
-# 3. Capture Light/Dark right-sidebar screenshots for visual review
-orca plugin shot .
-```
-
 ## Documentation
 
 | Document | Purpose |
 | --- | --- |
-| [docs/roadmap.md](./docs/roadmap.md) | Complete Phase 0–6 roadmap, VS Code Kubernetes `1.4.1` tree & 76-command accounting (`63 / 63` in-scope v1) |
-| [docs/rules.md](./docs/rules.md) | Mandatory development rules (Docker-only workflow, host/secret isolation, `tsgo` + `esbuild`, ≤2,000-line files) |
-| [docs/orca-spec.md](./docs/orca-spec.md) | Orca Platform & Host API `1.10` specification, 22 `--orca-*` tokens, IPC/streaming budgets & offline validation |
 | [docs/architect.md](./docs/architect.md) | Runtime architecture, Manifest v2 contract, kubeconfig/write safety guardrails & directory layout |
+| [docs/orca-spec.md](./docs/orca-spec.md) | Orca Platform & Host API `1.10` specification, 22 `--orca-*` tokens, IPC/streaming budgets & offline validation |
+| [docs/roadmap.md](./docs/roadmap.md) | Phased implementation roadmap (Phase 0–6) and complete 76-command VS Code Kubernetes `1.4.1` accounting |
+| [docs/rules.md](./docs/rules.md) | Mandatory development rules (Docker-only workflow, host/secret isolation, `tsgo` + `esbuild`, ≤2,000-line files) |
+| [docs/feat_phase0_foundation.md](./docs/feat_phase0_foundation.md) – [docs/feat_phase6_polish_release.md](./docs/feat_phase6_polish_release.md) | Per-phase execution plans and container verification logs |
 | [THIRD_PARTY_NOTICES.txt](./THIRD_PARTY_NOTICES.txt) | Auto-generated licenses for all third-party runtime packages bundled into `dist/` |
 
 ## Privacy & Security

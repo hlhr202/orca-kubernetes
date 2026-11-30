@@ -127,6 +127,36 @@
       }
     ]
   },
+  "cover": {
+    "path": "images/dark-explorer-yaml.png",
+    "alt": "Orca Kubernetes dark theme showing the VS Code 1.4.1 Clusters and Helm Repos explorer tree alongside the syntax-highlighted YAML manifest inspector"
+  },
+  "screenshots": [
+    {
+      "path": "images/dark-explorer-yaml.png",
+      "alt": "Orca Kubernetes dark theme showing expanded Clusters and Helm Repos resource trees with syntax-highlighted Deployment YAML",
+      "caption": "Dark Theme — Explorer Tree & YAML Manifest",
+      "theme": "dark"
+    },
+    {
+      "path": "images/dark-logs.png",
+      "alt": "Orca Kubernetes dark theme showing expanded Pod Status/IP leaves and live streaming container logs",
+      "caption": "Dark Theme — Live Streaming Pod Logs",
+      "theme": "dark"
+    },
+    {
+      "path": "images/light-describe.png",
+      "alt": "Orca Kubernetes light theme showing Clusters and Helm Repos trees alongside structured Deployment Describe sections",
+      "caption": "Light Theme — Helm Repos & Structured Describe",
+      "theme": "light"
+    },
+    {
+      "path": "images/light-diff.png",
+      "alt": "Orca Kubernetes light theme showing side-by-side LCS YAML hunk diff between live Deployment and editing draft",
+      "caption": "Light Theme — Side-by-Side YAML Hunk Diff",
+      "theme": "light"
+    }
+  ],
   "capabilities": [
     { "kind": "storage:own" },
     { "kind": "settings:own" },
