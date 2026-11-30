@@ -1,0 +1,135 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "pluginApi": 1,
+  "execution": "trusted-worker",
+  "id": "kubernetes",
+  "name": "Kubernetes",
+  "version": "1.0.0",
+  "description": "Explore Kubernetes clusters, workloads, manifests, logs, events, container terminals, port forwards, and Helm repositories/releases directly from Orca.",
+  "license": "MIT",
+  "repository": "https://github.com/hlhr202/orca-kubernetes",
+  "engines": {
+    "orca": ">=1.4.274"
+  },
+  "main": "dist/worker.js",
+  "contributes": {
+    "panels": [
+      {
+        "id": "kubernetes",
+        "title": "Kubernetes",
+        "entry": "dist/panel.html",
+        "ui": "html",
+        "icon": {
+          "path": "M12 4.2A7.8 7.8 0 1 1 11.99 4.2ZM12 6.5A5.5 5.5 0 1 0 12.01 6.5ZM12 9.4A2.6 2.6 0 1 1 11.99 9.4ZM12 11.05A0.95 0.95 0 1 0 12.01 11.05ZM12.75 9.7L12.75 6.3L11.25 6.3L11.25 9.7ZM12.85 4.4L13.05 1.1L10.95 1.1L11.15 4.4ZM14.27 11.16L16.93 9.04L15.99 7.86L13.33 9.98ZM18.47 7.92L21.17 6.02L19.87 4.38L17.41 6.60ZM14.07 13.24L17.39 14.00L17.73 12.54L14.41 11.78ZM19.22 14.52L22.40 15.45L22.86 13.41L19.60 12.86ZM12.32 14.40L13.79 17.47L15.15 16.81L13.68 13.74ZM14.53 19.22L15.78 22.28L17.68 21.36L16.07 18.48ZM11.68 14.40L10.21 17.47L8.85 16.81L10.32 13.74ZM9.47 19.22L8.22 22.28L6.32 21.36L7.93 18.48ZM9.93 13.24L6.61 14.00L6.27 12.54L9.59 11.78ZM4.78 14.52L1.60 15.45L1.14 13.41L4.40 12.86ZM9.73 11.16L7.07 9.04L8.01 7.86L10.67 9.98ZM5.53 7.92L2.83 6.02L4.13 4.38L6.59 6.60Z",
+          "viewBox": "0 0 24 24",
+          "mode": "fill"
+        }
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "kubernetes-status",
+        "text": "Kubernetes",
+        "icon": "server",
+        "tone": "neutral",
+        "tooltip": "Kubernetes active context, namespace, and session summary",
+        "command": "kubernetes.refresh"
+      }
+    ],
+    "commands": [
+      {
+        "id": "kubernetes.refresh",
+        "title": "Kubernetes: Refresh Explorer"
+      },
+      {
+        "id": "kubernetes.switchContext",
+        "title": "Kubernetes: Switch Context"
+      },
+      {
+        "id": "kubernetes.toggleReadOnly",
+        "title": "Kubernetes: Toggle Read-Only Mode"
+      },
+      {
+        "id": "kubernetes.clearCache",
+        "title": "Kubernetes: Clear Query Cache"
+      },
+      {
+        "id": "kubernetes.showPortForwards",
+        "title": "Kubernetes: Show Port Forward Sessions"
+      }
+    ],
+    "settings": [
+      {
+        "key": "kubeconfigPath",
+        "type": "string",
+        "default": "",
+        "title": "Kubeconfig Path",
+        "description": "Optional ordered kubeconfig file path override (leave empty for $KUBECONFIG or ~/.kube/config discovery)."
+      },
+      {
+        "key": "kubectlPath",
+        "type": "string",
+        "default": "",
+        "title": "kubectl Binary Path",
+        "description": "Optional override path to the kubectl executable for optional describe/explain adapters."
+      },
+      {
+        "key": "helmPath",
+        "type": "string",
+        "default": "",
+        "title": "Helm Binary Path",
+        "description": "Optional override path to the helm CLI executable."
+      },
+      {
+        "key": "readOnlyMode",
+        "type": "boolean",
+        "default": false,
+        "title": "Read-Only Mode",
+        "description": "When enabled, all cluster, kubeconfig, and Helm write or mutation operations are blocked by the worker."
+      },
+      {
+        "key": "suppressKubeconfigWarnings",
+        "type": "boolean",
+        "default": false,
+        "title": "Suppress Kubeconfig Warnings",
+        "description": "Hide non-fatal kubeconfig parsing and merge warning banners."
+      },
+      {
+        "key": "autoRefreshSeconds",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 300,
+        "title": "Auto-Refresh Interval (Seconds)",
+        "description": "Periodic background explorer refresh interval (0 to 300 seconds; 0 disables periodic polling)."
+      },
+      {
+        "key": "enableWatchStream",
+        "type": "boolean",
+        "default": true,
+        "title": "Enable Watch Streams",
+        "description": "Allow on-demand Kubernetes Watch streams for watched branches and resources."
+      },
+      {
+        "key": "statusBarEnabled",
+        "type": "boolean",
+        "default": true,
+        "title": "Show Status Bar Summary",
+        "description": "Display active Kubernetes context, namespace, and active session summary in Orca's status bar."
+      },
+      {
+        "key": "notifyOnWorkloadFailure",
+        "type": "boolean",
+        "default": false,
+        "title": "Notify on Workload Failure",
+        "description": "Show a desktop notification when a watched workload fails or degrades."
+      }
+    ]
+  },
+  "capabilities": [
+    { "kind": "storage:own" },
+    { "kind": "settings:own" },
+    { "kind": "notifications:show" }
+  ]
+}

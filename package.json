@@ -1,0 +1,29 @@
+{
+  "name": "orca-kubernetes",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kubernetes & Helm explorer, inspector, live logs/watch, terminal, and port-forwarding extension for Orca (>=1.4.274, Manifest v2)",
+  "license": "MIT",
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "typecheck": "tsgo --noEmit",
+    "build": "tsx scripts/build.ts",
+    "validate": "tsx scripts/validate-manifest.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "check": "pnpm typecheck && pnpm build && pnpm validate && pnpm test"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@typescript/native-preview": "^7.0.0-dev.20250601.1",
+    "esbuild": "^0.25.5",
+    "happy-dom": "^17.4.4",
+    "tsx": "^4.19.4",
+    "yaml": "^2.7.1"
+  }
+}
