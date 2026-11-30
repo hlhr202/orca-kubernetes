@@ -39,6 +39,75 @@ const HOP_BY_HOP_HEADERS = new Set([
   'authorization',
 ]);
 
+const STRIPPED_INBOUND_HEADERS = new Set([
+  ...HOP_BY_HOP_HEADERS,
+  'cookie',
+  'origin',
+  'referer',
+]);
+
+function isValidLoopbackHostHeader(hostHeader: string | undefined, localPort: number): boolean {
+  if (typeof hostHeader !== 'string') return false;
+  const normalized = hostHeader.trim().toLowerCase();
+  return normalized === `127.0.0.1:${localPort}` || normalized === `localhost:${localPort}`;
+}
+
+function hasUnsafeRequestPath(rawUrl: string): boolean {
+  const pathPart = rawUrl.split(/[?#]/, 1)[0] ?? '';
+  if (!pathPart.startsWith('/')) return true;
+  if (pathPart.startsWith('//') || pathPart.startsWith('/\\')) return true;
+  if (/\\|%5c/i.test(pathPart)) return true;
+  if (/(?:^|\/)(?:\.|%2e){1,2}(?:$|\/)/i.test(pathPart)) return true;
+
+  // Check multi-pass decoded forms (catches %2e%2e, %2e., .%2e, %252e%252e, %2f..%2f, etc.)
+  let current = pathPart;
+  for (let pass = 0; pass < 3; pass += 1) {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(current);
+    } catch {
+      return true;
+    }
+    if (decoded.includes('\\')) return true;
+    if (decoded.startsWith('//')) return true;
+    const segments = decoded.split('/');
+    for (const seg of segments) {
+      if (seg === '.' || seg === '..') return true;
+    }
+    if (decoded === current) break;
+    current = decoded;
+  }
+  return false;
+}
+
+function sanitizeProxyRedirectLocation(
+  rawLocation: string,
+  expectedPrefix: string,
+  proxyPrefix: string
+): string | null {
+  if (!rawLocation || /[\r\n\\]|%5c/i.test(rawLocation)) {
+    return null;
+  }
+
+  let candidate: string | null = null;
+  if (rawLocation === expectedPrefix || rawLocation.startsWith(`${expectedPrefix}/`)) {
+    candidate = rawLocation.slice(expectedPrefix.length) || '/';
+  } else if (rawLocation === proxyPrefix || rawLocation.startsWith(`${proxyPrefix}/`)) {
+    candidate = rawLocation.slice(proxyPrefix.length) || '/';
+  } else if (rawLocation.startsWith('/')) {
+    candidate = rawLocation;
+  }
+
+  if (!candidate) return null;
+  if (!candidate.startsWith('/') || candidate.startsWith('//') || candidate.startsWith('/\\')) {
+    return null;
+  }
+  if (hasUnsafeRequestPath(candidate)) {
+    return null;
+  }
+  return candidate;
+}
+
 interface DiscoveredDashboardTarget {
   name: string;
   namespace: string;
@@ -315,6 +384,20 @@ export class DashboardService {
       return;
     }
 
+    // Strict Host header validation prevents DNS rebinding against the loopback proxy
+    if (!isValidLoopbackHostHeader(clientReq.headers.host, session.localPort)) {
+      clientRes.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+      clientRes.end('Dashboard proxy refused invalid Host header.');
+      return;
+    }
+
+    const reqUrl = clientReq.url && clientReq.url.length > 0 ? clientReq.url : '/';
+    if (hasUnsafeRequestPath(reqUrl)) {
+      clientRes.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+      clientRes.end('Dashboard proxy refused invalid request path.');
+      return;
+    }
+
     let auth;
     try {
       auth = await this.transport.resolveAuth(session.snapshot, session.context);
@@ -328,15 +411,37 @@ export class DashboardService {
       return;
     }
 
+    const serverUrl = new URL(auth.server);
+    const serverBasePath = serverUrl.pathname.replace(/\/+$/, '');
     const serviceRef = `${session.serviceScheme}:${encodeSeg(session.serviceName)}:${session.servicePort}`;
     const proxyPrefix = `/api/v1/namespaces/${encodeSeg(session.serviceNamespace)}/services/${serviceRef}/proxy`;
-    const reqUrl = clientReq.url && clientReq.url.startsWith('/') ? clientReq.url : `/${clientReq.url ?? ''}`;
-    const targetUrl = new URL(`${auth.server}${proxyPrefix}${reqUrl}`);
+    const expectedPrefix = `${serverBasePath}${proxyPrefix}`;
+
+    let targetUrl: URL;
+    try {
+      targetUrl = new URL(`${auth.server}${proxyPrefix}${reqUrl}`);
+    } catch {
+      clientRes.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+      clientRes.end('Dashboard proxy refused malformed request URL.');
+      return;
+    }
+
+    // Strict origin + prefix invariant prevents SSRF and API path traversal
+    if (
+      targetUrl.origin !== serverUrl.origin ||
+      (targetUrl.pathname !== expectedPrefix && !targetUrl.pathname.startsWith(`${expectedPrefix}/`))
+    ) {
+      clientRes.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+      clientRes.end('Dashboard proxy refused out-of-scope target path.');
+      return;
+    }
 
     const upstreamHeaders: Record<string, string> = {};
     for (const [key, value] of Object.entries(clientReq.headers)) {
       const lower = key.toLowerCase();
-      if (HOP_BY_HOP_HEADERS.has(lower) || value === undefined) continue;
+      if (STRIPPED_INBOUND_HEADERS.has(lower) || lower.startsWith('x-forwarded-') || value === undefined) {
+        continue;
+      }
       upstreamHeaders[lower] = Array.isArray(value) ? value.join(', ') : value;
     }
     upstreamHeaders['user-agent'] = 'orca-kubernetes/1.0.0';
@@ -372,17 +477,12 @@ export class DashboardService {
         }
 
         // Strict 3xx credential isolation: never follow redirects on the worker;
-        // refuse cross-origin redirects cleanly and only rewrite same-proxy Location paths.
+        // refuse cross-origin / scheme-relative / backslash redirects and only rewrite safe same-proxy paths.
         if (statusCode >= 300 && statusCode < 400) {
           const rawLocation = typeof upstreamRes.headers.location === 'string' ? upstreamRes.headers.location : '';
-          if (rawLocation.startsWith(proxyPrefix)) {
-            const rewritten = rawLocation.slice(proxyPrefix.length) || '/';
-            clientRes.writeHead(statusCode, { Location: rewritten });
-            upstreamRes.pipe(clientRes);
-            return;
-          }
-          if (rawLocation.startsWith('/') && !rawLocation.startsWith('//')) {
-            clientRes.writeHead(statusCode, { Location: rawLocation });
+          const safeLocation = sanitizeProxyRedirectLocation(rawLocation, expectedPrefix, proxyPrefix);
+          if (safeLocation) {
+            clientRes.writeHead(statusCode, { Location: safeLocation });
             upstreamRes.pipe(clientRes);
             return;
           }

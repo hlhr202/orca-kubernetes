@@ -370,7 +370,7 @@ export class PortForwardManager {
     await this.transport.resolveAuth(snapshot, context, signal);
 
     const sessionId = `pf-${randomUUID()}`;
-    const server = net.createServer();
+    const server = net.createServer({ allowHalfOpen: true });
     server.unref();
 
     const boundPort = await new Promise<number>((resolve, reject) => {
@@ -641,11 +641,8 @@ export class PortForwardManager {
           }
         });
 
-        socket.on('end', () => {
-          if (conn.isOpen) {
-            conn.close(1000, 'TCP client EOF');
-          }
-        });
+        // Preserve half-closed TCP clients: do NOT tear down the WebSocket on socket 'end'
+        // so in-flight pod responses continue draining back until socket 'close' or conn 'close'.
 
         conn.start();
         socket.resume();

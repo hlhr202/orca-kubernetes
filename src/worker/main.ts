@@ -889,9 +889,13 @@ async function handleSettingsUpdate(
     await state.orca.settings.set(key, normalized[key]);
   }
 
+  const prevReadOnly = state.settings.readOnlyMode;
   state.settings = normalized;
   if (!state.settings.enableWatchStream) {
     state.watchManager.stopAll(true);
+  }
+  if (!prevReadOnly && state.settings.readOnlyMode) {
+    state.terminalManager.stopAll();
   }
   if (kubeconfigChanged) {
     state.activeContextOverride = undefined;
@@ -1177,9 +1181,13 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       };
       const prevKubeconfig = state.settings.kubeconfigPath;
       const prevSuppress = state.settings.suppressKubeconfigWarnings;
+      const prevReadOnly = state.settings.readOnlyMode;
       state.settings = normalizePluginSettings(nextRaw);
       if (!state.settings.enableWatchStream) {
         state.watchManager.stopAll(true);
+      }
+      if (!prevReadOnly && state.settings.readOnlyMode) {
+        state.terminalManager.stopAll();
       }
 
       const finish = async (): Promise<void> => {

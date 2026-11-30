@@ -13735,7 +13735,7 @@ var K8sWsConnection = class {
     this.socket.pause();
   }
   get isOpen() {
-    return !this.closed && !this.socket.destroyed;
+    return !this.closed && !this.closeSent && !this.socket.destroyed;
   }
   onChannel(listener) {
     this.channelListeners.push(listener);
@@ -13814,7 +13814,7 @@ var K8sWsConnection = class {
   }
   close(code = 1e3, reason = "") {
     if (this.closed) return;
-    if (!this.closeSent && !this.socket.destroyed) {
+    if (!this.closeSent && !this.socket.destroyed && this.socket.writable) {
       this.closeSent = true;
       const reasonBuf = Buffer.from(reason, "utf8").subarray(0, 123);
       const payload = Buffer.allocUnsafe(2 + reasonBuf.byteLength);
@@ -13824,14 +13824,14 @@ var K8sWsConnection = class {
         this.socket.write(encodeMaskedClientFrame(8, payload, true));
         this.socket.end();
       } catch {
+        this.finalizeClose(code, reason);
+        return;
       }
       this.closeTimer = setTimeout(() => {
-        try {
-          this.socket.destroy();
-        } catch {
-        }
+        this.finalizeClose(code, reason);
       }, 500);
       this.closeTimer.unref();
+      return;
     }
     this.finalizeClose(code, reason);
   }
@@ -17623,6 +17623,63 @@ var HOP_BY_HOP_HEADERS = /* @__PURE__ */ new Set([
   "host",
   "authorization"
 ]);
+var STRIPPED_INBOUND_HEADERS = /* @__PURE__ */ new Set([
+  ...HOP_BY_HOP_HEADERS,
+  "cookie",
+  "origin",
+  "referer"
+]);
+function isValidLoopbackHostHeader(hostHeader, localPort) {
+  if (typeof hostHeader !== "string") return false;
+  const normalized = hostHeader.trim().toLowerCase();
+  return normalized === `127.0.0.1:${localPort}` || normalized === `localhost:${localPort}`;
+}
+function hasUnsafeRequestPath(rawUrl) {
+  const pathPart = rawUrl.split(/[?#]/, 1)[0] ?? "";
+  if (!pathPart.startsWith("/")) return true;
+  if (pathPart.startsWith("//") || pathPart.startsWith("/\\")) return true;
+  if (/\\|%5c/i.test(pathPart)) return true;
+  if (/(?:^|\/)(?:\.|%2e){1,2}(?:$|\/)/i.test(pathPart)) return true;
+  let current = pathPart;
+  for (let pass = 0; pass < 3; pass += 1) {
+    let decoded;
+    try {
+      decoded = decodeURIComponent(current);
+    } catch {
+      return true;
+    }
+    if (decoded.includes("\\")) return true;
+    if (decoded.startsWith("//")) return true;
+    const segments = decoded.split("/");
+    for (const seg of segments) {
+      if (seg === "." || seg === "..") return true;
+    }
+    if (decoded === current) break;
+    current = decoded;
+  }
+  return false;
+}
+function sanitizeProxyRedirectLocation(rawLocation, expectedPrefix, proxyPrefix) {
+  if (!rawLocation || /[\r\n\\]|%5c/i.test(rawLocation)) {
+    return null;
+  }
+  let candidate = null;
+  if (rawLocation === expectedPrefix || rawLocation.startsWith(`${expectedPrefix}/`)) {
+    candidate = rawLocation.slice(expectedPrefix.length) || "/";
+  } else if (rawLocation === proxyPrefix || rawLocation.startsWith(`${proxyPrefix}/`)) {
+    candidate = rawLocation.slice(proxyPrefix.length) || "/";
+  } else if (rawLocation.startsWith("/")) {
+    candidate = rawLocation;
+  }
+  if (!candidate) return null;
+  if (!candidate.startsWith("/") || candidate.startsWith("//") || candidate.startsWith("/\\")) {
+    return null;
+  }
+  if (hasUnsafeRequestPath(candidate)) {
+    return null;
+  }
+  return candidate;
+}
 function isDashboardService(svc) {
   const meta = getMetadata(svc);
   const name = (meta.name ?? "").toLowerCase();
@@ -17815,6 +17872,17 @@ var DashboardService = class {
       clientRes.end("Dashboard proxy is stopped.");
       return;
     }
+    if (!isValidLoopbackHostHeader(clientReq.headers.host, session.localPort)) {
+      clientRes.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+      clientRes.end("Dashboard proxy refused invalid Host header.");
+      return;
+    }
+    const reqUrl = clientReq.url && clientReq.url.length > 0 ? clientReq.url : "/";
+    if (hasUnsafeRequestPath(reqUrl)) {
+      clientRes.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+      clientRes.end("Dashboard proxy refused invalid request path.");
+      return;
+    }
     let auth;
     try {
       auth = await this.transport.resolveAuth(session.snapshot, session.context);
@@ -17827,14 +17895,30 @@ var DashboardService = class {
       }
       return;
     }
+    const serverUrl = new URL(auth.server);
+    const serverBasePath = serverUrl.pathname.replace(/\/+$/, "");
     const serviceRef = `${session.serviceScheme}:${encodeSeg(session.serviceName)}:${session.servicePort}`;
     const proxyPrefix = `/api/v1/namespaces/${encodeSeg(session.serviceNamespace)}/services/${serviceRef}/proxy`;
-    const reqUrl = clientReq.url && clientReq.url.startsWith("/") ? clientReq.url : `/${clientReq.url ?? ""}`;
-    const targetUrl = new URL(`${auth.server}${proxyPrefix}${reqUrl}`);
+    const expectedPrefix = `${serverBasePath}${proxyPrefix}`;
+    let targetUrl;
+    try {
+      targetUrl = new URL(`${auth.server}${proxyPrefix}${reqUrl}`);
+    } catch {
+      clientRes.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+      clientRes.end("Dashboard proxy refused malformed request URL.");
+      return;
+    }
+    if (targetUrl.origin !== serverUrl.origin || targetUrl.pathname !== expectedPrefix && !targetUrl.pathname.startsWith(`${expectedPrefix}/`)) {
+      clientRes.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+      clientRes.end("Dashboard proxy refused out-of-scope target path.");
+      return;
+    }
     const upstreamHeaders = {};
     for (const [key, value] of Object.entries(clientReq.headers)) {
       const lower = key.toLowerCase();
-      if (HOP_BY_HOP_HEADERS.has(lower) || value === void 0) continue;
+      if (STRIPPED_INBOUND_HEADERS.has(lower) || lower.startsWith("x-forwarded-") || value === void 0) {
+        continue;
+      }
       upstreamHeaders[lower] = Array.isArray(value) ? value.join(", ") : value;
     }
     upstreamHeaders["user-agent"] = "orca-kubernetes/1.0.0";
@@ -17866,14 +17950,9 @@ var DashboardService = class {
         }
         if (statusCode >= 300 && statusCode < 400) {
           const rawLocation = typeof upstreamRes.headers.location === "string" ? upstreamRes.headers.location : "";
-          if (rawLocation.startsWith(proxyPrefix)) {
-            const rewritten = rawLocation.slice(proxyPrefix.length) || "/";
-            clientRes.writeHead(statusCode, { Location: rewritten });
-            upstreamRes.pipe(clientRes);
-            return;
-          }
-          if (rawLocation.startsWith("/") && !rawLocation.startsWith("//")) {
-            clientRes.writeHead(statusCode, { Location: rawLocation });
+          const safeLocation = sanitizeProxyRedirectLocation(rawLocation, expectedPrefix, proxyPrefix);
+          if (safeLocation) {
+            clientRes.writeHead(statusCode, { Location: safeLocation });
             upstreamRes.pipe(clientRes);
             return;
           }
@@ -18126,6 +18205,14 @@ var TerminalSessionManager = class {
     return this.toDto(record);
   }
   sendInput(sessionId, data) {
+    if (this.isReadOnly()) {
+      throw new K8sTransportError(
+        "FORBIDDEN",
+        "Terminal input is blocked while Read-Only Mode is enabled.",
+        403,
+        { readOnlyMode: true }
+      );
+    }
     const session = this.sessions.get(sessionId);
     if (!session) {
       throw new K8sTransportError("NOT_FOUND", `Terminal session "${sessionId}" was not found.`, 404);
@@ -18299,7 +18386,6 @@ var TerminalSessionManager = class {
       clearTimeout(session.flushTimer);
       session.flushTimer = void 0;
     }
-    const maxTextBytes = Math.max(4096, this.maxPushBatchBytes - 1024);
     const isDone = session.status === "closed" || session.status === "error";
     if (session.pendingText.length === 0) {
       if (forceTerminalEmit) {
@@ -18319,33 +18405,50 @@ var TerminalSessionManager = class {
       }
       return;
     }
-    let emitText = session.pendingText;
+    const buildPayload = (chunkText, hasMoreAfter) => ({
+      streamId: session.sessionId,
+      kind: "terminal",
+      seq: session.seq + 1,
+      text: chunkText,
+      status: session.status,
+      done: isDone && !hasMoreAfter,
+      truncated: session.ringTruncated,
+      ...session.exitCode !== void 0 && !hasMoreAfter ? { exitCode: session.exitCode } : {},
+      ...session.error && !hasMoreAfter ? { error: session.error } : {},
+      identityEpoch: session.identityEpoch
+    });
+    const fullText = session.pendingText;
+    let emitText = fullText;
     let remaining = "";
-    if (Buffer.byteLength(emitText, "utf8") > maxTextBytes) {
-      const buf = Buffer.from(emitText, "utf8");
-      let cut = maxTextBytes;
-      while (cut > 0 && (buf[cut] & 192) === 128) {
-        cut -= 1;
+    if (Buffer.byteLength(JSON.stringify(buildPayload(fullText, false)), "utf8") > this.maxPushBatchBytes) {
+      let low = 1;
+      let high = fullText.length;
+      let best = 1;
+      while (low <= high) {
+        const mid = Math.floor((low + high) / 2);
+        let cut = mid;
+        if (cut > 1 && cut < fullText.length) {
+          const prevCode = fullText.charCodeAt(cut - 1);
+          if (prevCode >= 55296 && prevCode <= 56319) {
+            cut -= 1;
+          }
+        }
+        const candidate = buildPayload(fullText.slice(0, cut), true);
+        if (Buffer.byteLength(JSON.stringify(candidate), "utf8") <= this.maxPushBatchBytes) {
+          best = cut;
+          low = mid + 1;
+        } else {
+          high = mid - 1;
+        }
       }
-      if (cut === 0) cut = maxTextBytes;
-      emitText = buf.subarray(0, cut).toString("utf8");
-      remaining = buf.subarray(cut).toString("utf8");
+      emitText = fullText.slice(0, best);
+      remaining = fullText.slice(best);
     }
     session.pendingText = remaining;
     const hasMore = session.pendingText.length > 0;
-    session.seq += 1;
-    this.emitStream({
-      streamId: session.sessionId,
-      kind: "terminal",
-      seq: session.seq,
-      text: emitText,
-      status: session.status,
-      done: isDone && !hasMore,
-      truncated: session.ringTruncated,
-      ...session.exitCode !== void 0 && !hasMore ? { exitCode: session.exitCode } : {},
-      ...session.error && !hasMore ? { error: session.error } : {},
-      identityEpoch: session.identityEpoch
-    });
+    const payload = buildPayload(emitText, hasMore);
+    session.seq = payload.seq;
+    this.emitStream(payload);
     if (hasMore) {
       this.scheduleFlush(session);
     }
@@ -18508,9 +18611,32 @@ var ExecService = class {
           parsedStatus = parseK8sExecStatus(Buffer.concat(statusChunks), conn.secretValues);
         }
         const finalStatus = parsedStatus ?? { status: "Success", exitCode: 0 };
-        const stdout = redactText(stdoutChunks.join(""), conn.secretValues);
-        const stderr = redactText(stderrChunks.join(""), conn.secretValues);
-        resolve({
+        let stdout = redactText(stdoutChunks.join(""), conn.secretValues);
+        let stderr = redactText(stderrChunks.join(""), conn.secretValues);
+        const fitJsonString = (value, maxJsonBytes) => {
+          if (Buffer.byteLength(JSON.stringify(value), "utf8") <= maxJsonBytes) {
+            return { text: value, trimmed: false };
+          }
+          let low = 0;
+          let high = value.length;
+          let best = 0;
+          while (low <= high) {
+            const mid = Math.floor((low + high) / 2);
+            let cut = mid;
+            if (cut > 0 && cut < value.length) {
+              const prev = value.charCodeAt(cut - 1);
+              if (prev >= 55296 && prev <= 56319) cut -= 1;
+            }
+            if (Buffer.byteLength(JSON.stringify(value.slice(0, cut)), "utf8") <= maxJsonBytes) {
+              best = cut;
+              low = mid + 1;
+            } else {
+              high = mid - 1;
+            }
+          }
+          return { text: value.slice(0, best), trimmed: true };
+        };
+        const buildResult = () => ({
           context,
           namespace,
           podName,
@@ -18526,6 +18652,22 @@ var ExecService = class {
           ...truncatedStderr ? { truncatedStderr: true } : {},
           durationMs: Math.max(0, Date.now() - startedAt)
         });
+        let result = buildResult();
+        if (Buffer.byteLength(JSON.stringify(result), "utf8") > MAX_RESPONSE_BYTES) {
+          const perStreamJsonCap = Math.max(1024, Math.floor((MAX_RESPONSE_BYTES - 16 * 1024) / 2));
+          const fittedOut = fitJsonString(stdout, perStreamJsonCap);
+          if (fittedOut.trimmed) {
+            stdout = fittedOut.text;
+            truncatedStdout = true;
+          }
+          const fittedErr = fitJsonString(stderr, perStreamJsonCap);
+          if (fittedErr.trimmed) {
+            stderr = fittedErr.text;
+            truncatedStderr = true;
+          }
+          result = buildResult();
+        }
+        resolve(result);
       };
       const onAbort = () => {
         failOnce(new K8sTransportError("CANCELLED", "Container Exec was cancelled."));
@@ -18595,8 +18737,21 @@ async function handlePhase4Operation(deps, input, signal) {
   const params = input.params ?? {};
   const resolveContext2 = () => strParam(params, "context") || input.context || snapshot.activeContext || "";
   const resolveNamespace = () => strParam(params, "namespace") || input.namespace || snapshot.activeNamespace || "default";
+  const requireValidEpoch = () => {
+    if (!input.identityEpoch || input.identityEpoch !== epoch) {
+      return errorResponse(
+        "EXPIRED",
+        "Client identityEpoch is missing or stale. Refresh explorer state before retrying.",
+        { expectedEpoch: epoch },
+        epoch
+      );
+    }
+    return null;
+  };
   switch (input.op) {
     case "terminal.start": {
+      const epochErr = requireValidEpoch();
+      if (epochErr) return epochErr;
       const context = resolveContext2();
       const namespace = resolveNamespace();
       const podName = strParam(params, "podName");
@@ -18659,6 +18814,8 @@ async function handlePhase4Operation(deps, input, signal) {
       return okResponse({ closed }, epoch);
     }
     case "exec.run": {
+      const epochErr = requireValidEpoch();
+      if (epochErr) return epochErr;
       const context = resolveContext2();
       const namespace = resolveNamespace();
       const podName = strParam(params, "podName");
@@ -18690,6 +18847,8 @@ async function handlePhase4Operation(deps, input, signal) {
       return okResponse(info, epoch);
     }
     case "portforward.start": {
+      const epochErr = requireValidEpoch();
+      if (epochErr) return epochErr;
       const context = resolveContext2();
       const resource = resourceParam(params);
       const remotePort = numParam(params, "remotePort");
@@ -18724,6 +18883,8 @@ async function handlePhase4Operation(deps, input, signal) {
       return okResponse({ stopped }, epoch);
     }
     case "dashboard.start": {
+      const epochErr = requireValidEpoch();
+      if (epochErr) return epochErr;
       const context = resolveContext2();
       if (!context) {
         return errorResponse("INVALID_PARAMS", "dashboard.start requires context.", void 0, epoch);
@@ -19003,7 +19164,7 @@ var PortForwardManager = class {
     });
     await this.transport.resolveAuth(snapshot, context, signal);
     const sessionId = `pf-${randomUUID5()}`;
-    const server = net.createServer();
+    const server = net.createServer({ allowHalfOpen: true });
     server.unref();
     const boundPort = await new Promise((resolve, reject) => {
       const onError = (err) => {
@@ -19234,11 +19395,6 @@ var PortForwardManager = class {
         for (let offset = 0; offset < buf.byteLength; offset += PF_SEND_CHUNK_BYTES) {
           const slice = buf.subarray(offset, Math.min(buf.byteLength, offset + PF_SEND_CHUNK_BYTES));
           conn.sendChannel(K8S_PF_CHANNEL_DATA, slice);
-        }
-      });
-      socket.on("end", () => {
-        if (conn.isOpen) {
-          conn.close(1e3, "TCP client EOF");
         }
       });
       conn.start();
@@ -20062,9 +20218,13 @@ async function handleSettingsUpdate(state, patch) {
   for (const key of updatedKeys) {
     await state.orca.settings.set(key, normalized[key]);
   }
+  const prevReadOnly = state.settings.readOnlyMode;
   state.settings = normalized;
   if (!state.settings.enableWatchStream) {
     state.watchManager.stopAll(true);
+  }
+  if (!prevReadOnly && state.settings.readOnlyMode) {
+    state.terminalManager.stopAll();
   }
   if (kubeconfigChanged) {
     state.activeContextOverride = void 0;
@@ -20321,9 +20481,13 @@ async function activate(orca) {
       };
       const prevKubeconfig = state.settings.kubeconfigPath;
       const prevSuppress = state.settings.suppressKubeconfigWarnings;
+      const prevReadOnly = state.settings.readOnlyMode;
       state.settings = normalizePluginSettings(nextRaw);
       if (!state.settings.enableWatchStream) {
         state.watchManager.stopAll(true);
+      }
+      if (!prevReadOnly && state.settings.readOnlyMode) {
+        state.terminalManager.stopAll();
       }
       const finish = async () => {
         if (state.settings.kubeconfigPath !== prevKubeconfig || state.settings.suppressKubeconfigWarnings !== prevSuppress) {

@@ -199,10 +199,35 @@ export class ExecService {
         }
 
         const finalStatus: ParsedK8sExecStatus = parsedStatus ?? { status: 'Success', exitCode: 0 };
-        const stdout = redactText(stdoutChunks.join(''), conn.secretValues);
-        const stderr = redactText(stderrChunks.join(''), conn.secretValues);
+        let stdout = redactText(stdoutChunks.join(''), conn.secretValues);
+        let stderr = redactText(stderrChunks.join(''), conn.secretValues);
 
-        resolve({
+        const fitJsonString = (value: string, maxJsonBytes: number): { text: string; trimmed: boolean } => {
+          if (Buffer.byteLength(JSON.stringify(value), 'utf8') <= maxJsonBytes) {
+            return { text: value, trimmed: false };
+          }
+          let low = 0;
+          let high = value.length;
+          let best = 0;
+          while (low <= high) {
+            const mid = Math.floor((low + high) / 2);
+            let cut = mid;
+            if (cut > 0 && cut < value.length) {
+              const prev = value.charCodeAt(cut - 1);
+              if (prev >= 0xd800 && prev <= 0xdbff) cut -= 1;
+            }
+            if (Buffer.byteLength(JSON.stringify(value.slice(0, cut)), 'utf8') <= maxJsonBytes) {
+              best = cut;
+              low = mid + 1;
+            } else {
+              high = mid - 1;
+            }
+          }
+          return { text: value.slice(0, best), trimmed: true };
+        };
+
+        // Guard serialized JSON size against escape expansion (e.g. ANSI \x1b -> \u001b 6x)
+        const buildResult = (): ExecRunResult => ({
           context,
           namespace,
           podName,
@@ -218,6 +243,24 @@ export class ExecService {
           ...(truncatedStderr ? { truncatedStderr: true } : {}),
           durationMs: Math.max(0, Date.now() - startedAt),
         });
+
+        let result = buildResult();
+        if (Buffer.byteLength(JSON.stringify(result), 'utf8') > MAX_RESPONSE_BYTES) {
+          const perStreamJsonCap = Math.max(1024, Math.floor((MAX_RESPONSE_BYTES - 16 * 1024) / 2));
+          const fittedOut = fitJsonString(stdout, perStreamJsonCap);
+          if (fittedOut.trimmed) {
+            stdout = fittedOut.text;
+            truncatedStdout = true;
+          }
+          const fittedErr = fitJsonString(stderr, perStreamJsonCap);
+          if (fittedErr.trimmed) {
+            stderr = fittedErr.text;
+            truncatedStderr = true;
+          }
+          result = buildResult();
+        }
+
+        resolve(result);
       };
 
       const onAbort = (): void => {

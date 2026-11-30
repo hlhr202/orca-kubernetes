@@ -363,6 +363,14 @@ export class MockK8sWsHandler {
         return;
       }
 
+      if (cmd0 === 'ansi-huge') {
+        // 200 KiB raw ANSI escape bytes -> 1.2 MiB when JSON-escaped (\u001b = 6x)
+        sendChannelFrame(socket, 1, '\x1b'.repeat(200_000));
+        sendChannelFrame(socket, 3, JSON.stringify({ metadata: {}, status: 'Success' }));
+        sendCloseFrame(socket, 1000, 'done');
+        return;
+      }
+
       // Default: echo exact argv array cleanly (proving zero shell interpolation!)
       sendChannelFrame(socket, 1, `ARGV=${JSON.stringify(command)}\n`);
       sendChannelFrame(socket, 3, JSON.stringify({ metadata: {}, status: 'Success' }));
@@ -395,6 +403,11 @@ export class MockK8sWsHandler {
         if (text.includes('PING_ME')) {
           socket.write(encodeUnmaskedServerFrame(0x09, Buffer.from('k8s-ping'), true));
           sendChannelFrame(socket, 1, 'PING_SENT\r\n');
+          return;
+        }
+        if (text.includes('ANSI_BURST')) {
+          // 40 KiB of \x1b -> 240 KiB JSON-serialized (> 180 KiB MAX_PUSH_BATCH_BYTES)
+          sendChannelFrame(socket, 1, `${'\x1b'.repeat(40_000)}ANSI_END`);
           return;
         }
         if (text.includes('BURST')) {
@@ -468,6 +481,14 @@ export class MockK8sWsHandler {
       if (text.includes('ERR_CH1') || (this.faults.portForwardErrorOnData && text.includes(this.faults.portForwardErrorOnData))) {
         sendChannelFrame(socket, 1, Buffer.from(`error forwarding port ${portNum} to pod ${podName}: connection refused`, 'utf8'));
         sendCloseFrame(socket, 1000, 'forward error');
+        return;
+      }
+
+      if (text.includes('HALF_CLOSE')) {
+        setTimeout(() => {
+          sendChannelFrame(socket, 0, Buffer.from(`PF_HALF_CLOSE_OK[${podName}:${portNum}]`, 'utf8'));
+          sendCloseFrame(socket, 1000, 'done');
+        }, 40);
         return;
       }
 

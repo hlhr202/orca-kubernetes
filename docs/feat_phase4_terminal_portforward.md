@@ -93,12 +93,12 @@ Deliver live container troubleshooting and loopback networking directly from Orc
 - **Command**: `docker compose run --rm dev pnpm check`
 - **Typecheck (`tsgo --noEmit`)**: PASSED (0 errors)
 - **Build (`tsx scripts/build.ts` / `esbuild`)**: PASSED (0 warnings)
-  - `dist/worker.js`: 730.2 KiB (Node 22 ESM, Node built-ins only)
+  - `dist/worker.js`: 736.4 KiB (Node 22 ESM, Node built-ins only)
   - `dist/panel.js`: 824.3 KiB (Browser ES2022 IIFE, zero externals; bundles `@xterm/xterm@6.0.0` + `@xterm/addon-serialize@0.14.0`)
   - `dist/panel.css`: 42.6 KiB (bundles `@xterm/xterm/css/xterm.css` + `src/panel/styles/sessions.css`; zero hardcoded hex literals in authored CSS)
   - `dist/panel.html`: 0.4 KiB
   - `THIRD_PARTY_NOTICES.txt`: 3 bundled packages (`@xterm/addon-serialize@0.14.0`, `@xterm/xterm@6.0.0`, `yaml@2.9.1`)
-- **Offline Manifest & Rules Validation (`tsx scripts/validate-manifest.ts`)**: PASSED (95 files, 3175.7 KiB total, 70 source files checked; all authored `.ts`/`.css`/`.html` files ≤ 2,000 lines)
+- **Offline Manifest & Rules Validation (`tsx scripts/validate-manifest.ts`)**: PASSED (96 files, 3201.7 KiB total, 71 source files checked; all authored `.ts`/`.css`/`.html` files ≤ 2,000 lines, `tests/panel-ui.test.ts` refactored to 1,675 lines via `tests/panel-test-helpers.ts`)
 - **Test Suites (`node --import tsx --test tests/*.test.ts`)**: **43 / 43 tests PASSED across 7 / 7 suites** (0 failures, 0 skipped):
   - `tests/explorer-tree.test.ts`: 6 / 6 PASS
   - `tests/inspect-logs-watch.test.ts`: 6 / 6 PASS
@@ -106,4 +106,10 @@ Deliver live container troubleshooting and loopback networking directly from Orc
   - `tests/mutations-kubeconfig.test.ts`: 5 / 5 PASS
   - `tests/packaging.test.ts`: 6 / 6 PASS
   - `tests/panel-ui.test.ts`: 10 / 10 PASS (including Phase 4 Terminal reattach/serialization, Exec dialog, Port Forward prefill + Deployment Pod selection gate, Port Forward Sessions drawer & `kubernetes.showPortForwards`, Dashboard desktop `openExternal` + browser-mode fallback)
-  - `tests/terminal-portforward.test.ts`: 6 / 6 PASS (`K8sWsClient` RFC 6455/mTLS/3xx/401/Ping-Pong, `TerminalSessionManager` 100ms batching/resize/reattach/UID+readOnly gates/exitCode/cap, `ExecService` fixed argv/stdout+stderr/exitCode/redaction/timeout, `PortForwardManager` Pod/Service/Deployment + real `127.0.0.1` TCP round-trip + `EADDRINUSE` conflict + Channel 1 error + Stop, `DashboardService` absent `NOT_FOUND`/discovery/loopback proxy/3xx isolation/stop, and Worker main Status Bar/Diagnostics/teardown)
+  - `tests/terminal-portforward.test.ts`: 6 / 6 PASS (`K8sWsClient` RFC 6455/mTLS/3xx/401/Ping-Pong/graceful Close flush, `TerminalSessionManager` 100ms batching/serialized JSON ANSI budget guard/resize/reattach/UID+runtime `readOnlyMode` gates/exitCode/cap, `ExecService` fixed argv/stdout+stderr/serialized JSON ANSI budget guard/exitCode/redaction/timeout, `PortForwardManager` Pod/Service/Deployment + real `127.0.0.1` TCP & half-closed TCP round-trips + `EADDRINUSE` conflict + Channel 1 error + Stop, `DashboardService` absent `NOT_FOUND`/discovery/SSRF & traversal rejection/DNS-rebinding `Host` validation/`Cookie`+`Origin`+`Referer`+`X-Forwarded-*` stripping/hardened 3xx redirect sanitization/stop, and Worker main required `identityEpoch`/runtime `readOnlyMode` terminal teardown/Status Bar/Diagnostics/deactivate)
+
+### Post-Review Security & Reliability Hardening Applied
+- **Dashboard SSRF / Path Traversal Prevention**: Normalized `serverUrl` + `expectedPrefix`, rejected raw and multi-pass percent-encoded dot-segments (`..`, `%2e%2e`, `%2e.`, `.%2e`) and backslashes (`\`, `%5c`) with `400`, and enforced `targetUrl.origin === serverUrl.origin` + exact prefix boundary (`403`) before opening any upstream request.
+- **Dashboard DNS-Rebinding, Header Stripping & 3xx Hardening**: Enforced strict `Host` validation (`127.0.0.1:<port>` / `localhost:<port>`, `403` otherwise), stripped inbound `Cookie`, `Origin`, `Referer`, and `X-Forwarded-*` headers, and hardened `3xx` `Location` rewriting (refusing `${proxyPrefix}//evil.example`, `/\evil.example`, and external targets with `502`).
+- **Runtime `readOnlyMode` Terminal Enforcement**: Added `readOnlyMode` check inside `TerminalSessionManager.sendInput()` (`403 FORBIDDEN`) and immediately call `terminalManager.stopAll()` when `readOnlyMode` flips to `true` via `k8s:settings.set` or `orca.settings.onDidChange`.
+- **Serialized JSON Budget Guards, Half-Closed TCP, Graceful WS Close & Strict Epoch**: Enforced serialized JSON byte budgets under 6x ANSI `\x1b` escape expansion in both `TerminalSessionManager` (`≤ 180 KiB`) and `ExecService` (`≤ 820 KiB`), enabled `allowHalfOpen: true` without premature close on `socket.on('end')` in `PortForwardManager`, deferred `finalizeClose()` in `K8sWsConnection.close()` until Close frame flush/close/timer, required non-empty matching `identityEpoch` on `terminal.start`, `exec.run`, `portforward.start`, and `dashboard.start`, and extracted shared panel mock helpers into `tests/panel-test-helpers.ts`.

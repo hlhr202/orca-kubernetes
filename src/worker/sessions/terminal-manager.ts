@@ -310,6 +310,14 @@ export class TerminalSessionManager {
   }
 
   public sendInput(sessionId: string, data: string): boolean {
+    if (this.isReadOnly()) {
+      throw new K8sTransportError(
+        'FORBIDDEN',
+        'Terminal input is blocked while Read-Only Mode is enabled.',
+        403,
+        { readOnlyMode: true }
+      );
+    }
     const session = this.sessions.get(sessionId);
     if (!session) {
       throw new K8sTransportError('NOT_FOUND', `Terminal session "${sessionId}" was not found.`, 404);
@@ -501,7 +509,6 @@ export class TerminalSessionManager {
       session.flushTimer = undefined;
     }
 
-    const maxTextBytes = Math.max(4096, this.maxPushBatchBytes - 1024);
     const isDone = session.status === 'closed' || session.status === 'error';
 
     if (session.pendingText.length === 0) {
@@ -523,36 +530,57 @@ export class TerminalSessionManager {
       return;
     }
 
-    let emitText = session.pendingText;
-    let remaining = '';
-    if (Buffer.byteLength(emitText, 'utf8') > maxTextBytes) {
-      // Split safely on UTF-16 code unit boundary without breaking JSON size budget
-      const buf = Buffer.from(emitText, 'utf8');
-      let cut = maxTextBytes;
-      // Avoid splitting a multi-byte UTF-8 sequence mid-character
-      while (cut > 0 && (buf[cut]! & 0xc0) === 0x80) {
-        cut -= 1;
-      }
-      if (cut === 0) cut = maxTextBytes;
-      emitText = buf.subarray(0, cut).toString('utf8');
-      remaining = buf.subarray(cut).toString('utf8');
-    }
-    session.pendingText = remaining;
-    const hasMore = session.pendingText.length > 0;
-
-    session.seq += 1;
-    this.emitStream({
+    // Measure actual JSON-serialized envelope bytes so ANSI/control escape expansion
+    // (e.g. \x1b -> \u001b = 6x) never overflows the 180 KiB Orca push budget.
+    const buildPayload = (chunkText: string, hasMoreAfter: boolean): StreamEventPayload => ({
       streamId: session.sessionId,
       kind: 'terminal',
-      seq: session.seq,
-      text: emitText,
+      seq: session.seq + 1,
+      text: chunkText,
       status: session.status,
-      done: isDone && !hasMore,
+      done: isDone && !hasMoreAfter,
       truncated: session.ringTruncated,
-      ...(session.exitCode !== undefined && !hasMore ? { exitCode: session.exitCode } : {}),
-      ...(session.error && !hasMore ? { error: session.error } : {}),
+      ...(session.exitCode !== undefined && !hasMoreAfter ? { exitCode: session.exitCode } : {}),
+      ...(session.error && !hasMoreAfter ? { error: session.error } : {}),
       identityEpoch: session.identityEpoch,
     });
+
+    const fullText = session.pendingText;
+    let emitText = fullText;
+    let remaining = '';
+
+    if (Buffer.byteLength(JSON.stringify(buildPayload(fullText, false)), 'utf8') > this.maxPushBatchBytes) {
+      let low = 1;
+      let high = fullText.length;
+      let best = 1;
+      while (low <= high) {
+        const mid = Math.floor((low + high) / 2);
+        let cut = mid;
+        // Avoid splitting a UTF-16 surrogate pair
+        if (cut > 1 && cut < fullText.length) {
+          const prevCode = fullText.charCodeAt(cut - 1);
+          if (prevCode >= 0xd800 && prevCode <= 0xdbff) {
+            cut -= 1;
+          }
+        }
+        const candidate = buildPayload(fullText.slice(0, cut), true);
+        if (Buffer.byteLength(JSON.stringify(candidate), 'utf8') <= this.maxPushBatchBytes) {
+          best = cut;
+          low = mid + 1;
+        } else {
+          high = mid - 1;
+        }
+      }
+      emitText = fullText.slice(0, best);
+      remaining = fullText.slice(best);
+    }
+
+    session.pendingText = remaining;
+    const hasMore = session.pendingText.length > 0;
+    const payload = buildPayload(emitText, hasMore);
+    session.seq = payload.seq;
+
+    this.emitStream(payload);
 
     if (hasMore) {
       this.scheduleFlush(session);

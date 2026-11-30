@@ -299,6 +299,7 @@ export interface RecordedRequest {
   searchParams: Record<string, string>;
   accept: string;
   authorization?: string;
+  headers?: Record<string, string | undefined>;
   clientAuthorized: boolean;
 }
 
@@ -467,6 +468,13 @@ export class MockK8sServer {
       searchParams,
       accept,
       authorization,
+      headers: {
+        cookie: typeof req.headers.cookie === 'string' ? req.headers.cookie : undefined,
+        origin: typeof req.headers.origin === 'string' ? req.headers.origin : undefined,
+        referer: typeof req.headers.referer === 'string' ? req.headers.referer : undefined,
+        'x-forwarded-for':
+          typeof req.headers['x-forwarded-for'] === 'string' ? req.headers['x-forwarded-for'] : undefined,
+      },
       clientAuthorized,
     });
 
@@ -1032,9 +1040,28 @@ export class MockK8sServer {
       pathname
     );
     if (dashProxyMatch && this.faults.enableDashboardService) {
+      const ns = dashProxyMatch[1]!;
+      const scheme = dashProxyMatch[2]!;
+      const port = dashProxyMatch[3]!;
+      const proxyPrefix = `/api/v1/namespaces/${ns}/services/${scheme}:kubernetes-dashboard:${port}/proxy`;
       const subPath = dashProxyMatch[4] || '/';
       if (subPath === '/redirect-external') {
         res.writeHead(302, { Location: 'https://evil.example/steal-token' });
+        res.end();
+        return;
+      }
+      if (subPath === '/redirect-prefix-smuggle') {
+        res.writeHead(302, { Location: `${proxyPrefix}//evil.example` });
+        res.end();
+        return;
+      }
+      if (subPath === '/redirect-backslash') {
+        res.writeHead(302, { Location: '/\\evil.example' });
+        res.end();
+        return;
+      }
+      if (subPath === '/redirect-safe-relative') {
+        res.writeHead(302, { Location: `${proxyPrefix}/workloads` });
         res.end();
         return;
       }

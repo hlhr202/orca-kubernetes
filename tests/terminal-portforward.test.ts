@@ -7,6 +7,7 @@ import type { CommandContext, OrcaWorkerApi, PanelHandleContext } from 'orca/wor
 import {
   COMMAND_IDS,
   MAX_PUSH_BATCH_BYTES,
+  MAX_RESPONSE_BYTES,
   type ApiResponse,
   type BootstrapPayload,
   type DiagnosticsSummary,
@@ -102,27 +103,85 @@ function tcpRoundTrip(port: number, message: string): Promise<string> {
   });
 }
 
-function httpGetLocal(url: string): Promise<{ statusCode: number; body: string; headers: http.IncomingHttpHeaders }> {
+function httpGetLocal(
+  url: string,
+  headers: Record<string, string> = {}
+): Promise<{ statusCode: number; body: string; headers: http.IncomingHttpHeaders }> {
   return new Promise((resolve, reject) => {
-    const req = http.get(url, (res) => {
-      const chunks: Buffer[] = [];
-      res.on('data', (c) => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
-      res.on('end', () => {
-        resolve({
-          statusCode: res.statusCode ?? 0,
-          body: Buffer.concat(chunks).toString('utf8'),
-          headers: res.headers,
+    const parsed = new URL(url);
+    const req = http.request(
+      {
+        hostname: parsed.hostname,
+        port: parsed.port,
+        path: `${parsed.pathname}${parsed.search}`,
+        method: 'GET',
+        headers,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c) => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
+        res.on('end', () => {
+          resolve({
+            statusCode: res.statusCode ?? 0,
+            body: Buffer.concat(chunks).toString('utf8'),
+            headers: res.headers,
+          });
         });
-      });
-    });
+      }
+    );
     req.on('error', reject);
+    req.end();
   });
 }
 
-async function waitFor(predicate: () => boolean, timeoutMs = 3_000, intervalMs = 20): Promise<void> {
+function rawHttpGetLocal(port: number, rawRequestTarget: string, hostHeader?: string): Promise<{ statusCode: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const socket = net.createConnection({ host: '127.0.0.1', port }, () => {
+      const host = hostHeader ?? `127.0.0.1:${port}`;
+      socket.write(`GET ${rawRequestTarget} HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`);
+    });
+    const chunks: Buffer[] = [];
+    socket.on('data', (c) => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
+    socket.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8');
+      const [head = '', ...rest] = raw.split('\r\n\r\n');
+      const statusMatch = /^HTTP\/1\.\d\s+(\d+)/.exec(head);
+      resolve({ statusCode: statusMatch ? Number(statusMatch[1]) : 0, body: rest.join('\r\n\r\n') });
+    });
+    socket.on('error', reject);
+  });
+}
+
+function tcpHalfCloseRoundTrip(port: number, message: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const socket = net.createConnection({ host: '127.0.0.1', port }, () => {
+      socket.write(message);
+      socket.end(); // Half-close client write side BEFORE server sends response
+    });
+    const chunks: Buffer[] = [];
+    const timer = setTimeout(() => {
+      socket.destroy();
+      reject(new Error(`Half-close TCP round-trip timed out on 127.0.0.1:${port}`));
+    }, 4_000);
+
+    socket.on('data', (chunk) => {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    });
+    socket.on('end', () => {
+      clearTimeout(timer);
+      resolve(Buffer.concat(chunks).toString('utf8'));
+    });
+    socket.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+  });
+}
+
+async function waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs = 3_000, intervalMs = 20): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (predicate()) return;
+    if (await predicate()) return;
     await new Promise((r) => setTimeout(r, intervalMs));
   }
   throw new Error(`Condition not met within ${timeoutMs}ms`);
@@ -360,6 +419,31 @@ describe('Phase 4 — Container Terminal, Exec, Port Forwarding & Dashboard Prox
         (err: unknown) => err instanceof K8sTransportError && err.code === 'CONFLICT'
       );
 
+      // 7b. Serialized JSON budget guard under 6x ANSI escape expansion (\x1b -> \u001b)
+      const beforeAnsiCount = streamEvents.length;
+      mgr.sendInput(session.sessionId, 'ANSI_BURST');
+      await waitFor(() =>
+        streamEvents
+          .slice(beforeAnsiCount)
+          .some((e) => e.streamId === session.sessionId && (e.text ?? '').includes('ANSI_END'))
+      );
+      const ansiEvents = streamEvents.slice(beforeAnsiCount).filter((e) => e.streamId === session.sessionId);
+      assert.ok(ansiEvents.length >= 2, `40 KiB of \\x1b (240 KiB JSON) must split across >=2 batches, got ${ansiEvents.length}`);
+      for (const ev of ansiEvents) {
+        assert.ok(
+          Buffer.byteLength(JSON.stringify(ev), 'utf8') <= MAX_PUSH_BATCH_BYTES,
+          'Serialized ANSI terminal batch must stay <= MAX_PUSH_BATCH_BYTES'
+        );
+      }
+
+      // 7c. Runtime readOnlyMode flip immediately blocks sendInput on already-open terminal
+      readOnly = true;
+      assert.throws(
+        () => mgr.sendInput(session.sessionId, 'blocked-in-ro'),
+        (err: unknown) => err instanceof K8sTransportError && err.code === 'FORBIDDEN'
+      );
+      readOnly = false;
+
       // 8. Remote exit with non-zero exitCode 42
       mgr.sendInput(session.sessionId, 'EXIT42');
       await waitFor(() =>
@@ -473,6 +557,21 @@ describe('Phase 4 — Container Terminal, Exec, Port Forwarding & Dashboard Prox
     assert.equal(redRes.stdout.includes('SUPER_SECRET_EXEC_TOKEN_12345'), false);
     assert.equal(redRes.stderr.includes('SUPER_SECRET_EXEC_TOKEN_12345'), false);
 
+    // 6b. Serialized JSON budget guard under 6x ANSI escape expansion (\x1b -> \u001b)
+    const ansiExecRes = await execService.runExec(snapshot, {
+      context: 'dev-ctx',
+      namespace: 'default',
+      podName: 'web-1',
+      podUid: 'pod-web-1',
+      container: 'nginx',
+      command: ['ansi-huge'],
+    });
+    assert.equal(ansiExecRes.truncatedStdout, true);
+    assert.ok(
+      Buffer.byteLength(JSON.stringify(ansiExecRes), 'utf8') <= MAX_RESPONSE_BYTES,
+      'Serialized ExecRunResult with heavy ANSI escapes must stay <= MAX_RESPONSE_BYTES'
+    );
+
     // 7. Bounded timeout terminates hanging exec
     await assert.rejects(
       () =>
@@ -568,6 +667,10 @@ describe('Phase 4 — Container Terminal, Exec, Port Forwarding & Dashboard Prox
       const podEcho = await tcpRoundTrip(podSession.localPort, 'hello-pod');
       assert.equal(podEcho, 'PF[web-1:8080]:hello-pod');
 
+      // Half-closed TCP client (writes + sends FIN before pod replies) still receives delayed response
+      const halfCloseEcho = await tcpHalfCloseRoundTrip(podSession.localPort, 'HALF_CLOSE');
+      assert.equal(halfCloseEcho, 'PF_HALF_CLOSE_OK[web-1:8080]');
+
       // Starting another forward on the SAME localPort returns CONFLICT (EADDRINUSE)
       await assert.rejects(
         () =>
@@ -654,16 +757,65 @@ describe('Phase 4 — Container Terminal, Exec, Port Forwarding & Dashboard Prox
       assert.equal(reused.reused, true);
       assert.equal(reused.session.sessionId, started.session.sessionId);
 
-      // 4. Loopback HTTP proxy serves authenticated Dashboard page
-      const res = await httpGetLocal(`${started.session.url}overview`);
+      // 4. Loopback HTTP proxy serves authenticated Dashboard page and strips Cookie/Origin/Referer/X-Forwarded-*
+      const reqCountBefore = server.requests.length;
+      const res = await httpGetLocal(`${started.session.url}overview`, {
+        Cookie: 'session=leak-me',
+        Origin: 'https://evil.example',
+        Referer: 'https://evil.example/page',
+        'X-Forwarded-For': '10.0.0.99',
+      });
       assert.equal(res.statusCode, 200);
       assert.ok(res.body.includes('Kubernetes Dashboard Mock'));
       assert.ok(res.body.includes('path=/overview'));
+      const proxiedReq = server.requests[server.requests.length - 1]!;
+      assert.equal(proxiedReq.headers?.cookie, undefined, 'Cookie header must be stripped');
+      assert.equal(proxiedReq.headers?.origin, undefined, 'Origin header must be stripped');
+      assert.equal(proxiedReq.headers?.referer, undefined, 'Referer header must be stripped');
+      assert.equal(proxiedReq.headers?.['x-forwarded-for'], undefined, 'X-Forwarded-* headers must be stripped');
 
-      // 5. External 3xx redirect refused with 502 (zero credential leakage!)
+      // 4b. DNS-rebinding defense: reject non-loopback Host header with 403 before contacting upstream
+      const countBeforeHost = server.requests.length;
+      const badHostRes = await rawHttpGetLocal(started.session.localPort, '/overview', 'evil.example:80');
+      assert.equal(badHostRes.statusCode, 403);
+      assert.equal(server.requests.length, countBeforeHost, 'Invalid Host request must never reach upstream K8s API');
+
+      // 4c. SSRF / Path traversal defense: raw dot-segments, encoded dot-segments, mixed, backslash -> 400/403 & zero upstream hits
+      const countBeforeTraversal = server.requests.length;
+      for (const badPath of [
+        '/../../../../../../../api/v1/secrets',
+        '/..%2f..%2fapi/v1/secrets',
+        '/%2e%2e/%2e%2e/api/v1/secrets',
+        '/%2e./api/v1/secrets',
+        '/\\api/v1/secrets',
+      ]) {
+        const travRes = await rawHttpGetLocal(started.session.localPort, badPath);
+        assert.ok(
+          travRes.statusCode === 400 || travRes.statusCode === 403,
+          `Expected 400/403 for traversal path ${badPath}, got ${travRes.statusCode}`
+        );
+      }
+      assert.equal(
+        server.requests.length,
+        countBeforeTraversal,
+        'Path traversal / SSRF payloads must never reach the upstream Kubernetes API'
+      );
+      assert.ok(server.requests.length > reqCountBefore);
+
+      // 5. Strict 3xx redirect hardening: refuse external, prefix-smuggle (//evil), and backslash (/\evil); allow safe same-proxy relative
       const redirRes = await httpGetLocal(`${started.session.url}redirect-external`);
       assert.equal(redirRes.statusCode, 502);
       assert.ok(redirRes.body.includes('redirect was refused'));
+
+      const smuggleRes = await httpGetLocal(`${started.session.url}redirect-prefix-smuggle`);
+      assert.equal(smuggleRes.statusCode, 502);
+
+      const backslashRes = await httpGetLocal(`${started.session.url}redirect-backslash`);
+      assert.equal(backslashRes.statusCode, 502);
+
+      const safeRedirRes = await httpGetLocal(`${started.session.url}redirect-safe-relative`);
+      assert.equal(safeRedirRes.statusCode, 302);
+      assert.equal(safeRedirRes.headers.location, '/workloads');
 
       // 6. Stop closes loopback proxy
       assert.equal(await dash.stop(started.session.sessionId), true);
@@ -684,6 +836,7 @@ describe('Phase 4 — Container Terminal, Exec, Port Forwarding & Dashboard Prox
     const postedEvents: Array<{ event: string; payload: unknown }> = [];
     const hostCalls: Array<{ method: string; params: unknown }> = [];
     const settingsMap = new Map<string, unknown>([['kubeconfigPath', kcPath]]);
+    const settingListeners = new Set<(ev: { key: string; oldValue: unknown; newValue: unknown }) => void>();
 
     const track = (fn?: () => void): Disposable => ({ dispose: () => fn?.() });
     const mockOrca: OrcaWorkerApi = {
@@ -722,7 +875,10 @@ describe('Phase 4 — Container Terminal, Exec, Port Forwarding & Dashboard Prox
         set: async (k: string, v: unknown) => {
           settingsMap.set(k, v);
         },
-        onDidChange: () => track(),
+        onDidChange: (listener) => {
+          settingListeners.add(listener);
+          return track(() => settingListeners.delete(listener));
+        },
       } as SettingsApi,
       log: () => {},
     };
@@ -733,11 +889,22 @@ describe('Phase 4 — Container Terminal, Exec, Port Forwarding & Dashboard Prox
       const bootstrapFn = panelHandlers.get('k8s:bootstrap')!;
       const opFn = panelHandlers.get('k8s:op')!;
       const diagFn = panelHandlers.get('k8s:diagnostics')!;
+      const settingsSetFn = panelHandlers.get('k8s:settings.set')!;
 
       const boot = (await bootstrapFn({}, ctx)) as ApiResponse<BootstrapPayload>;
       assert.equal(boot.ok, true);
       if (!boot.ok) throw new Error('bootstrap failed');
       const epoch = boot.data.identityEpoch;
+
+      // Missing identityEpoch MUST be rejected with EXPIRED on all 4 session-start / exec ops
+      for (const opName of ['terminal.start', 'exec.run', 'portforward.start', 'dashboard.start']) {
+        const missingEpochRes = (await opFn(
+          { op: opName, params: { context: 'dev-ctx' } },
+          ctx
+        )) as ApiResponse<unknown>;
+        assert.equal(missingEpochRes.ok, false, `${opName} must reject missing identityEpoch`);
+        if (!missingEpochRes.ok) assert.equal(missingEpochRes.error.code, 'EXPIRED');
+      }
 
       // Stale epoch rejected for terminal.start
       const staleTerm = (await opFn(
@@ -808,6 +975,31 @@ describe('Phase 4 — Container Terminal, Exec, Port Forwarding & Dashboard Prox
             (e.payload as { commandId?: string }).commandId === COMMAND_IDS.showPortForwards
         )
       );
+
+      // Toggling readOnlyMode ON via k8s:settings.set terminates active terminals immediately
+      await settingsSetFn({ readOnlyMode: true }, ctx);
+      const diagAfterRo1 = (await diagFn({}, ctx)) as ApiResponse<DiagnosticsSummary>;
+      assert.equal(diagAfterRo1.ok, true);
+      if (diagAfterRo1.ok) assert.equal(diagAfterRo1.data.activeTerminals, 0);
+
+      // Re-enable writes, start another terminal, then flip readOnlyMode ON via orca.settings.onDidChange
+      await settingsSetFn({ readOnlyMode: false }, ctx);
+      const term2Res = (await opFn(
+        {
+          op: 'terminal.start',
+          identityEpoch: epoch,
+          params: { context: 'dev-ctx', namespace: 'default', podName: 'web-1', podUid: 'pod-web-1', container: 'nginx' },
+        },
+        ctx
+      )) as ApiResponse<TerminalSessionDto>;
+      assert.equal(term2Res.ok, true);
+      for (const listener of settingListeners) {
+        listener({ key: 'readOnlyMode', oldValue: false, newValue: true });
+      }
+      await waitFor(async () => {
+        const d = (await diagFn({}, ctx)) as ApiResponse<DiagnosticsSummary>;
+        return d.ok && d.data.activeTerminals === 0;
+      });
 
       // Deactivate tears down active port-forward & dashboard listeners cleanly
       const pfLocalPort = pfRes.data.localPort;

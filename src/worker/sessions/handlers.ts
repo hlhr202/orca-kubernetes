@@ -52,9 +52,22 @@ export async function handlePhase4Operation(
     strParam(params, 'context') || input.context || snapshot.activeContext || '';
   const resolveNamespace = (): string =>
     strParam(params, 'namespace') || input.namespace || snapshot.activeNamespace || 'default';
+  const requireValidEpoch = (): ApiResponse<unknown> | null => {
+    if (!input.identityEpoch || input.identityEpoch !== epoch) {
+      return errorResponse(
+        'EXPIRED',
+        'Client identityEpoch is missing or stale. Refresh explorer state before retrying.',
+        { expectedEpoch: epoch },
+        epoch
+      );
+    }
+    return null;
+  };
 
   switch (input.op) {
     case 'terminal.start': {
+      const epochErr = requireValidEpoch();
+      if (epochErr) return epochErr;
       const context = resolveContext();
       const namespace = resolveNamespace();
       const podName = strParam(params, 'podName');
@@ -123,6 +136,8 @@ export async function handlePhase4Operation(
     }
 
     case 'exec.run': {
+      const epochErr = requireValidEpoch();
+      if (epochErr) return epochErr;
       const context = resolveContext();
       const namespace = resolveNamespace();
       const podName = strParam(params, 'podName');
@@ -156,6 +171,8 @@ export async function handlePhase4Operation(
     }
 
     case 'portforward.start': {
+      const epochErr = requireValidEpoch();
+      if (epochErr) return epochErr;
       const context = resolveContext();
       const resource = resourceParam(params);
       const remotePort = numParam(params, 'remotePort');
@@ -193,6 +210,8 @@ export async function handlePhase4Operation(
     }
 
     case 'dashboard.start': {
+      const epochErr = requireValidEpoch();
+      if (epochErr) return epochErr;
       const context = resolveContext();
       if (!context) {
         return errorResponse('INVALID_PARAMS', 'dashboard.start requires context.', undefined, epoch);

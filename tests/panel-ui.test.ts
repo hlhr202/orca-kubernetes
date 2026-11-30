@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { Window } from 'happy-dom';
 import type { OrcaFrameApi } from 'orca/frame';
 import type { Disposable, EditorTypography, ThemeChangeEvent } from 'orca/host';
 import {
@@ -46,90 +45,16 @@ import { InspectorPane } from '../src/panel/views/inspector-pane.ts';
 import { computeLineDiff, DiffView, Table, Tabs, ToastManager } from '../src/panel/ui/primitives.ts';
 import { SplitView } from '../src/panel/ui/split-view.ts';
 import { computeFlippedPosition, Tree, type TreeNodeData } from '../src/panel/ui/tree.ts';
-
-let domWindow: Window;
-
-function installDom(): void {
-  domWindow = new Window({ url: 'https://orca-plugin-frame.local/panel.html', width: 1024, height: 768 });
-  const g = globalThis as Record<string, unknown>;
-  g.window = domWindow;
-  g.document = domWindow.document;
-  g.HTMLElement = domWindow.HTMLElement;
-  g.HTMLInputElement = domWindow.HTMLInputElement;
-  g.HTMLTextAreaElement = domWindow.HTMLTextAreaElement;
-  g.HTMLButtonElement = domWindow.HTMLButtonElement;
-  g.Element = domWindow.Element;
-  g.Node = domWindow.Node;
-  g.Event = domWindow.Event;
-  g.MouseEvent = domWindow.MouseEvent;
-  g.KeyboardEvent = domWindow.KeyboardEvent;
-  g.PointerEvent = domWindow.PointerEvent;
-  g.CSS = { escape: (val: string) => val };
-}
-
-function teardownDom(): void {
-  domWindow.close();
-}
-
-function dispatchKey(target: EventTarget, key: string, opts?: { shiftKey?: boolean }): void {
-  const ev = new domWindow.KeyboardEvent('keydown', { key, bubbles: true, shiftKey: opts?.shiftKey });
-  target.dispatchEvent(ev as unknown as Event);
-}
-
-function dispatchInput(target: EventTarget): void {
-  const ev = new domWindow.Event('input', { bubbles: true });
-  target.dispatchEvent(ev as unknown as Event);
-}
-
-function createSampleTreeNodes(): TreeNodeData[] {
-  return [
-    {
-      id: 'ctx-dev',
-      label: 'dev-cluster',
-      description: 'active',
-      tooltip: 'Context dev-cluster (https://127.0.0.1:6443)',
-      icon: 'cluster',
-      tone: 'ready',
-      expandable: true,
-      expanded: true,
-      children: [
-        {
-          id: 'grp-workloads',
-          label: 'Workloads',
-          icon: 'workload',
-          expandable: true,
-          expanded: false,
-          children: [
-            { id: 'pod-web-1', label: 'web-1', description: 'Running', icon: 'pod', tone: 'ready' },
-            { id: 'pod-api-2', label: 'api-2', description: 'CrashLoop', icon: 'pod', tone: 'error', state: 'failed' },
-          ],
-        },
-        {
-          id: 'grp-empty',
-          label: 'Storage',
-          icon: 'storage',
-          expandable: true,
-          expanded: false,
-          state: 'empty',
-        },
-        {
-          id: 'grp-loading',
-          label: 'Custom Resources',
-          icon: 'crd',
-          expandable: true,
-          expanded: false,
-          state: 'loading',
-        },
-        {
-          id: 'grp-stale',
-          label: 'Helm Releases',
-          icon: 'helm',
-          state: 'stale',
-        },
-      ],
-    },
-  ];
-}
+import {
+  createPhase4MockHarness,
+  createSampleTreeNodes,
+  dispatchChange,
+  dispatchInput,
+  dispatchKey,
+  getDomWindow,
+  installDom,
+  teardownDom,
+} from './panel-test-helpers.ts';
 
 describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
   beforeEach(() => {
@@ -246,7 +171,7 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
 
     // Double-click on chevron stops propagation so row does not toggle twice
     const expandedBefore = tree.isExpanded('ctx-dev');
-    chevronBtn.dispatchEvent(new domWindow.MouseEvent('dblclick', { bubbles: true }) as unknown as Event);
+    chevronBtn.dispatchEvent(new (getDomWindow().MouseEvent)('dblclick', { bubbles: true }) as unknown as Event);
     assert.equal(tree.isExpanded('ctx-dev'), expandedBefore);
 
     // Collapse All
@@ -1617,244 +1542,12 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     assert.deepEqual(parseExecCommandArgs('ls -la "/var/log/my app"'), ['ls', '-la', '/var/log/my app']);
     assert.deepEqual(parseExecCommandArgs('sh\n-c\necho $HOME; id'), ['sh', '-c', 'echo $HOME; id']);
 
-    const calledOps: Array<{ op: string; params?: Record<string, unknown> }> = [];
-    const openedUrls: string[] = [];
-    const streamHandlers = new Set<(payload: StreamEventPayload) => void>();
-    const commandHandlers = new Set<(payload: { commandId: string; timestamp: number }) => void>();
-    let enableShellOpenExternal = true;
-    let activePfList: Array<Record<string, unknown>> = [];
-
-    const makeMockOrca = (): OrcaFrameApi =>
-      ({
-        api: { major: 1, minor: 10 },
-        locale: 'en-US',
-        host: { has: () => false, call: async () => undefined },
-        ...(enableShellOpenExternal
-          ? {
-              shell: {
-                openExternal: async (url: string) => {
-                  openedUrls.push(url);
-                },
-              },
-            }
-          : {}),
-        plugin: {
-          request: async (name: string, input: unknown) => {
-            if (name === 'k8s:bootstrap') {
-              const payload: BootstrapPayload = {
-                pluginVersion: '1.0.0',
-                apiVersion: { major: 1, minor: 10 },
-                identityEpoch: 'k8s-p4-ui',
-                settings: { ...DEFAULT_PLUGIN_SETTINGS },
-                contexts: [{ name: 'dev-ctx', namespace: 'default', isCurrent: true }],
-                activeContext: 'dev-ctx',
-                activeNamespace: 'default',
-                warnings: [],
-                capabilities: { statusBar: true, notifications: false },
-              };
-              return okResponse(payload, 'k8s-p4-ui');
-            }
-            const req = input as OperationRequestInput;
-            calledOps.push({ op: req.op, params: req.params });
-
-            if (req.op === 'logs.targets') {
-              return okResponse(
-                {
-                  pods: [
-                    {
-                      name: 'web-1',
-                      namespace: 'default',
-                      uid: 'pod-web-1',
-                      status: 'Running',
-                      containers: [{ name: 'nginx', category: 'app' }],
-                    },
-                  ],
-                },
-                'k8s-p4-ui'
-              );
-            }
-            if (req.op === 'terminal.list') {
-              return okResponse(
-                {
-                  sessions: [
-                    {
-                      sessionId: 'term-reattach-1',
-                      context: 'dev-ctx',
-                      namespace: 'default',
-                      podName: 'web-1',
-                      podUid: 'pod-web-1',
-                      container: 'nginx',
-                      command: ['/bin/sh'],
-                      cols: 80,
-                      rows: 24,
-                      status: 'connected',
-                      seq: 2,
-                      startedAt: Date.now(),
-                    },
-                  ],
-                },
-                'k8s-p4-ui'
-              );
-            }
-            if (req.op === 'terminal.reattach') {
-              return okResponse(
-                {
-                  session: {
-                    sessionId: 'term-reattach-1',
-                    context: 'dev-ctx',
-                    namespace: 'default',
-                    podName: 'web-1',
-                    podUid: 'pod-web-1',
-                    container: 'nginx',
-                    command: ['/bin/sh'],
-                    cols: 80,
-                    rows: 24,
-                    status: 'connected',
-                    seq: 2,
-                    startedAt: Date.now(),
-                  },
-                  snapshot: 'REATTACHED_PROMPT$ ',
-                  seq: 2,
-                  truncated: false,
-                },
-                'k8s-p4-ui'
-              );
-            }
-            if (req.op === 'terminal.close') {
-              return okResponse({ closed: true }, 'k8s-p4-ui');
-            }
-            if (req.op === 'exec.run') {
-              return okResponse(
-                {
-                  context: 'dev-ctx',
-                  namespace: 'default',
-                  podName: 'web-1',
-                  podUid: 'pod-web-1',
-                  container: 'nginx',
-                  command: req.params?.command ?? [],
-                  stdout: 'hello-stdout\n',
-                  stderr: 'warn-stderr\n',
-                  exitCode: 7,
-                  status: 'Failure',
-                  durationMs: 18,
-                },
-                'k8s-p4-ui'
-              );
-            }
-            if (req.op === 'portforward.inspectTarget') {
-              const resObj = req.params?.resource as { kind?: string; name?: string } | undefined;
-              if (resObj?.kind === 'Deployment') {
-                return okResponse(
-                  {
-                    context: 'dev-ctx',
-                    targetKind: 'Deployment',
-                    name: 'web',
-                    namespace: 'default',
-                    uid: 'dep-web',
-                    declaredTcpPorts: [{ port: 8080, protocol: 'TCP', name: 'http' }],
-                    defaultRemotePort: 8080,
-                    requiresPodSelection: true,
-                    backendPods: [
-                      { name: 'web-1', namespace: 'default', uid: 'pod-web-1', status: 'Running', ready: true, ports: [] },
-                      { name: 'web-2', namespace: 'default', uid: 'pod-web-2', status: 'Running', ready: true, ports: [] },
-                    ],
-                  },
-                  'k8s-p4-ui'
-                );
-              }
-              return okResponse(
-                {
-                  context: 'dev-ctx',
-                  targetKind: 'Pod',
-                  name: 'web-1',
-                  namespace: 'default',
-                  uid: 'pod-web-1',
-                  declaredTcpPorts: [
-                    { port: 8080, protocol: 'TCP', name: 'http' },
-                    { port: 9090, protocol: 'TCP', name: 'metrics' },
-                  ],
-                  defaultRemotePort: 8080,
-                  requiresPodSelection: false,
-                },
-                'k8s-p4-ui'
-              );
-            }
-            if (req.op === 'portforward.start') {
-              const session = {
-                sessionId: 'pf-ui-1',
-                context: 'dev-ctx',
-                targetKind: (req.params?.resource as { kind?: string })?.kind ?? 'Pod',
-                targetName: (req.params?.resource as { name?: string })?.name ?? 'web-1',
-                namespace: 'default',
-                podName: String(req.params?.backendPodName ?? 'web-1'),
-                podUid: String(req.params?.backendPodUid ?? 'pod-web-1'),
-                localHost: '127.0.0.1',
-                localPort: 54321,
-                remotePort: Number(req.params?.remotePort ?? 8080),
-                podRemotePort: Number(req.params?.remotePort ?? 8080),
-                url: 'http://127.0.0.1:54321',
-                status: 'active',
-                activeConnections: 0,
-                totalConnections: 1,
-                bytesIn: 128,
-                bytesOut: 64,
-                startedAt: Date.now(),
-              };
-              activePfList = [session];
-              return okResponse(session, 'k8s-p4-ui');
-            }
-            if (req.op === 'portforward.list') {
-              return okResponse({ sessions: activePfList }, 'k8s-p4-ui');
-            }
-            if (req.op === 'portforward.stop') {
-              activePfList = [];
-              return okResponse({ stopped: true }, 'k8s-p4-ui');
-            }
-            if (req.op === 'dashboard.start') {
-              return okResponse(
-                {
-                  reused: false,
-                  session: {
-                    sessionId: 'dash-ui-1',
-                    context: 'dev-ctx',
-                    serviceName: 'kubernetes-dashboard',
-                    serviceNamespace: 'kubernetes-dashboard',
-                    servicePort: 443,
-                    serviceScheme: 'https',
-                    localHost: '127.0.0.1',
-                    localPort: 55123,
-                    url: 'http://127.0.0.1:55123/',
-                    status: 'running',
-                    startedAt: Date.now(),
-                  },
-                },
-                'k8s-p4-ui'
-              );
-            }
-            if (req.op === 'dashboard.stop') {
-              return okResponse({ stopped: true }, 'k8s-p4-ui');
-            }
-            return okResponse({}, 'k8s-p4-ui');
-          },
-          on: (event: string, handler: (payload: unknown) => void): Disposable => {
-            if (event === 'k8s:stream') streamHandlers.add(handler as (p: StreamEventPayload) => void);
-            if (event === 'k8s:command') commandHandlers.add(handler as (p: { commandId: string; timestamp: number }) => void);
-            return {
-              dispose: () => {
-                if (event === 'k8s:stream') streamHandlers.delete(handler as (p: StreamEventPayload) => void);
-                if (event === 'k8s:command') commandHandlers.delete(handler as (p: { commandId: string; timestamp: number }) => void);
-              },
-            };
-          },
-        },
-        storage: {} as OrcaFrameApi['storage'],
-        settings: {} as OrcaFrameApi['settings'],
-        on: (): Disposable => ({ dispose: () => {} }),
-      }) as unknown as OrcaFrameApi;
+    const harness = createPhase4MockHarness();
+    const { calledOps, openedUrls, streamHandlers, commandHandlers } = harness;
 
     const appRoot = document.createElement('div');
     document.body.appendChild(appRoot);
-    const app = mountPanelApp(appRoot, makeMockOrca());
+    const app = mountPanelApp(appRoot, harness.makeOrca());
     await app.refresh(false);
     await new Promise((r) => setTimeout(r, 20));
 
@@ -1928,7 +1621,7 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     assert.equal(startPfBtn.disabled, true, 'Start button must stay disabled until user selects a Deployment backend Pod');
 
     podSelect.value = 'web-2';
-    podSelect.dispatchEvent(new domWindow.Event('change', { bubbles: true }) as unknown as Event);
+    dispatchChange(podSelect);
     assert.equal(startPfBtn.disabled, false);
     startPfBtn.click();
     await new Promise((r) => setTimeout(r, 20));
@@ -1951,7 +1644,7 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     // 6. Dashboard launcher: Desktop mode calls orca.shell.openExternal; Browser mode shows fallback notice
     const dashDesktopModal = openDashboardLauncher({
       bridge: app.bridge,
-      orca: makeMockOrca(),
+      orca: harness.makeOrca(),
       toasts: app.toasts,
       locale: 'en-US',
       context: 'dev-ctx',
@@ -1961,8 +1654,8 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     assert.equal(dashDesktopModal.dialog.querySelector('[data-browser-fallback="true"]'), null);
     dashDesktopModal.close();
 
-    enableShellOpenExternal = false;
-    const browserOrca = makeMockOrca();
+    harness.setShellAvailable(false);
+    const browserOrca = harness.makeOrca();
     const browserBridge = new PanelBridge(browserOrca);
     const dashBrowserModal = openDashboardLauncher({
       bridge: browserBridge,

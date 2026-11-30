@@ -220,7 +220,7 @@ export class K8sWsConnection {
   }
 
   public get isOpen(): boolean {
-    return !this.closed && !this.socket.destroyed;
+    return !this.closed && !this.closeSent && !this.socket.destroyed;
   }
 
   public onChannel(listener: (channel: number, data: Buffer) => void): () => void {
@@ -313,7 +313,7 @@ export class K8sWsConnection {
 
   public close(code = 1000, reason = ''): void {
     if (this.closed) return;
-    if (!this.closeSent && !this.socket.destroyed) {
+    if (!this.closeSent && !this.socket.destroyed && this.socket.writable) {
       this.closeSent = true;
       const reasonBuf = Buffer.from(reason, 'utf8').subarray(0, 123);
       const payload = Buffer.allocUnsafe(2 + reasonBuf.byteLength);
@@ -323,16 +323,15 @@ export class K8sWsConnection {
         this.socket.write(encodeMaskedClientFrame(0x08, payload, true));
         this.socket.end();
       } catch {
-        // ignore write errors during close
+        this.finalizeClose(code, reason);
+        return;
       }
+      // Allow Close frame to flush cleanly before forceful socket teardown
       this.closeTimer = setTimeout(() => {
-        try {
-          this.socket.destroy();
-        } catch {
-          // ignore
-        }
+        this.finalizeClose(code, reason);
       }, 500);
       this.closeTimer.unref();
+      return;
     }
     this.finalizeClose(code, reason);
   }
