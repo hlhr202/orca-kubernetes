@@ -2,7 +2,7 @@
 
 A full-featured **Kubernetes & Helm extension for [Orca](https://github.com/stablyai/orca)** (`>=1.4.274`, Manifest v2, Host API `1.10`), designed specifically around the familiar workflow and user experience of **[VS Code Kubernetes](https://github.com/vscode-kubernetes-tools/vscode-kubernetes-tools)** (`vscode-kubernetes-tools`, `1.4.1`). Browse clusters through a compact hierarchical node tree, inspect and diff YAML manifests, stream Pod logs and Watch events, open interactive container terminals and loopback port forwards, and manage Helm repositories and releases directly from Orca's right sidebar—styled natively with your active Orca theme, editor typography, and locale.
 
-> **Designed for VS Code Kubernetes users**: Every part of the explorer layout, interaction model, and operational flow—from the exact `Clusters` and `Helm Repos` tree hierarchy, 8-group ordering, `* ` active namespace marker, and controller/Service → Pod expansion to right-click context actions (`Load`, `Describe`, `Logs`, `Follow`, `Diff`, `Apply`, `Scale`, `Terminal`, `Port Forward`, `Helm`)—is modeled directly after the `vscode-kubernetes-tools` experience so you can switch to Orca with zero re-learning curve.
+> **Familiar to VS Code Kubernetes users**: Inspired by the `vscode-kubernetes-tools` experience, the `Clusters` and `Helm Repos` tree hierarchy, 8-group ordering, `* ` active namespace marker, controller/Service → Pod expansion, and core context-menu actions (`Load`, `Describe`, `Logs`, `Follow`, `Diff`, `Apply`, `Scale`, `Terminal`, `Port Forward`, `Helm`) are adapted natively for Orca's right sidebar so users coming from VS Code Kubernetes feel right at home.
 
 ## Previews
 
