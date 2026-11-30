@@ -197,11 +197,36 @@ export interface StreamEventPayload {
   kind: 'log' | 'watch' | 'events' | 'terminal';
   seq: number;
   items?: unknown[];
+  lines?: string[];
   text?: string;
+  status?: string;
+  resourceVersion?: string;
+  expired?: boolean;
   done?: boolean;
   truncated?: boolean;
   error?: string;
+  identityEpoch?: string;
 }
+
+export const PHASE2_OPS = Object.freeze([
+  'inspect.load',
+  'inspect.get',
+  'inspect.describe',
+  'inspect.clusterInfo',
+  'inspect.explain',
+  'inspect.loadConfigKey',
+  'logs.targets',
+  'logs.start',
+  'logs.catchup',
+  'logs.stop',
+  'events.list',
+  'events.follow',
+  'watch.add',
+  'watch.delete',
+  'watch.list',
+] as const);
+
+export type Phase2OpName = (typeof PHASE2_OPS)[number];
 
 export function okResponse<T>(data: T, identityEpoch?: string): ApiResponse<T> {
   return identityEpoch ? { ok: true, data, identityEpoch } : { ok: true, data };

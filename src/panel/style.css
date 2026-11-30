@@ -40,6 +40,15 @@
   --k8s-kind-config: oklch(79% 0.12 85);
   --k8s-kind-secret: oklch(74% 0.15 25);
 
+  /* Syntax highlighting tokens (dark baseline; calibrated in html.dark & html.light) */
+  --k8s-tok-key: oklch(78% 0.13 235);
+  --k8s-tok-str: oklch(78% 0.14 148);
+  --k8s-tok-num: oklch(80% 0.15 68);
+  --k8s-tok-bool: oklch(76% 0.15 305);
+  --k8s-tok-null: var(--orca-muted-foreground);
+  --k8s-tok-comment: var(--orca-muted-foreground);
+  --k8s-tok-punct: var(--orca-muted-foreground);
+
   --k8s-space-1: 4px;
   --k8s-space-2: 8px;
   --k8s-space-3: 12px;
@@ -67,6 +76,10 @@ html.light {
   --k8s-kind-secret: oklch(50% 0.16 25);
   --k8s-diff-add-bg: color-mix(in srgb, var(--k8s-status-ready) 12%, var(--orca-background));
   --k8s-diff-del-bg: color-mix(in srgb, var(--k8s-status-error) 12%, var(--orca-background));
+  --k8s-tok-key: oklch(46% 0.16 245);
+  --k8s-tok-str: oklch(44% 0.15 150);
+  --k8s-tok-num: oklch(50% 0.16 55);
+  --k8s-tok-bool: oklch(48% 0.16 305);
 }
 
 *,
@@ -1241,4 +1254,271 @@ code {
   .k8s-diff-side-by-side {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+/* Phase 2 — Docked Inspector, Syntax Highlighter, Logs, Events & Watches */
+.k8s-inspector-host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.k8s-inspector-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-block: 6px;
+  margin-block-end: 8px;
+  border-block-end: 1px solid var(--k8s-hairline);
+}
+
+.k8s-btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.k8s-select,
+.k8s-input {
+  height: 24px;
+  padding-inline: 6px;
+  border: 1px solid var(--orca-input);
+  border-radius: calc(var(--orca-radius) - 2px);
+  background: var(--orca-background);
+  color: var(--orca-foreground);
+  font-size: 12px;
+}
+
+.k8s-input-num {
+  width: 68px;
+}
+
+.k8s-log-filter,
+.k8s-explain-input {
+  flex: 1 1 160px;
+  min-width: 120px;
+}
+
+.k8s-field-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--orca-muted-foreground);
+}
+
+.k8s-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--orca-foreground);
+  cursor: pointer;
+}
+
+.k8s-notice {
+  padding: 6px 10px;
+  margin-block-end: 8px;
+  border-radius: calc(var(--orca-radius) - 1px);
+  border: 1px solid var(--k8s-hairline);
+  background: var(--orca-muted);
+  color: var(--orca-foreground);
+  font-size: 12px;
+}
+
+.k8s-notice-warning {
+  background: var(--k8s-badge-warning-bg);
+  border-color: color-mix(in srgb, var(--k8s-status-warning) 35%, transparent);
+}
+
+/* Syntax-highlighted code viewer (YAML / JSON) */
+.k8s-code-viewer {
+  border: 1px solid var(--k8s-hairline);
+  border-radius: var(--orca-radius);
+  background: var(--orca-card);
+  overflow: auto;
+  max-height: 70vh;
+  padding-block: 6px;
+}
+
+.k8s-code-line {
+  display: flex;
+  align-items: baseline;
+  min-height: 1.45em;
+  padding-inline-end: 10px;
+  white-space: pre;
+}
+
+.k8s-code-viewer.is-wrap .k8s-code-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.k8s-code-ln {
+  flex: 0 0 42px;
+  padding-inline-end: 10px;
+  text-align: end;
+  color: var(--orca-muted-foreground);
+  user-select: none;
+  opacity: 0.7;
+}
+
+.k8s-code-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.k8s-tok-key {
+  color: var(--k8s-tok-key);
+}
+
+.k8s-tok-str {
+  color: var(--k8s-tok-str);
+}
+
+.k8s-tok-num {
+  color: var(--k8s-tok-num);
+}
+
+.k8s-tok-bool {
+  color: var(--k8s-tok-bool);
+  font-weight: 500;
+}
+
+.k8s-tok-null {
+  color: var(--k8s-tok-null);
+  font-style: italic;
+}
+
+.k8s-tok-comment {
+  color: var(--k8s-tok-comment);
+  font-style: italic;
+}
+
+.k8s-tok-punct {
+  color: var(--k8s-tok-punct);
+}
+
+/* Describe, Key, Explain & Cluster Info */
+.k8s-describe-section {
+  margin-block-end: 14px;
+}
+
+.k8s-section-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--orca-foreground);
+  margin-block: 8px 6px;
+}
+
+.k8s-raw-pre,
+.k8s-key-value-box {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--k8s-hairline);
+  border-radius: var(--orca-radius);
+  background: var(--orca-card);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.k8s-explain-summary {
+  margin-block-end: 10px;
+}
+
+.k8s-explain-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-block-end: 6px;
+}
+
+.k8s-explain-desc {
+  margin: 0;
+  color: var(--orca-foreground);
+}
+
+.k8s-api-groups-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block-start: 10px;
+}
+
+/* Logs, Events & Watches views */
+.k8s-logs-view,
+.k8s-events-view,
+.k8s-watches-view {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+}
+
+.k8s-log-output {
+  border: 1px solid var(--k8s-hairline);
+  border-radius: var(--orca-radius);
+  background: var(--orca-card);
+  padding: 8px 10px;
+  max-height: 64vh;
+  overflow: auto;
+  white-space: pre;
+}
+
+.k8s-log-output.is-wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.k8s-log-line {
+  min-height: 1.4em;
+}
+
+.k8s-watch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.k8s-watch-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--k8s-hairline);
+  border-radius: var(--orca-radius);
+  background: var(--orca-card);
+}
+
+.k8s-watch-card-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.k8s-watch-label {
+  font-weight: 500;
+}
+
+.k8s-watch-feed {
+  border: 1px solid var(--k8s-hairline);
+  border-radius: var(--orca-radius);
+  background: var(--orca-card);
+  padding: 6px 8px;
+  max-height: 36vh;
+  overflow: auto;
+}
+
+.k8s-watch-feed-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 2px;
 }

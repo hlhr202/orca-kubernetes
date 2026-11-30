@@ -160,7 +160,7 @@ export async function listCrdDefinitions(
         resourceVersion: entry.resourceVersion,
         creationTimestamp: entry.creationTimestamp,
       },
-      actions: ['refresh-branch', 'copy-name', 'show-info'],
+      actions: ['refresh-branch', 'load', 'get', 'describe', 'add-watch', 'explain', 'copy-name', 'show-info'],
     };
   });
 
@@ -385,7 +385,7 @@ export async function listCrdInstances(
           creationTimestamp: meta.creationTimestamp,
           namespaced: isNamespaced,
         },
-        actions: ['copy-name', 'show-info'],
+        actions: ['load', 'get', 'describe', 'show-events', 'add-watch', 'explain', 'copy-name', 'show-info'],
       };
     })
     .filter((n): n is ExplorerNodeDto => n !== null);

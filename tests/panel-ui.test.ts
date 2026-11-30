@@ -6,12 +6,25 @@ import type { Disposable, EditorTypography, ThemeChangeEvent } from 'orca/host';
 import {
   DEFAULT_PLUGIN_SETTINGS,
   MAX_REQUEST_BYTES,
+  errorResponse,
   okResponse,
   type BootstrapPayload,
   type OperationRequestInput,
+  type StreamEventPayload,
 } from '../src/protocol.ts';
 import { interpolateMessage, resolveLocale, t } from '../src/shared/i18n.ts';
-import type { NodeInfoSummary, TreeBranchResponse } from '../src/shared/tree-types.ts';
+import type {
+  ClusterInfoDto,
+  ConfigKeyDataDto,
+  EventsQueryResponse,
+  ExplainResultDto,
+  PodLogsStartResponse,
+  PodLogsTargetsResponse,
+  ResourceDescribeDto,
+  ResourceDocumentDto,
+  WatchItemDto,
+} from '../src/shared/inspect-types.ts';
+import type { ExplorerNodeDto, NodeInfoSummary, TreeBranchResponse } from '../src/shared/tree-types.ts';
 import { PanelBridge } from '../src/panel/bridge.ts';
 import {
   applyColorScheme,
@@ -21,6 +34,8 @@ import {
 } from '../src/panel/main.ts';
 import { openConfirmDialog, openEditorDialog, Modal } from '../src/panel/ui/dialog.ts';
 import { h } from '../src/panel/ui/dom.ts';
+import { renderHighlightedCode } from '../src/panel/ui/highlight.ts';
+import { InspectorPane } from '../src/panel/views/inspector-pane.ts';
 import { computeLineDiff, DiffView, Table, Tabs, ToastManager } from '../src/panel/ui/primitives.ts';
 import { SplitView } from '../src/panel/ui/split-view.ts';
 import { computeFlippedPosition, Tree, type TreeNodeData } from '../src/panel/ui/tree.ts';
@@ -911,5 +926,324 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     assert.equal(handle.tree.isExpanded('context:dev-ctx'), false);
 
     handle.dispose();
+  });
+
+  it('renders safe DOM YAML/JSON highlighter and Phase 2 InspectorPane (Load UID-pin & draft guard, Secret mask/reveal, Logs filter/stream, Events, Watches, Explain, Cluster Info)', async () => {
+    // 1. Safe DOM highlighter (YAML + JSON + XSS neutralization)
+    const yamlEl = renderHighlightedCode({
+      code: '# comment\napiVersion: v1\nreplicas: 3\nready: true\nnote: "<script>alert(1)</script>"',
+      format: 'yaml',
+      wrap: true,
+    });
+    assert.ok(yamlEl.classList.contains('is-wrap'));
+    assert.equal(yamlEl.querySelectorAll('script').length, 0, 'Highlighter must never create raw HTML elements');
+    assert.ok(yamlEl.querySelectorAll('.k8s-tok-key').length >= 4);
+    assert.ok(yamlEl.querySelectorAll('.k8s-tok-num').length >= 1);
+    assert.ok(yamlEl.querySelectorAll('.k8s-tok-bool').length >= 1);
+    assert.ok(yamlEl.querySelectorAll('.k8s-tok-comment').length >= 1);
+
+    const jsonEl = renderHighlightedCode({
+      code: '{\n  "name": "web-1",\n  "count": 2,\n  "ready": false,\n  "empty": null\n}',
+      format: 'json',
+    });
+    assert.ok(jsonEl.querySelectorAll('.k8s-tok-key').length >= 4);
+    assert.ok(jsonEl.querySelectorAll('.k8s-tok-null').length >= 1);
+
+    // 2. InspectorPane full interaction suite
+    const streamHandlers = new Set<(payload: StreamEventPayload) => void>();
+    const savedFiles: Array<{ suggestedName?: string; data: string }> = [];
+    let simulateResourceChanged = false;
+
+    const mockOrca = {
+      api: { major: 1, minor: 10 },
+      locale: 'en-US',
+      host: { has: () => false, call: async () => undefined },
+      files: {
+        saveAs: async (opts: { suggestedName?: string; data: string }) => {
+          savedFiles.push(opts);
+          return true;
+        },
+      },
+      plugin: {
+        request: async (_name: string, input: unknown) => {
+          const req = input as OperationRequestInput;
+          if (req.op === 'inspect.load') {
+            if (simulateResourceChanged && req.params?.expectedUid) {
+              return errorResponse('RESOURCE_CHANGED', 'Pod UID changed', undefined, 'k8s-p2-ui');
+            }
+            const doc: ResourceDocumentDto = {
+              context: 'dev-ctx',
+              apiVersion: 'v1',
+              kind: 'Pod',
+              name: 'web-1',
+              namespace: 'default',
+              uid: 'pod-web-1',
+              resourceVersion: '11',
+              format: req.params?.format === 'json' ? 'json' : 'yaml',
+              content: 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: web-1\n',
+              yaml: 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: web-1\n',
+              json: '{\n  "apiVersion": "v1",\n  "kind": "Pod"\n}',
+              maskedSecret: false,
+              fetchedAt: Date.now(),
+            };
+            return okResponse(doc, 'k8s-p2-ui');
+          }
+          if (req.op === 'inspect.describe') {
+            const desc: ResourceDescribeDto = {
+              context: 'dev-ctx',
+              kind: 'Pod',
+              name: 'web-1',
+              namespace: 'default',
+              source: 'api',
+              sections: [
+                { id: 'metadata', title: 'Metadata', fields: [{ label: 'Name', value: 'web-1', mono: true }] },
+              ],
+              relatedEvents: [],
+              fetchedAt: Date.now(),
+            };
+            return okResponse(desc, 'k8s-p2-ui');
+          }
+          if (req.op === 'inspect.loadConfigKey') {
+            const keyData: ConfigKeyDataDto = {
+              context: 'dev-ctx',
+              kind: 'Secret',
+              name: 'db-creds',
+              namespace: 'default',
+              key: 'password',
+              state: 'value',
+              value: 'MY_SUPER_SECRET_123',
+              byteLength: 19,
+              isSecret: true,
+              encoding: 'utf8',
+              fetchedAt: Date.now(),
+            };
+            return okResponse(keyData, 'k8s-p2-ui');
+          }
+          if (req.op === 'logs.targets') {
+            const targets: PodLogsTargetsResponse = {
+              pods: [
+                {
+                  name: 'web-1',
+                  namespace: 'default',
+                  uid: 'pod-web-1',
+                  status: 'Running',
+                  containers: [
+                    { name: 'nginx', category: 'app' },
+                    { name: 'init-db', category: 'init' },
+                    { name: 'debugger', category: 'ephemeral' },
+                  ],
+                },
+              ],
+            };
+            return okResponse(targets, 'k8s-p2-ui');
+          }
+          if (req.op === 'logs.start') {
+            const started: PodLogsStartResponse = {
+              sessionId: 'log-ui-1',
+              podName: 'web-1',
+              namespace: 'default',
+              container: 'nginx',
+              follow: true,
+              seq: 1,
+              lines: ['INFO server started', 'ERROR connection refused'],
+              done: false,
+              truncated: false,
+            };
+            return okResponse(started, 'k8s-p2-ui');
+          }
+          if (req.op === 'events.list') {
+            const evRes: EventsQueryResponse = {
+              context: 'dev-ctx',
+              namespace: 'default',
+              listResourceVersion: '800',
+              events: [
+                {
+                  uid: 'ev-1',
+                  name: 'web-1.1',
+                  namespace: 'default',
+                  type: 'Warning',
+                  reason: 'BackOff',
+                  message: 'Back-off restarting container',
+                  count: 3,
+                  sortTimestamp: Date.now(),
+                  involvedKind: 'Pod',
+                  involvedName: 'web-1',
+                },
+              ],
+              fetchedAt: Date.now(),
+            };
+            return okResponse(evRes, 'k8s-p2-ui');
+          }
+          if (req.op === 'watch.add') {
+            const item: WatchItemDto = {
+              watchId: 'watch-ui-1',
+              context: 'dev-ctx',
+              targetKind: 'object',
+              label: 'web-1 (default)',
+              namespace: 'default',
+              path: '/api/v1/namespaces/default/pods',
+              resourceVersion: '800',
+              status: 'active',
+              eventCount: 0,
+              startedAt: Date.now(),
+            };
+            return okResponse(item, 'k8s-p2-ui');
+          }
+          if (req.op === 'watch.delete') {
+            return okResponse({ deleted: true }, 'k8s-p2-ui');
+          }
+          if (req.op === 'inspect.explain') {
+            const exp: ExplainResultDto = {
+              context: 'dev-ctx',
+              fieldPath: 'pod.spec',
+              source: 'openapi',
+              kind: 'Pod',
+              version: 'v1',
+              type: 'PodSpec',
+              description: 'Specification of the desired behavior of the pod.',
+              fields: [{ name: 'containers', type: '[]Container', required: true, description: 'Containers list' }],
+              fetchedAt: Date.now(),
+            };
+            return okResponse(exp, 'k8s-p2-ui');
+          }
+          if (req.op === 'inspect.clusterInfo') {
+            const ci: ClusterInfoDto = {
+              context: 'dev-ctx',
+              serverUrl: 'https://127.0.0.1:6443',
+              gitVersion: 'v1.31.2',
+              platform: 'linux/amd64',
+              apiGroupsCount: 3,
+              coreApiVersions: ['v1'],
+              preferredApiGroups: ['apps/v1'],
+              fetchedAt: Date.now(),
+            };
+            return okResponse(ci, 'k8s-p2-ui');
+          }
+          return okResponse({}, 'k8s-p2-ui');
+        },
+        on: (event: string, handler: (payload: unknown) => void): Disposable => {
+          if (event === 'k8s:stream') streamHandlers.add(handler as (p: StreamEventPayload) => void);
+          return {
+            dispose: () => {
+              if (event === 'k8s:stream') streamHandlers.delete(handler as (p: StreamEventPayload) => void);
+            },
+          };
+        },
+      },
+      storage: {} as OrcaFrameApi['storage'],
+      settings: {} as OrcaFrameApi['settings'],
+      on: (): Disposable => ({ dispose: () => {} }),
+    } as unknown as OrcaFrameApi;
+
+    const bridge = new PanelBridge(mockOrca);
+    const toasts = new ToastManager();
+    const inspector = new InspectorPane({
+      bridge,
+      toasts,
+      getLocale: () => 'en-US',
+      onRefreshBranch: () => {},
+      onCopyNodeName: () => {},
+    });
+    document.body.appendChild(inspector.element);
+
+    const podNode: ExplorerNodeDto = {
+      id: 'dev-ctx:pod:default:web-1',
+      kind: 'pod',
+      label: 'web-1',
+      copyValue: 'web-1',
+      expandable: true,
+      context: 'dev-ctx',
+      namespace: 'default',
+      resource: { kind: 'Pod', plural: 'pods', version: 'v1', name: 'web-1', namespace: 'default', uid: 'pod-web-1' },
+      actions: ['load', 'get', 'describe', 'logs', 'show-events', 'add-watch', 'explain'],
+    };
+
+    // Load YAML + Save As + Unsaved draft guard + UID-pinned RESOURCE_CHANGED
+    await inspector.openLoad(podNode);
+    assert.ok(inspector.element.querySelector('.k8s-code-viewer'));
+    const saveAsBtn = Array.from(inspector.element.querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => b.textContent?.includes('Save As')
+    )!;
+    assert.ok(saveAsBtn);
+    saveAsBtn.click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(savedFiles.length, 1);
+    assert.equal(savedFiles[0]?.suggestedName, 'web-1.yaml');
+
+    // Unsaved draft guard blocks refresh until user confirms via ConfirmDialog
+    inspector.setDraftDirty(true);
+    const pendingRefresh = inspector.openLoad(podNode, { pinUid: true });
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+    assert.ok(dialog, 'Dirty draft refresh must open ConfirmDialog');
+    const cancelBtn = dialog.querySelector<HTMLButtonElement>('.k8s-btn:not(.k8s-btn-danger)')!;
+    cancelBtn.click();
+    await pendingRefresh;
+    assert.equal(inspector.isDraftDirty(), true, 'Cancelling ConfirmDialog must preserve dirty draft');
+
+    // UID-pinned refresh shows RESOURCE_CHANGED error state cleanly
+    inspector.setDraftDirty(false);
+    simulateResourceChanged = true;
+    await inspector.openLoad(podNode, { pinUid: true });
+    assert.ok(inspector.element.textContent?.includes('UID changed'));
+    simulateResourceChanged = false;
+
+    // Secret key inspection: masked by default, reveal toggle works without modal
+    const secretKeyNode: ExplorerNodeDto = {
+      id: 'dev-ctx:secret-key:default:db-creds:password',
+      kind: 'data-key',
+      label: 'password',
+      copyValue: 'password',
+      expandable: false,
+      context: 'dev-ctx',
+      namespace: 'default',
+      resource: { kind: 'Secret', name: 'db-creds', namespace: 'default', key: 'password' },
+      actions: ['load-config-key', 'copy-name', 'show-info'],
+    };
+    await inspector.openConfigKey(secretKeyNode);
+    const valBoxBefore = inspector.element.querySelector<HTMLElement>('.k8s-key-value-box')!;
+    assert.equal(valBoxBefore.dataset.masked, 'true');
+    assert.equal(valBoxBefore.textContent?.includes('MY_SUPER_SECRET_123'), false);
+
+    const revealBtn = inspector.element.querySelector<HTMLButtonElement>('[data-role="toggle-reveal"]')!;
+    revealBtn.click();
+    const valBoxAfter = inspector.element.querySelector<HTMLElement>('.k8s-key-value-box')!;
+    assert.equal(valBoxAfter.dataset.masked, 'false');
+    assert.equal(valBoxAfter.textContent, 'MY_SUPER_SECRET_123');
+
+    // Logs: app/init/ephemeral containers, stream append, filter
+    await inspector.openLogs(podNode);
+    assert.ok(inspector.element.textContent?.includes('init-db [init]'));
+    assert.ok(inspector.element.textContent?.includes('debugger [ephemeral]'));
+    for (const fn of streamHandlers) {
+      fn({ streamId: 'log-ui-1', kind: 'log', seq: 2, lines: ['WARN disk almost full'] });
+    }
+    assert.equal(inspector.element.querySelectorAll('.k8s-log-line').length, 3);
+    const filterEl = inspector.element.querySelector<HTMLInputElement>('.k8s-log-filter')!;
+    filterEl.value = 'ERROR';
+    dispatchInput(filterEl);
+    assert.equal(inspector.element.querySelectorAll('.k8s-log-line').length, 1);
+
+    // Events table
+    await inspector.openEvents(podNode, false);
+    assert.ok(inspector.element.textContent?.includes('BackOff'));
+    assert.ok(inspector.element.textContent?.includes('3'));
+
+    // Watches: add & delete
+    await inspector.addWatch(podNode);
+    assert.ok(inspector.element.querySelector('[data-watch-id="watch-ui-1"]'));
+    const delWatchBtn = inspector.element.querySelector<HTMLButtonElement>('button[aria-label="Delete Watch"]')!;
+    delWatchBtn.click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(inspector.element.querySelector('[data-watch-id="watch-ui-1"]'), null);
+
+    // Describe, Explain & Cluster Info
+    await inspector.openDescribe(podNode);
+    assert.ok(inspector.element.textContent?.includes('Metadata'));
+    await inspector.openExplain('dev-ctx', 'pod.spec');
+    assert.ok(inspector.element.textContent?.includes('containers'));
+    await inspector.openClusterInfo('dev-ctx');
+    assert.ok(inspector.element.textContent?.includes('v1.31.2'));
+
+    inspector.dispose();
   });
 });

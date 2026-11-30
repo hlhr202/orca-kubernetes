@@ -39,7 +39,17 @@ export type IconName =
   | 'spinner'
   | 'file'
   | 'diff'
-  | 'arrow-left';
+  | 'arrow-left'
+  | 'logs'
+  | 'events'
+  | 'watch'
+  | 'book'
+  | 'download'
+  | 'wrap'
+  | 'play'
+  | 'stop'
+  | 'table'
+  | 'trash';
 
 interface IconShape {
   viewBox?: string;
@@ -169,6 +179,36 @@ const ICON_SHAPES: Record<IconName, IconShape> = {
   },
   'arrow-left': {
     paths: ['M12.5 8H3.5', 'M7 4.5L3.5 8L7 11.5'],
+  },
+  logs: {
+    paths: ['M3 3.5H13', 'M3 6.5H11', 'M3 9.5H13', 'M3 12.5H9'],
+  },
+  events: {
+    paths: ['M2 8H4.5L6.5 3.5L9.5 12.5L11.5 8H14'],
+  },
+  watch: {
+    paths: ['M1.8 8C3.2 5 5.4 3.5 8 3.5C10.6 3.5 12.8 5 14.2 8C12.8 11 10.6 12.5 8 12.5C5.4 12.5 3.2 11 1.8 8Z', 'M8 6A2 2 0 1 0 8 10A2 2 0 1 0 8 6Z'],
+  },
+  book: {
+    paths: ['M3 3H7.5C8.5 3 9 3.5 9 4.5V13C9 12.2 8.4 11.8 7.5 11.8H3Z', 'M13 3H8.5C7.5 3 7 3.5 7 4.5V13C7 12.2 7.6 11.8 8.5 11.8H13Z'],
+  },
+  download: {
+    paths: ['M8 2.5V10', 'M5 7.5L8 10.5L11 7.5', 'M3 13H13'],
+  },
+  wrap: {
+    paths: ['M2.5 4.5H13.5', 'M2.5 8H11A2 2 0 0 1 11 12H8.5', 'M10 10.5L8.5 12L10 13.5', 'M2.5 11.5H6'],
+  },
+  play: {
+    paths: ['M5 3.5L12.5 8L5 12.5Z'],
+  },
+  stop: {
+    paths: ['M4.5 4.5H11.5V11.5H4.5Z'],
+  },
+  table: {
+    paths: ['M2.5 3.5H13.5V12.5H2.5Z', 'M2.5 6.5H13.5', 'M6.5 6.5V12.5', 'M10 6.5V12.5'],
+  },
+  trash: {
+    paths: ['M3.5 4.5H12.5', 'M6 4.5V3H10V4.5', 'M5 4.5V13H11V4.5', 'M7 7V11', 'M9 7V11'],
   },
 };
 

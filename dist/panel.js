@@ -33,6 +33,23 @@
     "statusBarEnabled",
     "notifyOnWorkloadFailure"
   ]);
+  var PHASE2_OPS = Object.freeze([
+    "inspect.load",
+    "inspect.get",
+    "inspect.describe",
+    "inspect.clusterInfo",
+    "inspect.explain",
+    "inspect.loadConfigKey",
+    "logs.targets",
+    "logs.start",
+    "logs.catchup",
+    "logs.stop",
+    "events.list",
+    "events.follow",
+    "watch.add",
+    "watch.delete",
+    "watch.list"
+  ]);
   function errorResponse(code, message, details, identityEpoch) {
     const error = details ? { code, message, details } : { code, message };
     return identityEpoch ? { ok: false, error, identityEpoch } : { ok: false, error };
@@ -64,6 +81,18 @@
     "action.copyName": "Copy Name",
     "action.showInfo": "Show Info",
     "action.loadMore": "Load more",
+    "action.load": "Load",
+    "action.get": "Get",
+    "action.describe": "Describe",
+    "action.describeRefresh": "Describe Refresh",
+    "action.loadConfigKey": "Load Key Value",
+    "action.logs": "Logs",
+    "action.showEvents": "Show Events",
+    "action.followEvents": "Follow Events",
+    "action.explain": "Explain",
+    "action.clusterInfo": "Cluster Info",
+    "action.addWatch": "Add Watch",
+    "action.deleteWatch": "Delete Watch",
     "toast.copied": 'Copied "{0}"',
     "toast.copyFailed": "Copy failed",
     "toast.loadFailed": "Failed to load {0}: {1}",
@@ -113,7 +142,92 @@
     "statusBar.tooltipNamespace": "Namespace: {0}",
     "statusBar.tooltipMode": "Mode: {0}",
     "statusBar.modeReadOnly": "Read-Only",
-    "statusBar.modeReadWrite": "Read/Write"
+    "statusBar.modeReadWrite": "Read/Write",
+    "inspector.tabYaml": "YAML",
+    "inspector.tabGet": "Get",
+    "inspector.tabDescribe": "Describe",
+    "inspector.tabKey": "Key",
+    "inspector.tabLogs": "Logs",
+    "inspector.tabEvents": "Events",
+    "inspector.tabExplain": "Explain",
+    "inspector.tabClusterInfo": "Cluster Info",
+    "inspector.tabWatches": "Watches",
+    "inspector.refresh": "Refresh",
+    "inspector.copy": "Copy",
+    "inspector.export": "Save As...",
+    "inspector.wrap": "Word Wrap",
+    "inspector.formatYaml": "YAML",
+    "inspector.formatJson": "JSON",
+    "inspector.secretMaskedNotice": "Secret values are masked in manifest view. Inspect an individual key under the Secret to view its decoded content.",
+    "inspector.resourceChanged": "Target resource was replaced (UID changed). Reload explicitly to view the new object.",
+    "inspector.unsavedDraftTitle": "Discard Unsaved Draft?",
+    "inspector.unsavedDraftMessage": "You have unsaved edits in this document. Refreshing from the cluster will discard your draft.",
+    "inspector.discardAndRefresh": "Discard & Refresh",
+    "inspector.exported": 'Exported "{0}".',
+    "inspector.exportUnavailable": "File export is unavailable in this host environment.",
+    "describe.useKubectl": "Use kubectl",
+    "describe.sourceApi": "API",
+    "describe.sourceKubectl": "kubectl",
+    "describe.relatedEvents": "Related Events",
+    "describe.noEvents": "No related events found.",
+    "key.stateValue": "Value",
+    "key.stateEmpty": "Empty",
+    "key.stateAbsent": "Absent",
+    "key.stateBinary": "Binary",
+    "key.stateDecodeError": "Base64 Decode Error",
+    "key.reveal": "Reveal",
+    "key.mask": "Mask",
+    "key.copyValue": "Copy Value",
+    "key.maskedHint": "Value is masked by default. Click Reveal to inspect or Copy Value directly.",
+    "key.bytes": "{0} bytes",
+    "logs.pod": "Pod",
+    "logs.container": "Container",
+    "logs.tailLines": "Tail",
+    "logs.sinceSeconds": "Since (s)",
+    "logs.timestamps": "Timestamps",
+    "logs.previous": "Previous",
+    "logs.follow": "Follow",
+    "logs.stop": "Stop",
+    "logs.clear": "Clear",
+    "logs.filterPlaceholder": "Filter log lines...",
+    "logs.noTargets": "No pods or containers found for logs.",
+    "logs.statusStreaming": "Streaming",
+    "logs.statusEof": "EOF",
+    "logs.statusTruncated": "Truncated",
+    "logs.statusStopped": "Stopped",
+    "logs.catApp": "app",
+    "logs.catInit": "init",
+    "logs.catEphemeral": "ephemeral",
+    "events.follow": "Follow Events",
+    "events.stopFollow": "Stop Following",
+    "events.empty": "No events in this scope.",
+    "events.expired": "Event stream expired (410 Gone); resyncing...",
+    "events.colType": "Type",
+    "events.colReason": "Reason",
+    "events.colObject": "Object",
+    "events.colCount": "Count",
+    "events.colAge": "Last Seen",
+    "events.colMessage": "Message",
+    "explain.placeholder": "Field path (e.g. pod.spec.containers)",
+    "explain.run": "Explain",
+    "explain.noFields": "No nested fields.",
+    "explain.required": "required",
+    "clusterInfo.version": "Kubernetes Version",
+    "clusterInfo.platform": "Platform",
+    "clusterInfo.goVersion": "Go Version",
+    "clusterInfo.server": "API Server",
+    "clusterInfo.apiGroups": "API Groups",
+    "clusterInfo.coreVersions": "Core API Versions",
+    "watch.empty": "No active watches. Right-click a resource or branch and select Add Watch.",
+    "watch.added": 'Watch started for "{0}".',
+    "watch.deleted": "Watch removed.",
+    "watch.recentChanges": "Recent Watch Updates",
+    "watch.statusActive": "Active",
+    "watch.statusReconnecting": "Reconnecting",
+    "watch.statusResyncing": "Resyncing",
+    "watch.statusExpired": "Expired",
+    "watch.statusError": "Error",
+    "watch.statusStopped": "Stopped"
   };
 
   // src/shared/locales/zh-cn.ts
@@ -142,6 +256,18 @@
     "action.copyName": "\u590D\u5236\u540D\u79F0",
     "action.showInfo": "\u663E\u793A\u4FE1\u606F",
     "action.loadMore": "\u52A0\u8F7D\u66F4\u591A",
+    "action.load": "\u52A0\u8F7D\u6E05\u5355 (Load)",
+    "action.get": "\u6982\u89C8 (Get)",
+    "action.describe": "\u8BE6\u60C5 (Describe)",
+    "action.describeRefresh": "\u5237\u65B0 Describe",
+    "action.loadConfigKey": "\u67E5\u770B\u952E\u503C",
+    "action.logs": "\u65E5\u5FD7 (Logs)",
+    "action.showEvents": "\u67E5\u770B\u4E8B\u4EF6",
+    "action.followEvents": "\u8DDF\u8E2A\u4E8B\u4EF6",
+    "action.explain": "\u5B57\u6BB5\u8BF4\u660E (Explain)",
+    "action.clusterInfo": "\u96C6\u7FA4\u4FE1\u606F",
+    "action.addWatch": "\u6DFB\u52A0\u76D1\u89C6 (Watch)",
+    "action.deleteWatch": "\u5220\u9664\u76D1\u89C6",
     "toast.copied": '\u5DF2\u590D\u5236 "{0}"',
     "toast.copyFailed": "\u590D\u5236\u5931\u8D25",
     "toast.loadFailed": "\u52A0\u8F7D {0} \u5931\u8D25\uFF1A{1}",
@@ -191,7 +317,92 @@
     "statusBar.tooltipNamespace": "\u547D\u540D\u7A7A\u95F4\uFF1A{0}",
     "statusBar.tooltipMode": "\u6A21\u5F0F\uFF1A{0}",
     "statusBar.modeReadOnly": "\u53EA\u8BFB",
-    "statusBar.modeReadWrite": "\u8BFB\u5199"
+    "statusBar.modeReadWrite": "\u8BFB\u5199",
+    "inspector.tabYaml": "YAML",
+    "inspector.tabGet": "Get",
+    "inspector.tabDescribe": "Describe",
+    "inspector.tabKey": "\u952E\u503C",
+    "inspector.tabLogs": "\u65E5\u5FD7",
+    "inspector.tabEvents": "\u4E8B\u4EF6",
+    "inspector.tabExplain": "Explain",
+    "inspector.tabClusterInfo": "\u96C6\u7FA4\u4FE1\u606F",
+    "inspector.tabWatches": "\u76D1\u89C6",
+    "inspector.refresh": "\u5237\u65B0",
+    "inspector.copy": "\u590D\u5236",
+    "inspector.export": "\u53E6\u5B58\u4E3A...",
+    "inspector.wrap": "\u81EA\u52A8\u6362\u884C",
+    "inspector.formatYaml": "YAML",
+    "inspector.formatJson": "JSON",
+    "inspector.secretMaskedNotice": "\u6E05\u5355\u89C6\u56FE\u4E2D Secret \u503C\u5DF2\u8131\u654F\u3002\u8BF7\u5728 Secret \u4E0B\u9009\u62E9\u5177\u4F53\u952E\u540D\u6309\u9700\u67E5\u770B\u89E3\u7801\u5185\u5BB9\u3002",
+    "inspector.resourceChanged": "\u76EE\u6807\u8D44\u6E90\u5DF2\u88AB\u66FF\u6362\uFF08UID \u5DF2\u53D8\u5316\uFF09\u3002\u8BF7\u624B\u52A8\u91CD\u65B0\u52A0\u8F7D\u4EE5\u67E5\u770B\u65B0\u5BF9\u8C61\u3002",
+    "inspector.unsavedDraftTitle": "\u653E\u5F03\u672A\u4FDD\u5B58\u7684\u8349\u7A3F\uFF1F",
+    "inspector.unsavedDraftMessage": "\u5F53\u524D\u6587\u6863\u5B58\u5728\u672A\u4FDD\u5B58\u7684\u7F16\u8F91\u5185\u5BB9\u3002\u4ECE\u96C6\u7FA4\u5237\u65B0\u5C06\u8986\u76D6\u8349\u7A3F\u3002",
+    "inspector.discardAndRefresh": "\u653E\u5F03\u5E76\u5237\u65B0",
+    "inspector.exported": '\u5DF2\u5BFC\u51FA "{0}"\u3002',
+    "inspector.exportUnavailable": "\u5F53\u524D\u5BBF\u4E3B\u73AF\u5883\u4E0D\u652F\u6301\u6587\u4EF6\u5BFC\u51FA\u3002",
+    "describe.useKubectl": "\u4F7F\u7528 kubectl",
+    "describe.sourceApi": "API",
+    "describe.sourceKubectl": "kubectl",
+    "describe.relatedEvents": "\u76F8\u5173\u4E8B\u4EF6",
+    "describe.noEvents": "\u672A\u627E\u5230\u76F8\u5173\u4E8B\u4EF6\u3002",
+    "key.stateValue": "\u6B63\u5E38\u503C",
+    "key.stateEmpty": "\u7A7A\u503C",
+    "key.stateAbsent": "\u952E\u4E0D\u5B58\u5728",
+    "key.stateBinary": "\u4E8C\u8FDB\u5236\u6570\u636E",
+    "key.stateDecodeError": "Base64 \u89E3\u7801\u9519\u8BEF",
+    "key.reveal": "\u663E\u793A\u660E\u6587",
+    "key.mask": "\u9690\u85CF",
+    "key.copyValue": "\u590D\u5236\u503C",
+    "key.maskedHint": "\u9ED8\u8BA4\u906E\u7F69\u663E\u793A\u3002\u70B9\u51FB\u201C\u663E\u793A\u660E\u6587\u201D\u67E5\u770B\u5185\u5BB9\u6216\u76F4\u63A5\u590D\u5236\u3002",
+    "key.bytes": "{0} \u5B57\u8282",
+    "logs.pod": "Pod",
+    "logs.container": "\u5BB9\u5668",
+    "logs.tailLines": "\u672B\u5C3E\u884C\u6570",
+    "logs.sinceSeconds": "\u6700\u8FD1(\u79D2)",
+    "logs.timestamps": "\u65F6\u95F4\u6233",
+    "logs.previous": "\u4E0A\u6B21\u5BB9\u5668",
+    "logs.follow": "\u5B9E\u65F6\u8DDF\u8E2A",
+    "logs.stop": "\u505C\u6B62",
+    "logs.clear": "\u6E05\u7A7A",
+    "logs.filterPlaceholder": "\u8FC7\u6EE4\u65E5\u5FD7\u884C...",
+    "logs.noTargets": "\u672A\u627E\u5230\u53EF\u67E5\u770B\u65E5\u5FD7\u7684 Pod \u6216\u5BB9\u5668\u3002",
+    "logs.statusStreaming": "\u6D41\u5F0F\u63A5\u6536\u4E2D",
+    "logs.statusEof": "\u5DF2\u7ED3\u675F",
+    "logs.statusTruncated": "\u5DF2\u622A\u65AD",
+    "logs.statusStopped": "\u5DF2\u505C\u6B62",
+    "logs.catApp": "\u5E94\u7528",
+    "logs.catInit": "\u521D\u59CB\u5316",
+    "logs.catEphemeral": "\u4E34\u65F6",
+    "events.follow": "\u5B9E\u65F6\u8DDF\u8E2A\u4E8B\u4EF6",
+    "events.stopFollow": "\u505C\u6B62\u8DDF\u8E2A",
+    "events.empty": "\u5F53\u524D\u4F5C\u7528\u57DF\u6682\u65E0\u4E8B\u4EF6\u3002",
+    "events.expired": "\u4E8B\u4EF6\u6D41\u5DF2\u8FC7\u671F\uFF08410 Gone\uFF09\uFF0C\u6B63\u5728\u91CD\u65B0\u540C\u6B65...",
+    "events.colType": "\u7C7B\u578B",
+    "events.colReason": "\u539F\u56E0",
+    "events.colObject": "\u5BF9\u8C61",
+    "events.colCount": "\u6B21\u6570",
+    "events.colAge": "\u6700\u8FD1\u65F6\u95F4",
+    "events.colMessage": "\u6D88\u606F",
+    "explain.placeholder": "\u5B57\u6BB5\u8DEF\u5F84\uFF08\u4F8B\u5982 pod.spec.containers\uFF09",
+    "explain.run": "\u67E5\u8BE2",
+    "explain.noFields": "\u65E0\u5B50\u5B57\u6BB5\u3002",
+    "explain.required": "\u5FC5\u586B",
+    "clusterInfo.version": "Kubernetes \u7248\u672C",
+    "clusterInfo.platform": "\u5E73\u53F0",
+    "clusterInfo.goVersion": "Go \u7248\u672C",
+    "clusterInfo.server": "API \u670D\u52A1\u5668",
+    "clusterInfo.apiGroups": "API \u5206\u7EC4\u6570",
+    "clusterInfo.coreVersions": "\u6838\u5FC3 API \u7248\u672C",
+    "watch.empty": "\u6682\u65E0\u6D3B\u52A8\u76D1\u89C6\u3002\u8BF7\u5728\u6811\u8282\u70B9\u4E0A\u53F3\u952E\u9009\u62E9\u201C\u6DFB\u52A0\u76D1\u89C6\u201D\u3002",
+    "watch.added": '\u5DF2\u5F00\u59CB\u76D1\u89C6 "{0}"\u3002',
+    "watch.deleted": "\u5DF2\u79FB\u9664\u76D1\u89C6\u3002",
+    "watch.recentChanges": "\u8FD1\u671F\u53D8\u66F4\u8BB0\u5F55",
+    "watch.statusActive": "\u6D3B\u52A8\u4E2D",
+    "watch.statusReconnecting": "\u91CD\u8FDE\u4E2D",
+    "watch.statusResyncing": "\u91CD\u540C\u6B65\u4E2D",
+    "watch.statusExpired": "\u5DF2\u8FC7\u671F",
+    "watch.statusError": "\u9519\u8BEF",
+    "watch.statusStopped": "\u5DF2\u505C\u6B62"
   };
 
   // src/shared/i18n.ts
@@ -683,6 +894,36 @@
     },
     "arrow-left": {
       paths: ["M12.5 8H3.5", "M7 4.5L3.5 8L7 11.5"]
+    },
+    logs: {
+      paths: ["M3 3.5H13", "M3 6.5H11", "M3 9.5H13", "M3 12.5H9"]
+    },
+    events: {
+      paths: ["M2 8H4.5L6.5 3.5L9.5 12.5L11.5 8H14"]
+    },
+    watch: {
+      paths: ["M1.8 8C3.2 5 5.4 3.5 8 3.5C10.6 3.5 12.8 5 14.2 8C12.8 11 10.6 12.5 8 12.5C5.4 12.5 3.2 11 1.8 8Z", "M8 6A2 2 0 1 0 8 10A2 2 0 1 0 8 6Z"]
+    },
+    book: {
+      paths: ["M3 3H7.5C8.5 3 9 3.5 9 4.5V13C9 12.2 8.4 11.8 7.5 11.8H3Z", "M13 3H8.5C7.5 3 7 3.5 7 4.5V13C7 12.2 7.6 11.8 8.5 11.8H13Z"]
+    },
+    download: {
+      paths: ["M8 2.5V10", "M5 7.5L8 10.5L11 7.5", "M3 13H13"]
+    },
+    wrap: {
+      paths: ["M2.5 4.5H13.5", "M2.5 8H11A2 2 0 0 1 11 12H8.5", "M10 10.5L8.5 12L10 13.5", "M2.5 11.5H6"]
+    },
+    play: {
+      paths: ["M5 3.5L12.5 8L5 12.5Z"]
+    },
+    stop: {
+      paths: ["M4.5 4.5H11.5V11.5H4.5Z"]
+    },
+    table: {
+      paths: ["M2.5 3.5H13.5V12.5H2.5Z", "M2.5 6.5H13.5", "M6.5 6.5V12.5", "M10 6.5V12.5"]
+    },
+    trash: {
+      paths: ["M3.5 4.5H12.5", "M6 4.5V3H10V4.5", "M5 4.5V13H11V4.5", "M7 7V11", "M9 7V11"]
     }
   };
   function createIcon(name, className = "", size = 16) {
@@ -824,6 +1065,159 @@
         );
         this.panelHost.appendChild(panel);
       }
+    }
+  };
+  var Table = class {
+    element;
+    options;
+    rows = [];
+    sortKey = null;
+    sortDir = "asc";
+    selectedId = null;
+    constructor(options) {
+      this.options = options;
+      this.element = h("div", { className: "k8s-table-wrap" });
+      this.render();
+    }
+    setRows(rows) {
+      this.rows = [...rows];
+      this.render();
+    }
+    getSelectedId() {
+      return this.selectedId;
+    }
+    sortBy(key) {
+      if (this.sortKey === key) {
+        this.sortDir = this.sortDir === "asc" ? "desc" : "asc";
+      } else {
+        this.sortKey = key;
+        this.sortDir = "asc";
+      }
+      this.render();
+    }
+    getSortedRows() {
+      if (!this.sortKey) return this.rows;
+      const col = this.options.columns.find((c) => c.key === this.sortKey);
+      if (!col) return this.rows;
+      const dir = this.sortDir === "asc" ? 1 : -1;
+      return [...this.rows].sort((a, b) => {
+        const av = col.getValue(a);
+        const bv = col.getValue(b);
+        if (typeof av === "number" && typeof bv === "number") {
+          return (av - bv) * dir;
+        }
+        return String(av).localeCompare(String(bv)) * dir;
+      });
+    }
+    render() {
+      clear(this.element);
+      const sorted = this.getSortedRows();
+      const headerCells = this.options.columns.map((col) => {
+        const isSorted = this.sortKey === col.key;
+        const ariaSort = isSorted ? this.sortDir === "asc" ? "ascending" : "descending" : "none";
+        if (col.sortable) {
+          return h(
+            "th",
+            {
+              className: col.align === "end" ? "k8s-th k8s-align-end" : "k8s-th",
+              attrs: { scope: "col", "aria-sort": ariaSort }
+            },
+            h(
+              "button",
+              {
+                type: "button",
+                className: "k8s-th-sort-btn",
+                onClick: () => this.sortBy(col.key)
+              },
+              col.label,
+              isSorted ? h("span", { className: "k8s-sort-indicator" }, this.sortDir === "asc" ? " \u25B2" : " \u25BC") : null
+            )
+          );
+        }
+        return h(
+          "th",
+          {
+            className: col.align === "end" ? "k8s-th k8s-align-end" : "k8s-th",
+            attrs: { scope: "col" }
+          },
+          col.label
+        );
+      });
+      const tbody = h("tbody");
+      if (sorted.length === 0) {
+        tbody.appendChild(
+          h(
+            "tr",
+            null,
+            h(
+              "td",
+              {
+                className: "k8s-table-empty",
+                attrs: { colspan: this.options.columns.length }
+              },
+              this.options.emptyLabel ?? "No rows"
+            )
+          )
+        );
+      } else {
+        for (const row of sorted) {
+          const rowId = this.options.getRowId(row);
+          const isSelected = rowId === this.selectedId;
+          const tr = h(
+            "tr",
+            {
+              className: isSelected ? "k8s-tr is-selected" : "k8s-tr",
+              tabIndex: this.options.onRowSelect ? 0 : void 0,
+              dataset: { rowId },
+              attrs: { "aria-selected": String(isSelected) },
+              onClick: () => {
+                if (!this.options.onRowSelect) return;
+                this.selectedId = rowId;
+                this.render();
+                this.options.onRowSelect(row);
+              },
+              onKeyDown: (event) => {
+                if (!this.options.onRowSelect) return;
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  this.selectedId = rowId;
+                  this.render();
+                  const restoredRow = this.element.querySelector(
+                    `tr[data-row-id="${escapeAttrValue(rowId)}"]`
+                  );
+                  restoredRow?.focus();
+                  this.options.onRowSelect(row);
+                }
+              }
+            },
+            ...this.options.columns.map((col) => {
+              const content = col.renderCell ? col.renderCell(row) : String(col.getValue(row));
+              return h(
+                "td",
+                {
+                  className: [
+                    "k8s-td",
+                    col.mono ? "k8s-mono" : "",
+                    col.align === "end" ? "k8s-align-end" : ""
+                  ].filter(Boolean).join(" ")
+                },
+                content
+              );
+            })
+          );
+          tbody.appendChild(tr);
+        }
+      }
+      const tableEl = h(
+        "table",
+        {
+          className: "k8s-table",
+          attrs: { "aria-label": this.options.ariaLabel }
+        },
+        h("thead", null, h("tr", null, ...headerCells)),
+        tbody
+      );
+      this.element.appendChild(tableEl);
     }
   };
   var ToastManager = class {
@@ -1206,6 +1600,90 @@
       }
     }
   };
+  function openConfirmDialog(options, parent = document.body) {
+    let resolved = false;
+    let resolvePromise;
+    const promise = new Promise((resolve) => {
+      resolvePromise = resolve;
+    });
+    const finish = (value, modal2) => {
+      if (resolved) return;
+      resolved = true;
+      modal2.close();
+      resolvePromise(value);
+    };
+    const confirmBtn = h(
+      "button",
+      {
+        type: "button",
+        className: options.danger ? "k8s-btn k8s-btn-danger" : "k8s-btn k8s-btn-primary",
+        disabled: Boolean(options.requireExactMatch),
+        onClick: () => finish(true, modal)
+      },
+      options.confirmLabel ?? "Confirm"
+    );
+    const cancelBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn",
+        onClick: () => finish(false, modal)
+      },
+      options.cancelLabel ?? "Cancel"
+    );
+    const bodyNodes = [
+      h("p", { className: "k8s-modal-message" }, options.message)
+    ];
+    if (options.requireExactMatch) {
+      const expected = options.requireExactMatch;
+      const matchInput = h("input", {
+        type: "text",
+        className: "k8s-input k8s-mono",
+        placeholder: expected,
+        attrs: {
+          "aria-label": options.matchPrompt ?? `Type ${expected} to confirm`,
+          autocomplete: "off",
+          spellcheck: "false"
+        },
+        onInput: (event) => {
+          const val = event.target.value;
+          confirmBtn.disabled = val !== expected;
+        },
+        onKeyDown: (event) => {
+          if (event.key === "Enter" && !confirmBtn.disabled) {
+            event.preventDefault();
+            finish(true, modal);
+          }
+        }
+      });
+      bodyNodes.push(
+        h(
+          "label",
+          { className: "k8s-field" },
+          h(
+            "span",
+            { className: "k8s-field-label" },
+            options.matchPrompt ?? `Type "${expected}" to confirm:`
+          ),
+          matchInput
+        )
+      );
+    }
+    const modal = new Modal({
+      title: options.title,
+      body: bodyNodes,
+      footer: [cancelBtn, confirmBtn],
+      width: "sm",
+      onClose: () => {
+        if (!resolved) {
+          resolved = true;
+          resolvePromise(false);
+        }
+      }
+    });
+    modal.open(parent);
+    return { modal, promise };
+  }
 
   // src/panel/ui/tree.ts
   function computeFlippedPosition(anchorX, anchorY, popupWidth, popupHeight, viewport, margin = 8) {
@@ -1765,6 +2243,2355 @@
     }
   };
 
+  // src/panel/ui/highlight.ts
+  function makeToken(tokenClass, text) {
+    const span = document.createElement("span");
+    span.className = `k8s-tok-${tokenClass}`;
+    span.textContent = text;
+    return span;
+  }
+  function appendScalarValue(container, rawValue) {
+    const trimmed = rawValue.trim();
+    if (!trimmed) {
+      container.appendChild(document.createTextNode(rawValue));
+      return;
+    }
+    const leadingMatch = /^(\s*)(.*)$/.exec(rawValue);
+    const leading = leadingMatch?.[1] ?? "";
+    const body = leadingMatch?.[2] ?? rawValue;
+    if (leading) {
+      container.appendChild(document.createTextNode(leading));
+    }
+    if (!body.startsWith('"') && !body.startsWith("'")) {
+      const commentIdx = body.indexOf(" #");
+      if (commentIdx >= 0) {
+        const valPart = body.slice(0, commentIdx);
+        const commentPart = body.slice(commentIdx);
+        appendScalarValue(container, valPart);
+        container.appendChild(makeToken("comment", commentPart));
+        return;
+      }
+    }
+    if (body.startsWith('"') && body.endsWith('"') || body.startsWith("'") && body.endsWith("'")) {
+      container.appendChild(makeToken("str", body));
+    } else if (/^(?:true|false)$/i.test(body)) {
+      container.appendChild(makeToken("bool", body));
+    } else if (/^(?:null|~)$/i.test(body)) {
+      container.appendChild(makeToken("null", body));
+    } else if (/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(body)) {
+      container.appendChild(makeToken("num", body));
+    } else if (body === "|" || body === ">" || body === "|-" || body === ">-" || body === "{}" || body === "[]") {
+      container.appendChild(makeToken("punct", body));
+    } else {
+      container.appendChild(makeToken("str", body));
+    }
+  }
+  function renderYamlLine(line) {
+    const frag = document.createDocumentFragment();
+    if (/^\s*#/.test(line)) {
+      frag.appendChild(makeToken("comment", line));
+      return frag;
+    }
+    if (/^\s*(?:---|\.\.\.)\s*$/.test(line)) {
+      frag.appendChild(makeToken("punct", line));
+      return frag;
+    }
+    const keyValMatch = /^(\s*(?:-\s+)?)([A-Za-z0-9_./@*-]+|"[^"]+"|'[^']+')(:)(.*)$/.exec(line);
+    if (keyValMatch) {
+      const prefix = keyValMatch[1] ?? "";
+      const keyText = keyValMatch[2] ?? "";
+      const colon = keyValMatch[3] ?? ":";
+      const rest = keyValMatch[4] ?? "";
+      if (prefix) {
+        const dashIdx = prefix.indexOf("-");
+        if (dashIdx >= 0) {
+          if (dashIdx > 0) frag.appendChild(document.createTextNode(prefix.slice(0, dashIdx)));
+          frag.appendChild(makeToken("punct", "-"));
+          frag.appendChild(document.createTextNode(prefix.slice(dashIdx + 1)));
+        } else {
+          frag.appendChild(document.createTextNode(prefix));
+        }
+      }
+      frag.appendChild(makeToken("key", keyText));
+      frag.appendChild(makeToken("punct", colon));
+      if (rest) {
+        appendScalarValue(frag, rest);
+      }
+      return frag;
+    }
+    const listItemMatch = /^(\s*)(-)(\s+)(.*)$/.exec(line);
+    if (listItemMatch) {
+      if (listItemMatch[1]) frag.appendChild(document.createTextNode(listItemMatch[1]));
+      frag.appendChild(makeToken("punct", listItemMatch[2] ?? "-"));
+      frag.appendChild(document.createTextNode(listItemMatch[3] ?? " "));
+      appendScalarValue(frag, listItemMatch[4] ?? "");
+      return frag;
+    }
+    appendScalarValue(frag, line);
+    return frag;
+  }
+  var JSON_TOKEN_RE = /("(?:\\.|[^"\\])*")(\s*:)?|(\b(?:true|false)\b)|(\bnull\b)|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|([{}[\],:])/g;
+  function renderJsonLine(line) {
+    const frag = document.createDocumentFragment();
+    let lastIndex = 0;
+    JSON_TOKEN_RE.lastIndex = 0;
+    let match;
+    while ((match = JSON_TOKEN_RE.exec(line)) !== null) {
+      if (match.index > lastIndex) {
+        frag.appendChild(document.createTextNode(line.slice(lastIndex, match.index)));
+      }
+      if (match[1] !== void 0) {
+        if (match[2] !== void 0) {
+          frag.appendChild(makeToken("key", match[1]));
+          const wsColon = match[2];
+          const colonIdx = wsColon.indexOf(":");
+          if (colonIdx > 0) {
+            frag.appendChild(document.createTextNode(wsColon.slice(0, colonIdx)));
+          }
+          frag.appendChild(makeToken("punct", ":"));
+        } else {
+          frag.appendChild(makeToken("str", match[1]));
+        }
+      } else if (match[3] !== void 0) {
+        frag.appendChild(makeToken("bool", match[3]));
+      } else if (match[4] !== void 0) {
+        frag.appendChild(makeToken("null", match[4]));
+      } else if (match[5] !== void 0) {
+        frag.appendChild(makeToken("num", match[5]));
+      } else if (match[6] !== void 0) {
+        frag.appendChild(makeToken("punct", match[6]));
+      }
+      lastIndex = match.index + match[0].length;
+    }
+    if (lastIndex < line.length) {
+      frag.appendChild(document.createTextNode(line.slice(lastIndex)));
+    }
+    return frag;
+  }
+  function renderHighlightedCode(options) {
+    const { code, format, wrap = false, showLineNumbers = true } = options;
+    const lines = code === "" ? [""] : code.split("\n");
+    const container = h("div", {
+      className: wrap ? "k8s-code-viewer k8s-code-pane is-wrap" : "k8s-code-viewer k8s-code-pane",
+      dir: "ltr",
+      dataset: { format }
+    });
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < lines.length; i += 1) {
+      const lineText = lines[i] ?? "";
+      const row = document.createElement("div");
+      row.className = "k8s-code-line";
+      if (showLineNumbers) {
+        const ln = document.createElement("span");
+        ln.className = "k8s-code-ln";
+        ln.textContent = String(i + 1);
+        row.appendChild(ln);
+      }
+      const codeCell = document.createElement("span");
+      codeCell.className = "k8s-code-text";
+      if (lineText.length === 0) {
+        codeCell.textContent = " ";
+      } else {
+        codeCell.appendChild(format === "json" ? renderJsonLine(lineText) : renderYamlLine(lineText));
+      }
+      row.appendChild(codeCell);
+      frag.appendChild(row);
+    }
+    container.appendChild(frag);
+    return container;
+  }
+
+  // src/panel/views/inspector-events-watch.ts
+  var MAX_RECENT_DELTAS = 150;
+  function formatEventTime(ev) {
+    const iso = ev.lastTimestamp ?? ev.eventTime ?? ev.firstTimestamp;
+    if (!iso) return "-";
+    const ts = Date.parse(iso);
+    if (!Number.isFinite(ts)) return iso;
+    const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1e3));
+    if (diffSec < 60) return `${diffSec}s`;
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h`;
+    return `${Math.floor(diffHr / 24)}d`;
+  }
+  var EventsView = class {
+    element;
+    bridge;
+    toasts;
+    getLocale;
+    context = "";
+    namespace;
+    involvedObjectName;
+    involvedObjectUid;
+    listResourceVersion;
+    events = [];
+    followWatchId = null;
+    expired = false;
+    errorMessage = null;
+    loading = false;
+    constructor(options) {
+      this.bridge = options.bridge;
+      this.toasts = options.toasts;
+      this.getLocale = options.getLocale;
+      this.element = h("div", { className: "k8s-events-view" });
+      this.render();
+    }
+    getEvents() {
+      return this.events;
+    }
+    isFollowing() {
+      return this.followWatchId !== null;
+    }
+    async loadEvents(params) {
+      if (this.followWatchId && (params.context !== this.context || params.namespace !== this.namespace)) {
+        await this.stopFollow();
+      }
+      this.context = params.context;
+      this.namespace = params.namespace;
+      this.involvedObjectName = params.involvedObjectName;
+      this.involvedObjectUid = params.involvedObjectUid;
+      this.errorMessage = null;
+      this.expired = false;
+      this.loading = true;
+      this.render();
+      const res = await this.bridge.op(
+        {
+          op: "events.list",
+          context: params.context,
+          namespace: params.namespace,
+          params: {
+            context: params.context,
+            namespace: params.namespace,
+            involvedObjectName: params.involvedObjectName,
+            involvedObjectUid: params.involvedObjectUid
+          }
+        },
+        { scope: "events:list" }
+      );
+      if (res.stale) return;
+      this.loading = false;
+      if (!res.response.ok) {
+        this.errorMessage = res.response.error.message;
+        this.render();
+        return;
+      }
+      this.events = [...res.response.data.events];
+      this.listResourceVersion = res.response.data.listResourceVersion;
+      this.expired = Boolean(res.response.data.expired);
+      this.render();
+      if (params.follow) {
+        await this.startFollow();
+      }
+    }
+    async startFollow() {
+      if (!this.context) return;
+      const res = await this.bridge.op(
+        {
+          op: "events.follow",
+          context: this.context,
+          namespace: this.namespace,
+          params: {
+            context: this.context,
+            namespace: this.namespace,
+            resourceVersion: this.listResourceVersion
+          }
+        },
+        { scope: "events:follow" }
+      );
+      if (res.stale) return;
+      if (!res.response.ok) {
+        this.toasts.show({ message: res.response.error.message, tone: "error" });
+        return;
+      }
+      this.followWatchId = res.response.data.watchId;
+      if (res.response.data.resourceVersion) {
+        this.listResourceVersion = res.response.data.resourceVersion;
+      }
+      this.render();
+    }
+    async stopFollow() {
+      const id = this.followWatchId;
+      this.followWatchId = null;
+      if (id) {
+        await this.bridge.op(
+          { op: "watch.delete", params: { watchId: id } },
+          { scope: `watch:delete:${id}`, bindEpoch: false }
+        );
+      }
+      this.render();
+    }
+    handleStreamEvent(payload) {
+      if (payload.kind !== "events" || !this.followWatchId || payload.streamId !== this.followWatchId) {
+        return;
+      }
+      if (payload.expired) {
+        this.expired = true;
+      } else if (payload.status === "active") {
+        this.expired = false;
+      }
+      if (payload.resourceVersion) {
+        this.listResourceVersion = payload.resourceVersion;
+      }
+      const deltas = payload.items ?? [];
+      if (deltas.length > 0) {
+        const byUid = new Map(this.events.map((ev) => [ev.uid, ev]));
+        for (const delta of deltas) {
+          if (!delta.event) continue;
+          if (this.involvedObjectName && delta.event.involvedName && delta.event.involvedName !== this.involvedObjectName) {
+            continue;
+          }
+          if (this.involvedObjectUid && delta.event.involvedUid && delta.event.involvedUid !== this.involvedObjectUid) {
+            continue;
+          }
+          if (delta.type === "DELETED") {
+            byUid.delete(delta.event.uid);
+          } else {
+            byUid.set(delta.event.uid, delta.event);
+          }
+        }
+        this.events = [...byUid.values()].sort((a, b) => b.sortTimestamp - a.sortTimestamp).slice(0, 500);
+      }
+      if (payload.done) {
+        this.followWatchId = null;
+      }
+      this.render();
+    }
+    reset() {
+      this.followWatchId = null;
+      this.events = [];
+      this.expired = false;
+      this.errorMessage = null;
+      this.render();
+    }
+    dispose() {
+      if (this.followWatchId) {
+        void this.stopFollow();
+      }
+    }
+    render() {
+      const locale = this.getLocale();
+      clear(this.element);
+      const toolbar = h(
+        "div",
+        { className: "k8s-inspector-toolbar" },
+        h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs",
+            disabled: !this.context || this.loading,
+            onClick: () => {
+              void this.loadEvents({
+                context: this.context,
+                namespace: this.namespace,
+                involvedObjectName: this.involvedObjectName,
+                involvedObjectUid: this.involvedObjectUid
+              });
+            }
+          },
+          createIcon("refresh", "", 12),
+          t(locale, "inspector.refresh")
+        ),
+        this.followWatchId ? h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs k8s-btn-danger",
+            onClick: () => {
+              void this.stopFollow();
+            }
+          },
+          createIcon("stop", "", 12),
+          t(locale, "events.stopFollow")
+        ) : h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs k8s-btn-primary",
+            disabled: !this.context,
+            onClick: () => {
+              void this.startFollow();
+            }
+          },
+          createIcon("events", "", 12),
+          t(locale, "events.follow")
+        ),
+        this.namespace ? h("span", { className: "k8s-badge k8s-mono" }, this.namespace) : null,
+        this.followWatchId ? h("span", { className: "k8s-badge k8s-badge-ready" }, t(locale, "watch.statusActive")) : null
+      );
+      this.element.appendChild(toolbar);
+      if (this.expired) {
+        this.element.appendChild(
+          h("div", { className: "k8s-notice k8s-notice-warning", role: "status" }, t(locale, "events.expired"))
+        );
+      }
+      if (this.errorMessage) {
+        this.element.appendChild(
+          createErrorState({
+            title: t(locale, "inspector.tabEvents"),
+            description: this.errorMessage,
+            actionLabel: t(locale, "app.retry"),
+            onAction: () => {
+              void this.loadEvents({
+                context: this.context,
+                namespace: this.namespace,
+                involvedObjectName: this.involvedObjectName,
+                involvedObjectUid: this.involvedObjectUid
+              });
+            }
+          })
+        );
+        return;
+      }
+      const table = new Table({
+        ariaLabel: t(locale, "inspector.tabEvents"),
+        emptyLabel: t(locale, "events.empty"),
+        getRowId: (ev) => ev.uid,
+        columns: [
+          {
+            key: "type",
+            label: t(locale, "events.colType"),
+            sortable: true,
+            getValue: (ev) => ev.type,
+            renderCell: (ev) => h(
+              "span",
+              {
+                className: ev.type === "Warning" ? "k8s-badge k8s-badge-warning" : "k8s-badge"
+              },
+              ev.type
+            )
+          },
+          { key: "reason", label: t(locale, "events.colReason"), sortable: true, getValue: (ev) => ev.reason },
+          {
+            key: "object",
+            label: t(locale, "events.colObject"),
+            mono: true,
+            sortable: true,
+            getValue: (ev) => ev.involvedKind ? `${ev.involvedKind}/${ev.involvedName ?? ""}` : ev.involvedName ?? "-"
+          },
+          {
+            key: "count",
+            label: t(locale, "events.colCount"),
+            align: "end",
+            mono: true,
+            sortable: true,
+            getValue: (ev) => ev.count
+          },
+          {
+            key: "age",
+            label: t(locale, "events.colAge"),
+            sortable: true,
+            getValue: (ev) => formatEventTime(ev)
+          },
+          { key: "message", label: t(locale, "events.colMessage"), getValue: (ev) => ev.message }
+        ]
+      });
+      table.setRows(this.events);
+      this.element.appendChild(table.element);
+    }
+  };
+  var WatchesView = class {
+    element;
+    bridge;
+    toasts;
+    getLocale;
+    onWatchCountChange;
+    watches = [];
+    recentDeltas = [];
+    constructor(options) {
+      this.bridge = options.bridge;
+      this.toasts = options.toasts;
+      this.getLocale = options.getLocale;
+      this.onWatchCountChange = options.onWatchCountChange;
+      this.element = h("div", { className: "k8s-watches-view" });
+      this.render();
+    }
+    getWatches() {
+      return this.watches;
+    }
+    async refreshList(context) {
+      const res = await this.bridge.op(
+        { op: "watch.list", params: context ? { context } : {} },
+        { scope: "watch:list", bindEpoch: false }
+      );
+      if (res.stale || !res.response.ok) return;
+      this.watches = res.response.data.watches;
+      this.onWatchCountChange?.(this.watches.length);
+      this.render();
+    }
+    async addWatchForNode(node) {
+      const locale = this.getLocale();
+      const isBranch = node.kind === "group" || node.kind === "subgroup" || node.kind === "crd";
+      const res = await this.bridge.op(
+        {
+          op: "watch.add",
+          context: node.context,
+          namespace: node.namespace,
+          params: {
+            context: node.context,
+            targetKind: isBranch ? "branch" : "object",
+            label: node.namespace ? `${node.label} (${node.namespace})` : node.label,
+            namespace: node.namespace,
+            nodeKind: node.kind,
+            resource: node.resource
+          }
+        },
+        { scope: `watch:add:${node.id}` }
+      );
+      if (res.stale) return null;
+      if (!res.response.ok) {
+        this.toasts.show({ message: res.response.error.message, tone: "error" });
+        return null;
+      }
+      const item = res.response.data;
+      this.watches = [...this.watches.filter((w) => w.watchId !== item.watchId), item];
+      this.onWatchCountChange?.(this.watches.length);
+      this.toasts.show({ message: t(locale, "watch.added", item.label), tone: "success" });
+      this.render();
+      return item;
+    }
+    async deleteWatch(watchId) {
+      const locale = this.getLocale();
+      const res = await this.bridge.op(
+        { op: "watch.delete", params: { watchId } },
+        { scope: `watch:delete:${watchId}`, bindEpoch: false }
+      );
+      if (res.stale) return;
+      this.watches = this.watches.filter((w) => w.watchId !== watchId);
+      this.onWatchCountChange?.(this.watches.length);
+      if (res.response.ok) {
+        this.toasts.show({ message: t(locale, "watch.deleted"), tone: "info" });
+      }
+      this.render();
+    }
+    handleStreamEvent(payload) {
+      if (payload.kind !== "watch") return;
+      const match = this.watches.find((w) => w.watchId === payload.streamId);
+      if (match) {
+        if (payload.status) {
+          match.status = payload.status;
+        }
+        if (payload.resourceVersion) {
+          match.resourceVersion = payload.resourceVersion;
+        }
+        if (payload.error) {
+          match.lastError = payload.error;
+        }
+        const items = payload.items ?? [];
+        if (items.length > 0) {
+          match.eventCount += items.length;
+          match.lastEventAt = Date.now();
+          for (const item of items) {
+            this.recentDeltas.unshift({ ...item, watchLabel: match.label });
+          }
+          if (this.recentDeltas.length > MAX_RECENT_DELTAS) {
+            this.recentDeltas.length = MAX_RECENT_DELTAS;
+          }
+        }
+        this.render();
+      }
+    }
+    reset() {
+      this.watches = [];
+      this.recentDeltas = [];
+      this.onWatchCountChange?.(0);
+      this.render();
+    }
+    renderStatusBadge(status) {
+      const locale = this.getLocale();
+      const map = {
+        active: { cls: "k8s-badge k8s-badge-ready", text: t(locale, "watch.statusActive") },
+        reconnecting: { cls: "k8s-badge k8s-badge-warning", text: t(locale, "watch.statusReconnecting") },
+        resyncing: { cls: "k8s-badge k8s-badge-warning", text: t(locale, "watch.statusResyncing") },
+        expired: { cls: "k8s-badge k8s-badge-warning", text: t(locale, "watch.statusExpired") },
+        error: { cls: "k8s-badge k8s-badge-error", text: t(locale, "watch.statusError") },
+        stopped: { cls: "k8s-badge", text: t(locale, "watch.statusStopped") }
+      };
+      const cfg = map[status] ?? map.stopped;
+      return h("span", { className: cfg.cls }, cfg.text);
+    }
+    render() {
+      const locale = this.getLocale();
+      clear(this.element);
+      if (this.watches.length === 0) {
+        this.element.appendChild(
+          createEmptyState({
+            icon: "watch",
+            title: t(locale, "inspector.tabWatches"),
+            description: t(locale, "watch.empty")
+          })
+        );
+        return;
+      }
+      const listEl = h(
+        "div",
+        { className: "k8s-watch-list" },
+        ...this.watches.map(
+          (w) => h(
+            "div",
+            { className: "k8s-watch-card", dataset: { watchId: w.watchId } },
+            h(
+              "div",
+              { className: "k8s-watch-card-main" },
+              h("span", { className: "k8s-watch-label" }, w.label),
+              this.renderStatusBadge(w.status),
+              h("span", { className: "k8s-muted-text k8s-mono" }, `rv:${w.resourceVersion ?? "-"}`),
+              h("span", { className: "k8s-muted-text" }, `${w.eventCount} events`)
+            ),
+            h(
+              "button",
+              {
+                type: "button",
+                className: "k8s-btn k8s-btn-xs k8s-btn-danger",
+                title: t(locale, "action.deleteWatch"),
+                attrs: { "aria-label": t(locale, "action.deleteWatch") },
+                onClick: () => {
+                  void this.deleteWatch(w.watchId);
+                }
+              },
+              createIcon("trash", "", 12),
+              t(locale, "action.deleteWatch")
+            )
+          )
+        )
+      );
+      this.element.appendChild(listEl);
+      if (this.recentDeltas.length > 0) {
+        this.element.appendChild(
+          h("div", { className: "k8s-section-title" }, t(locale, "watch.recentChanges"))
+        );
+        const feed = h(
+          "div",
+          { className: "k8s-watch-feed k8s-code-pane", dir: "ltr" },
+          ...this.recentDeltas.slice(0, 60).map(
+            (d) => h(
+              "div",
+              { className: "k8s-watch-feed-row" },
+              h("span", { className: "k8s-badge" }, d.type),
+              h("span", { className: "k8s-muted-text" }, d.watchLabel),
+              h("span", null, d.summary ?? d.name ?? "")
+            )
+          )
+        );
+        this.element.appendChild(feed);
+      }
+    }
+  };
+
+  // src/panel/views/inspector-logs.ts
+  var MAX_PANEL_LOG_LINES = 3e3;
+  var LogsView = class {
+    element;
+    bridge;
+    toasts;
+    getLocale;
+    targetNode = null;
+    pods = [];
+    selectedPodName = "";
+    selectedContainer = "";
+    tailLines = 200;
+    sinceSeconds = "";
+    timestamps = false;
+    previous = false;
+    follow = false;
+    wrapLines = false;
+    filterText = "";
+    sessionId = null;
+    lastSeq = 0;
+    lines = [];
+    streaming = false;
+    done = false;
+    truncated = false;
+    errorMessage = null;
+    loading = false;
+    outputEl = null;
+    constructor(options) {
+      this.bridge = options.bridge;
+      this.toasts = options.toasts;
+      this.getLocale = options.getLocale;
+      this.element = h("div", { className: "k8s-logs-view" });
+      this.render();
+    }
+    getSessionId() {
+      return this.sessionId;
+    }
+    async loadForNode(node, autoStart = true) {
+      await this.stopActiveSession();
+      this.targetNode = node;
+      this.pods = [];
+      this.selectedPodName = "";
+      this.selectedContainer = "";
+      this.lines = [];
+      this.lastSeq = 0;
+      this.done = false;
+      this.truncated = false;
+      this.errorMessage = null;
+      this.loading = true;
+      this.render();
+      if (!node.resource) {
+        this.loading = false;
+        this.render();
+        return;
+      }
+      const res = await this.bridge.op(
+        {
+          op: "logs.targets",
+          context: node.context,
+          namespace: node.namespace,
+          params: {
+            context: node.context,
+            resource: node.resource
+          }
+        },
+        { scope: "logs:targets" }
+      );
+      if (res.stale) return;
+      this.loading = false;
+      if (!res.response.ok) {
+        this.errorMessage = res.response.error.message;
+        this.render();
+        return;
+      }
+      this.pods = res.response.data.pods;
+      if (res.response.data.warning && this.pods.length === 0) {
+        this.errorMessage = res.response.data.warning;
+      }
+      if (this.pods.length > 0) {
+        const firstPod = this.pods[0];
+        this.selectedPodName = firstPod.name;
+        this.selectedContainer = firstPod.containers[0]?.name ?? "";
+        this.render();
+        if (autoStart && this.selectedContainer) {
+          await this.startSession();
+        }
+        return;
+      }
+      this.render();
+    }
+    async startSession() {
+      if (!this.targetNode || !this.selectedPodName || !this.selectedContainer) {
+        return;
+      }
+      await this.stopActiveSession();
+      const selectedPod = this.pods.find((p) => p.name === this.selectedPodName);
+      const ns = selectedPod?.namespace ?? this.targetNode.namespace ?? "default";
+      const parsedSince = Number(this.sinceSeconds);
+      this.lines = [];
+      this.lastSeq = 0;
+      this.done = false;
+      this.truncated = false;
+      this.errorMessage = null;
+      this.loading = true;
+      this.render();
+      const res = await this.bridge.op(
+        {
+          op: "logs.start",
+          context: this.targetNode.context,
+          namespace: ns,
+          params: {
+            context: this.targetNode.context,
+            namespace: ns,
+            podName: this.selectedPodName,
+            podUid: selectedPod?.uid,
+            container: this.selectedContainer,
+            tailLines: this.tailLines > 0 ? this.tailLines : void 0,
+            sinceSeconds: this.sinceSeconds.trim().length > 0 && Number.isFinite(parsedSince) && parsedSince > 0 ? Math.trunc(parsedSince) : void 0,
+            timestamps: this.timestamps,
+            previous: this.previous,
+            follow: this.follow
+          }
+        },
+        { scope: "logs:start" }
+      );
+      if (res.stale) return;
+      this.loading = false;
+      if (!res.response.ok) {
+        this.errorMessage = res.response.error.message;
+        this.streaming = false;
+        this.render();
+        return;
+      }
+      const data = res.response.data;
+      this.sessionId = data.sessionId;
+      this.lastSeq = data.seq;
+      this.lines = [...data.lines];
+      this.done = data.done;
+      this.truncated = data.truncated;
+      this.streaming = data.follow && !data.done;
+      this.errorMessage = data.error ?? null;
+      this.render();
+    }
+    async catchup() {
+      if (!this.sessionId) return;
+      const res = await this.bridge.op(
+        {
+          op: "logs.catchup",
+          params: {
+            sessionId: this.sessionId,
+            afterSeq: this.lastSeq
+          }
+        },
+        { scope: "logs:catchup" }
+      );
+      if (res.stale || !res.response.ok) return;
+      const data = res.response.data;
+      if (data.lines.length > 0) {
+        this.appendLines(data.lines);
+      }
+      this.lastSeq = Math.max(this.lastSeq, data.seq);
+      this.done = data.done;
+      this.truncated = this.truncated || data.truncated;
+      if (data.done) this.streaming = false;
+      if (data.error) this.errorMessage = data.error;
+      this.render();
+    }
+    async stopActiveSession() {
+      const id = this.sessionId;
+      this.streaming = false;
+      if (!id) return;
+      this.sessionId = null;
+      this.done = true;
+      await this.bridge.op(
+        { op: "logs.stop", params: { sessionId: id } },
+        { scope: `logs:stop:${id}`, bindEpoch: false }
+      );
+    }
+    handleStreamEvent(payload) {
+      if (payload.kind !== "log" || !this.sessionId || payload.streamId !== this.sessionId) {
+        return;
+      }
+      const incoming = payload.lines ?? [];
+      if (payload.seq > this.lastSeq + Math.max(1, incoming.length) && incoming.length > 0) {
+        void this.catchup();
+        return;
+      }
+      if (incoming.length > 0) {
+        this.appendLines(incoming);
+      }
+      this.lastSeq = Math.max(this.lastSeq, payload.seq);
+      if (payload.truncated) this.truncated = true;
+      if (payload.error) this.errorMessage = payload.error;
+      if (payload.done) {
+        this.done = true;
+        this.streaming = false;
+      }
+      this.render();
+    }
+    reset() {
+      this.sessionId = null;
+      this.streaming = false;
+      this.done = false;
+      this.lines = [];
+      this.lastSeq = 0;
+      this.render();
+    }
+    dispose() {
+      void this.stopActiveSession();
+    }
+    appendLines(newLines) {
+      this.lines.push(...newLines);
+      if (this.lines.length > MAX_PANEL_LOG_LINES) {
+        this.lines.splice(0, this.lines.length - MAX_PANEL_LOG_LINES);
+        this.truncated = true;
+      }
+    }
+    getFilteredLines() {
+      const needle = this.filterText.trim().toLowerCase();
+      if (!needle) return this.lines;
+      return this.lines.filter((line) => line.toLowerCase().includes(needle));
+    }
+    render() {
+      const locale = this.getLocale();
+      clear(this.element);
+      const selectedPod = this.pods.find((p) => p.name === this.selectedPodName);
+      const containers = selectedPod?.containers ?? [];
+      const podSelect = h(
+        "select",
+        {
+          className: "k8s-select",
+          attrs: { "aria-label": t(locale, "logs.pod") },
+          onChange: (ev) => {
+            const select = ev.target;
+            this.selectedPodName = select.value;
+            const nextPod = this.pods.find((p) => p.name === this.selectedPodName);
+            this.selectedContainer = nextPod?.containers[0]?.name ?? "";
+            this.render();
+          }
+        },
+        ...this.pods.map(
+          (pod) => h(
+            "option",
+            {
+              attrs: {
+                value: pod.name,
+                ...pod.name === this.selectedPodName ? { selected: "selected" } : {}
+              }
+            },
+            pod.status ? `${pod.name} (${pod.status})` : pod.name
+          )
+        )
+      );
+      const catLabel = (cat) => cat === "init" ? t(locale, "logs.catInit") : cat === "ephemeral" ? t(locale, "logs.catEphemeral") : t(locale, "logs.catApp");
+      const containerSelect = h(
+        "select",
+        {
+          className: "k8s-select",
+          attrs: { "aria-label": t(locale, "logs.container") },
+          onChange: (ev) => {
+            this.selectedContainer = ev.target.value;
+          }
+        },
+        ...containers.map(
+          (c) => h(
+            "option",
+            {
+              attrs: {
+                value: c.name,
+                ...c.name === this.selectedContainer ? { selected: "selected" } : {}
+              }
+            },
+            `${c.name} [${catLabel(c.category)}]`
+          )
+        )
+      );
+      const tailInput = h("input", {
+        type: "number",
+        className: "k8s-input k8s-input-num",
+        value: String(this.tailLines),
+        attrs: { min: "1", max: "10000", "aria-label": t(locale, "logs.tailLines") },
+        onInput: (ev) => {
+          const val = Number(ev.target.value);
+          if (Number.isFinite(val) && val > 0) this.tailLines = Math.trunc(val);
+        }
+      });
+      const sinceInput = h("input", {
+        type: "number",
+        className: "k8s-input k8s-input-num",
+        value: this.sinceSeconds,
+        placeholder: "s",
+        attrs: { min: "1", "aria-label": t(locale, "logs.sinceSeconds") },
+        onInput: (ev) => {
+          this.sinceSeconds = ev.target.value;
+        }
+      });
+      const makeCheckbox = (labelText, checked, onChange) => {
+        const input = h("input", {
+          type: "checkbox",
+          onChange: (ev) => onChange(ev.target.checked)
+        });
+        input.checked = checked;
+        return h("label", { className: "k8s-checkbox-label" }, input, h("span", null, labelText));
+      };
+      const filterInput = h("input", {
+        type: "search",
+        className: "k8s-input k8s-log-filter",
+        value: this.filterText,
+        placeholder: t(locale, "logs.filterPlaceholder"),
+        attrs: { "aria-label": t(locale, "logs.filterPlaceholder") },
+        onInput: (ev) => {
+          this.filterText = ev.target.value;
+          this.renderLinesOnly();
+        }
+      });
+      const statusBadge = this.streaming ? h("span", { className: "k8s-badge k8s-badge-ready" }, t(locale, "logs.statusStreaming")) : this.truncated ? h("span", { className: "k8s-badge k8s-badge-warning" }, t(locale, "logs.statusTruncated")) : this.done && this.lines.length > 0 ? h("span", { className: "k8s-badge" }, t(locale, "logs.statusEof")) : null;
+      const controlsBar = h(
+        "div",
+        { className: "k8s-inspector-toolbar" },
+        this.pods.length > 0 ? h("label", { className: "k8s-field-inline" }, h("span", null, t(locale, "logs.pod")), podSelect) : null,
+        containers.length > 0 ? h("label", { className: "k8s-field-inline" }, h("span", null, t(locale, "logs.container")), containerSelect) : null,
+        h("label", { className: "k8s-field-inline" }, h("span", null, t(locale, "logs.tailLines")), tailInput),
+        h("label", { className: "k8s-field-inline" }, h("span", null, t(locale, "logs.sinceSeconds")), sinceInput),
+        makeCheckbox(t(locale, "logs.timestamps"), this.timestamps, (v) => {
+          this.timestamps = v;
+        }),
+        makeCheckbox(t(locale, "logs.previous"), this.previous, (v) => {
+          this.previous = v;
+        }),
+        makeCheckbox(t(locale, "logs.follow"), this.follow, (v) => {
+          this.follow = v;
+        })
+      );
+      const actionsBar = h(
+        "div",
+        { className: "k8s-inspector-toolbar" },
+        this.streaming ? h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs k8s-btn-danger",
+            onClick: () => {
+              void this.stopActiveSession().then(() => this.render());
+            }
+          },
+          createIcon("stop", "", 12),
+          t(locale, "logs.stop")
+        ) : h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs k8s-btn-primary",
+            disabled: !this.selectedPodName || !this.selectedContainer || this.loading,
+            onClick: () => {
+              void this.startSession();
+            }
+          },
+          createIcon("play", "", 12),
+          this.follow ? t(locale, "logs.follow") : t(locale, "inspector.refresh")
+        ),
+        filterInput,
+        h(
+          "button",
+          {
+            type: "button",
+            className: this.wrapLines ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+            attrs: { "aria-pressed": String(this.wrapLines) },
+            onClick: () => {
+              this.wrapLines = !this.wrapLines;
+              this.render();
+            }
+          },
+          createIcon("wrap", "", 12),
+          t(locale, "inspector.wrap")
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs",
+            disabled: this.lines.length === 0,
+            onClick: () => {
+              const text = this.getFilteredLines().join("\n");
+              const ok = copyTextSync(text);
+              this.toasts.show({
+                message: ok ? t(locale, "toast.copied", `${this.selectedPodName}/${this.selectedContainer} logs`) : t(locale, "toast.copyFailed"),
+                tone: ok ? "success" : "warning"
+              });
+            }
+          },
+          createIcon("copy", "", 12),
+          t(locale, "inspector.copy")
+        ),
+        this.bridge.canSaveAs() ? h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs",
+            disabled: this.lines.length === 0,
+            onClick: () => {
+              const fileName = `${this.selectedPodName || "pod"}-${this.selectedContainer || "container"}.log`;
+              void this.bridge.saveAs({
+                suggestedName: fileName,
+                mimeType: "text/plain",
+                data: this.getFilteredLines().join("\n")
+              }).then((saved) => {
+                if (saved) {
+                  this.toasts.show({ message: t(locale, "inspector.exported", fileName), tone: "success" });
+                }
+              });
+            }
+          },
+          createIcon("download", "", 12),
+          t(locale, "inspector.export")
+        ) : null,
+        h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs",
+            disabled: this.lines.length === 0,
+            onClick: () => {
+              this.lines = [];
+              this.renderLinesOnly();
+            }
+          },
+          t(locale, "logs.clear")
+        ),
+        statusBadge
+      );
+      this.element.appendChild(controlsBar);
+      this.element.appendChild(actionsBar);
+      if (this.errorMessage) {
+        this.element.appendChild(
+          createErrorState({
+            title: t(locale, "action.logs"),
+            description: this.errorMessage,
+            actionLabel: t(locale, "app.retry"),
+            onAction: () => {
+              void this.startSession();
+            }
+          })
+        );
+        return;
+      }
+      if (!this.loading && this.pods.length === 0) {
+        this.element.appendChild(
+          createEmptyState({
+            icon: "logs",
+            title: t(locale, "logs.noTargets")
+          })
+        );
+        return;
+      }
+      this.outputEl = h("div", {
+        className: this.wrapLines ? "k8s-log-output k8s-code-pane is-wrap" : "k8s-log-output k8s-code-pane",
+        dir: "ltr"
+      });
+      this.element.appendChild(this.outputEl);
+      this.renderLinesOnly();
+    }
+    renderLinesOnly() {
+      if (!this.outputEl) return;
+      clear(this.outputEl);
+      const visible = this.getFilteredLines();
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < visible.length; i += 1) {
+        const row = document.createElement("div");
+        row.className = "k8s-log-line";
+        row.textContent = visible[i] ?? "";
+        frag.appendChild(row);
+      }
+      this.outputEl.appendChild(frag);
+      this.outputEl.scrollTop = this.outputEl.scrollHeight;
+    }
+  };
+
+  // src/panel/views/inspector-renderers.ts
+  function renderGetTabView(params) {
+    const { locale, hasNode, loading, error, summary, onRefresh } = params;
+    const body = h(
+      "div",
+      { className: "k8s-inspector-body" },
+      h(
+        "div",
+        { className: "k8s-inspector-toolbar" },
+        h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs",
+            disabled: !hasNode || loading,
+            onClick: onRefresh
+          },
+          createIcon("refresh", "", 12),
+          t(locale, "inspector.refresh")
+        ),
+        summary?.subtitle ? h("span", { className: "k8s-muted-text" }, summary.subtitle) : null
+      )
+    );
+    if (error) {
+      body.appendChild(
+        createErrorState({
+          title: t(locale, "action.get"),
+          description: error,
+          actionLabel: t(locale, "app.retry"),
+          onAction: onRefresh
+        })
+      );
+      return body;
+    }
+    if (loading) {
+      body.appendChild(h("div", { className: "k8s-muted-text" }, t(locale, "info.loading")));
+      return body;
+    }
+    if (summary) {
+      if (summary.warning) {
+        body.appendChild(h("div", { className: "k8s-notice k8s-notice-warning" }, summary.warning));
+      }
+      const table = new Table({
+        ariaLabel: summary.title,
+        emptyLabel: t(locale, "tree.noItems"),
+        getRowId: (row) => row.id,
+        columns: summary.columns.map((col) => ({
+          key: col.key,
+          label: col.label,
+          mono: col.mono,
+          align: col.align,
+          sortable: true,
+          getValue: (row) => row.cells[col.key] ?? "-"
+        }))
+      });
+      table.setRows(summary.rows);
+      body.appendChild(table.element);
+    }
+    return body;
+  }
+  function renderDescribeTabView(params) {
+    const { locale, hasNode, loading, error, useKubectl, doc, onRefresh, onToggleKubectl } = params;
+    const kubectlCheckbox = h("input", {
+      type: "checkbox",
+      onChange: (ev) => onToggleKubectl(ev.target.checked)
+    });
+    kubectlCheckbox.checked = useKubectl;
+    const toolbar = h(
+      "div",
+      { className: "k8s-inspector-toolbar" },
+      h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-xs",
+          disabled: !hasNode || loading,
+          onClick: onRefresh
+        },
+        createIcon("refresh", "", 12),
+        t(locale, "action.describeRefresh")
+      ),
+      h("label", { className: "k8s-checkbox-label" }, kubectlCheckbox, h("span", null, t(locale, "describe.useKubectl"))),
+      doc ? h(
+        "span",
+        { className: "k8s-badge" },
+        doc.source === "kubectl" ? t(locale, "describe.sourceKubectl") : t(locale, "describe.sourceApi")
+      ) : null
+    );
+    const body = h("div", { className: "k8s-inspector-body" }, toolbar);
+    if (error) {
+      body.appendChild(
+        createErrorState({
+          title: t(locale, "action.describe"),
+          description: error,
+          actionLabel: t(locale, "app.retry"),
+          onAction: onRefresh
+        })
+      );
+      return body;
+    }
+    if (loading) {
+      body.appendChild(h("div", { className: "k8s-muted-text" }, t(locale, "info.loading")));
+      return body;
+    }
+    if (doc) {
+      for (const section of doc.sections) {
+        const secEl = h(
+          "section",
+          { className: "k8s-describe-section" },
+          h("h3", { className: "k8s-section-title" }, section.title)
+        );
+        if (section.fields && section.fields.length > 0) {
+          secEl.appendChild(
+            h(
+              "dl",
+              { className: "k8s-info-grid" },
+              ...section.fields.flatMap((f) => [
+                h("dt", { className: "k8s-info-key" }, f.label),
+                h("dd", { className: f.mono ? "k8s-info-val k8s-mono" : "k8s-info-val" }, f.value)
+              ])
+            )
+          );
+        }
+        if (section.table) {
+          const tbl = new Table({
+            ariaLabel: section.title,
+            getRowId: (r) => r.id,
+            columns: section.table.columns.map((col) => ({
+              key: col.key,
+              label: col.label,
+              mono: col.mono,
+              align: col.align,
+              getValue: (r) => r.cells[col.key] ?? "-"
+            }))
+          });
+          tbl.setRows(section.table.rows);
+          secEl.appendChild(tbl.element);
+        }
+        if (section.text) {
+          secEl.appendChild(h("pre", { className: "k8s-code-pane k8s-raw-pre", dir: "ltr" }, section.text));
+        }
+        body.appendChild(secEl);
+      }
+    }
+    return body;
+  }
+  function renderKeyTabView(params) {
+    const { locale, loading, error, data, revealed, toasts, onToggleReveal, onRefresh } = params;
+    const body = h("div", { className: "k8s-inspector-body" });
+    if (error) {
+      body.appendChild(
+        createErrorState({
+          title: t(locale, "action.loadConfigKey"),
+          description: error,
+          actionLabel: t(locale, "app.retry"),
+          onAction: onRefresh
+        })
+      );
+      return body;
+    }
+    if (loading) {
+      body.appendChild(h("div", { className: "k8s-muted-text" }, t(locale, "info.loading")));
+      return body;
+    }
+    if (!data) return body;
+    const stateLabels = {
+      value: { label: t(locale, "key.stateValue"), cls: "k8s-badge k8s-badge-ready" },
+      empty: { label: t(locale, "key.stateEmpty"), cls: "k8s-badge" },
+      absent: { label: t(locale, "key.stateAbsent"), cls: "k8s-badge k8s-badge-warning" },
+      binary: { label: t(locale, "key.stateBinary"), cls: "k8s-badge k8s-badge-progressing" },
+      decode_error: { label: t(locale, "key.stateDecodeError"), cls: "k8s-badge k8s-badge-error" }
+    };
+    const badgeCfg = stateLabels[data.state];
+    const hasValue = data.state === "value" && typeof data.value === "string";
+    const toolbar = h(
+      "div",
+      { className: "k8s-inspector-toolbar" },
+      h("span", { className: "k8s-mono" }, `${data.kind}/${data.name} \xB7 ${data.key}`),
+      h("span", { className: badgeCfg.cls, dataset: { keyState: data.state } }, badgeCfg.label),
+      h("span", { className: "k8s-muted-text k8s-mono" }, t(locale, "key.bytes", data.byteLength)),
+      hasValue && data.isSecret ? h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-xs",
+          dataset: { role: "toggle-reveal" },
+          onClick: onToggleReveal
+        },
+        createIcon(revealed ? "lock" : "unlock", "", 12),
+        revealed ? t(locale, "key.mask") : t(locale, "key.reveal")
+      ) : null,
+      hasValue ? h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-xs",
+          onClick: () => {
+            const ok = copyTextSync(data.value ?? "");
+            toasts.show({
+              message: ok ? t(locale, "toast.copied", data.key) : t(locale, "toast.copyFailed"),
+              tone: ok ? "success" : "warning"
+            });
+          }
+        },
+        createIcon("copy", "", 12),
+        t(locale, "key.copyValue")
+      ) : null,
+      h(
+        "button",
+        { type: "button", className: "k8s-btn k8s-btn-xs", onClick: onRefresh },
+        createIcon("refresh", "", 12),
+        t(locale, "inspector.refresh")
+      )
+    );
+    body.appendChild(toolbar);
+    if (hasValue) {
+      const masked = data.isSecret && !revealed;
+      if (masked) {
+        body.appendChild(h("div", { className: "k8s-muted-text" }, t(locale, "key.maskedHint")));
+      }
+      body.appendChild(
+        h(
+          "pre",
+          {
+            className: "k8s-code-pane k8s-key-value-box",
+            dir: "ltr",
+            dataset: { masked: String(masked) }
+          },
+          masked ? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" : data.value ?? ""
+        )
+      );
+    } else if (data.message) {
+      body.appendChild(h("div", { className: "k8s-notice" }, data.message));
+    }
+    return body;
+  }
+  function renderExplainTabView(params) {
+    const {
+      locale,
+      hasContext,
+      fieldPath,
+      useKubectl,
+      loading,
+      error,
+      result,
+      onFieldPathChange,
+      onToggleKubectl,
+      onRun
+    } = params;
+    const pathInput = h("input", {
+      type: "text",
+      className: "k8s-input k8s-explain-input k8s-mono",
+      value: fieldPath,
+      placeholder: t(locale, "explain.placeholder"),
+      attrs: { "aria-label": t(locale, "explain.placeholder") },
+      onInput: (ev) => onFieldPathChange(ev.target.value),
+      onKeyDown: (ev) => {
+        if (ev.key === "Enter" && hasContext) {
+          ev.preventDefault();
+          onRun(ev.target.value);
+        }
+      }
+    });
+    const kubectlBox = h("input", {
+      type: "checkbox",
+      onChange: (ev) => onToggleKubectl(ev.target.checked)
+    });
+    kubectlBox.checked = useKubectl;
+    const toolbar = h(
+      "div",
+      { className: "k8s-inspector-toolbar" },
+      pathInput,
+      h("label", { className: "k8s-checkbox-label" }, kubectlBox, h("span", null, t(locale, "describe.useKubectl"))),
+      h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-xs k8s-btn-primary",
+          disabled: !hasContext || loading,
+          onClick: () => onRun(pathInput.value)
+        },
+        createIcon("book", "", 12),
+        t(locale, "explain.run")
+      )
+    );
+    const body = h("div", { className: "k8s-inspector-body" }, toolbar);
+    if (error) {
+      body.appendChild(createErrorState({ title: t(locale, "action.explain"), description: error }));
+      return body;
+    }
+    if (loading) {
+      body.appendChild(h("div", { className: "k8s-muted-text" }, t(locale, "info.loading")));
+      return body;
+    }
+    if (result) {
+      body.appendChild(
+        h(
+          "div",
+          { className: "k8s-explain-summary" },
+          h(
+            "div",
+            { className: "k8s-explain-meta" },
+            h("strong", { className: "k8s-mono" }, result.fieldPath),
+            result.kind ? h("span", { className: "k8s-badge" }, result.kind) : null,
+            result.version ? h("span", { className: "k8s-badge k8s-mono" }, result.version) : null,
+            result.type ? h("span", { className: "k8s-badge k8s-mono" }, result.type) : null
+          ),
+          result.rawText ? h("pre", { className: "k8s-code-pane k8s-raw-pre", dir: "ltr" }, result.rawText) : h("p", { className: "k8s-explain-desc" }, result.description)
+        )
+      );
+      if (result.fields.length > 0) {
+        const tbl = new Table({
+          ariaLabel: result.fieldPath,
+          emptyLabel: t(locale, "explain.noFields"),
+          getRowId: (f) => f.name,
+          onRowSelect: (f) => onRun(`${result.fieldPath}.${f.name}`),
+          columns: [
+            {
+              key: "name",
+              label: "Field",
+              mono: true,
+              sortable: true,
+              getValue: (f) => f.name,
+              renderCell: (f) => h(
+                "span",
+                null,
+                h("span", { className: "k8s-mono" }, f.name),
+                f.required ? h("span", { className: "k8s-badge k8s-badge-warning" }, t(locale, "explain.required")) : null
+              )
+            },
+            { key: "type", label: "Type", mono: true, getValue: (f) => f.type },
+            { key: "description", label: "Description", getValue: (f) => f.description || "-" }
+          ]
+        });
+        tbl.setRows(result.fields);
+        body.appendChild(tbl.element);
+      }
+    }
+    return body;
+  }
+  function renderClusterInfoTabView(params) {
+    const { locale, hasContext, loading, error, info, onRefresh } = params;
+    const body = h(
+      "div",
+      { className: "k8s-inspector-body" },
+      h(
+        "div",
+        { className: "k8s-inspector-toolbar" },
+        h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs",
+            disabled: !hasContext || loading,
+            onClick: onRefresh
+          },
+          createIcon("refresh", "", 12),
+          t(locale, "inspector.refresh")
+        )
+      )
+    );
+    if (error) {
+      body.appendChild(createErrorState({ title: t(locale, "action.clusterInfo"), description: error }));
+      return body;
+    }
+    if (loading) {
+      body.appendChild(h("div", { className: "k8s-muted-text" }, t(locale, "info.loading")));
+      return body;
+    }
+    if (info) {
+      const fields = [
+        [t(locale, "info.fieldContext"), info.context, true],
+        ...info.clusterName ? [[t(locale, "info.fieldCluster"), info.clusterName, true]] : [],
+        [t(locale, "clusterInfo.server"), info.serverUrl || "-", true],
+        [t(locale, "clusterInfo.version"), info.gitVersion ?? "-", true],
+        [t(locale, "clusterInfo.platform"), info.platform ?? "-", true],
+        [t(locale, "clusterInfo.goVersion"), info.goVersion ?? "-", true],
+        [t(locale, "clusterInfo.coreVersions"), info.coreApiVersions.join(", ") || "-", true],
+        [t(locale, "clusterInfo.apiGroups"), String(info.apiGroupsCount), true]
+      ];
+      body.appendChild(
+        h(
+          "dl",
+          { className: "k8s-info-grid" },
+          ...fields.flatMap(([k, v, mono]) => [
+            h("dt", { className: "k8s-info-key" }, k),
+            h("dd", { className: mono ? "k8s-info-val k8s-mono" : "k8s-info-val" }, v)
+          ])
+        )
+      );
+      if (info.preferredApiGroups.length > 0) {
+        body.appendChild(
+          h(
+            "div",
+            { className: "k8s-api-groups-pills" },
+            ...info.preferredApiGroups.map((g) => h("span", { className: "k8s-badge k8s-mono" }, g))
+          )
+        );
+      }
+    }
+    return body;
+  }
+
+  // src/panel/views/inspector-pane.ts
+  var InspectorPane = class {
+    element;
+    bridge;
+    toasts;
+    getLocale;
+    onRefreshBranch;
+    onCopyNodeName;
+    logsView;
+    eventsView;
+    watchesView;
+    disposables = [];
+    activeTab = "info";
+    currentNode = null;
+    currentInfo = null;
+    // Load (YAML / JSON) state
+    loadDoc = null;
+    loadFormat = "yaml";
+    loadWrap = false;
+    loadError = null;
+    loadLoading = false;
+    draftDirty = false;
+    // Get state
+    getSummary = null;
+    getError = null;
+    getLoading = false;
+    // Describe state
+    describeDoc = null;
+    describeUseKubectl = false;
+    describeError = null;
+    describeLoading = false;
+    // ConfigMap / Secret Key state
+    keyData = null;
+    keyRevealed = false;
+    keyError = null;
+    keyLoading = false;
+    // Explain state
+    explainContext = "";
+    explainPath = "pod.spec";
+    explainUseKubectl = false;
+    explainResult = null;
+    explainError = null;
+    explainLoading = false;
+    // Cluster Info state
+    clusterInfo = null;
+    clusterInfoError = null;
+    clusterInfoLoading = false;
+    watchCount = 0;
+    constructor(options) {
+      this.bridge = options.bridge;
+      this.toasts = options.toasts;
+      this.getLocale = options.getLocale;
+      this.onRefreshBranch = options.onRefreshBranch;
+      this.onCopyNodeName = options.onCopyNodeName;
+      this.element = h("div", { className: "k8s-inspector-host" });
+      this.logsView = new LogsView({
+        bridge: this.bridge,
+        toasts: this.toasts,
+        getLocale: this.getLocale
+      });
+      this.eventsView = new EventsView({
+        bridge: this.bridge,
+        toasts: this.toasts,
+        getLocale: this.getLocale
+      });
+      this.watchesView = new WatchesView({
+        bridge: this.bridge,
+        toasts: this.toasts,
+        getLocale: this.getLocale,
+        onWatchCountChange: (count) => {
+          this.watchCount = count;
+          if (this.currentNode || this.clusterInfo || this.explainResult) {
+            this.renderWorkspace();
+          }
+        }
+      });
+      this.disposables.push(
+        this.bridge.onEvent("k8s:stream", (payload) => {
+          if (payload.kind === "log") {
+            this.logsView.handleStreamEvent(payload);
+          } else if (payload.kind === "events") {
+            this.eventsView.handleStreamEvent(payload);
+          } else if (payload.kind === "watch") {
+            this.watchesView.handleStreamEvent(payload);
+          }
+        })
+      );
+      this.disposables.push(
+        this.bridge.onEpochChange(() => {
+          this.logsView.reset();
+          this.eventsView.reset();
+          this.watchesView.reset();
+        })
+      );
+    }
+    getActiveTab() {
+      return this.activeTab;
+    }
+    setDraftDirty(dirty) {
+      this.draftDirty = dirty;
+    }
+    isDraftDirty() {
+      return this.draftDirty;
+    }
+    showEmpty(hasContexts) {
+      const locale = this.getLocale();
+      this.currentNode = null;
+      this.currentInfo = null;
+      clear(this.element);
+      this.element.appendChild(
+        createEmptyState({
+          icon: "kubernetes",
+          title: hasContexts ? t(locale, "app.readyTitle") : t(locale, "app.noContextsTitle"),
+          description: hasContexts ? t(locale, "app.readyDesc") : t(locale, "app.noContextsDesc")
+        })
+      );
+    }
+    showBootstrapError(message, onRetry) {
+      const locale = this.getLocale();
+      clear(this.element);
+      this.element.appendChild(
+        createErrorState({
+          title: t(locale, "app.bootstrapUnavailable"),
+          description: message,
+          actionLabel: t(locale, "app.retry"),
+          onAction: onRetry
+        })
+      );
+    }
+    showInfo(info, node) {
+      const nodeChanged = this.currentNode?.id !== node.id;
+      this.currentNode = node;
+      this.currentInfo = info;
+      if (nodeChanged) {
+        this.loadDoc = null;
+        this.loadError = null;
+        this.draftDirty = false;
+        this.getSummary = null;
+        this.getError = null;
+        this.describeDoc = null;
+        this.describeError = null;
+        this.keyData = null;
+        this.keyRevealed = false;
+        this.keyError = null;
+        this.activeTab = "info";
+      }
+      this.renderWorkspace();
+    }
+    async openLoad(node, options = {}) {
+      if (options.pinUid && this.draftDirty) {
+        const locale = this.getLocale();
+        const { promise } = openConfirmDialog({
+          title: t(locale, "inspector.unsavedDraftTitle"),
+          message: t(locale, "inspector.unsavedDraftMessage"),
+          confirmLabel: t(locale, "inspector.discardAndRefresh"),
+          danger: true
+        });
+        const accepted = await promise;
+        if (!accepted) return;
+        this.draftDirty = false;
+      }
+      const sameNode = this.currentNode?.id === node.id;
+      this.currentNode = node;
+      this.activeTab = "yaml";
+      if (options.format) this.loadFormat = options.format;
+      const expectedUid = options.pinUid && sameNode ? this.loadDoc?.uid ?? node.resource?.uid : void 0;
+      this.loadLoading = true;
+      this.loadError = null;
+      this.renderWorkspace();
+      const res = await this.bridge.op(
+        {
+          op: "inspect.load",
+          context: node.context,
+          namespace: node.namespace,
+          params: {
+            context: node.context,
+            resource: node.resource,
+            expectedUid,
+            format: this.loadFormat
+          }
+        },
+        { scope: "inspect:load" }
+      );
+      if (res.stale) return;
+      this.loadLoading = false;
+      if (!res.response.ok) {
+        this.loadError = { code: res.response.error.code, message: res.response.error.message };
+        this.renderWorkspace();
+        return;
+      }
+      this.loadDoc = res.response.data;
+      this.loadFormat = res.response.data.format;
+      this.draftDirty = false;
+      this.renderWorkspace();
+    }
+    async openGet(node) {
+      this.currentNode = node;
+      this.activeTab = "get";
+      this.getLoading = true;
+      this.getError = null;
+      this.renderWorkspace();
+      const res = await this.bridge.op(
+        {
+          op: "inspect.get",
+          context: node.context,
+          namespace: node.namespace,
+          params: {
+            context: node.context,
+            resource: node.resource,
+            nodeKind: node.kind,
+            namespace: node.namespace
+          }
+        },
+        { scope: "inspect:get" }
+      );
+      if (res.stale) return;
+      this.getLoading = false;
+      if (!res.response.ok) {
+        this.getError = res.response.error.message;
+        this.renderWorkspace();
+        return;
+      }
+      this.getSummary = res.response.data;
+      this.renderWorkspace();
+    }
+    async openDescribe(node, useKubectl) {
+      this.currentNode = node;
+      this.activeTab = "describe";
+      if (useKubectl !== void 0) {
+        this.describeUseKubectl = useKubectl;
+      }
+      this.describeLoading = true;
+      this.describeError = null;
+      this.renderWorkspace();
+      const res = await this.bridge.op(
+        {
+          op: "inspect.describe",
+          context: node.context,
+          namespace: node.namespace,
+          params: {
+            context: node.context,
+            resource: node.resource,
+            useKubectl: this.describeUseKubectl
+          }
+        },
+        { scope: "inspect:describe" }
+      );
+      if (res.stale) return;
+      this.describeLoading = false;
+      if (!res.response.ok) {
+        this.describeError = res.response.error.message;
+        this.renderWorkspace();
+        return;
+      }
+      this.describeDoc = res.response.data;
+      this.renderWorkspace();
+    }
+    async openConfigKey(node) {
+      this.currentNode = node;
+      this.activeTab = "key";
+      this.keyRevealed = false;
+      this.keyLoading = true;
+      this.keyError = null;
+      this.renderWorkspace();
+      const kind = node.resource?.kind === "Secret" ? "Secret" : "ConfigMap";
+      const res = await this.bridge.op(
+        {
+          op: "inspect.loadConfigKey",
+          context: node.context,
+          namespace: node.namespace,
+          params: {
+            context: node.context,
+            kind,
+            name: node.resource?.name ?? "",
+            namespace: node.namespace ?? node.resource?.namespace ?? "default",
+            key: node.resource?.key ?? node.label,
+            expectedUid: node.resource?.uid
+          }
+        },
+        { scope: "inspect:key" }
+      );
+      if (res.stale) return;
+      this.keyLoading = false;
+      if (!res.response.ok) {
+        this.keyError = res.response.error.message;
+        this.renderWorkspace();
+        return;
+      }
+      this.keyData = res.response.data;
+      this.renderWorkspace();
+    }
+    async openLogs(node) {
+      this.currentNode = node;
+      this.activeTab = "logs";
+      this.renderWorkspace();
+      await this.logsView.loadForNode(node, true);
+    }
+    async openEvents(node, follow = false) {
+      this.currentNode = node;
+      this.activeTab = "events";
+      this.renderWorkspace();
+      const isObject = node.kind !== "context" && node.kind !== "namespace" && node.kind !== "group" && node.kind !== "subgroup";
+      await this.eventsView.loadEvents({
+        context: node.context,
+        namespace: node.kind === "namespace" ? node.copyValue : node.namespace,
+        involvedObjectName: isObject ? node.resource?.name : void 0,
+        involvedObjectUid: isObject ? node.resource?.uid : void 0,
+        follow
+      });
+    }
+    async openExplain(context, initialPath) {
+      this.explainContext = context;
+      if (initialPath) {
+        this.explainPath = initialPath;
+      }
+      this.activeTab = "explain";
+      this.explainLoading = true;
+      this.explainError = null;
+      this.renderWorkspace();
+      const res = await this.bridge.op(
+        {
+          op: "inspect.explain",
+          context,
+          params: {
+            context,
+            fieldPath: this.explainPath,
+            useKubectl: this.explainUseKubectl
+          }
+        },
+        { scope: "inspect:explain" }
+      );
+      if (res.stale) return;
+      this.explainLoading = false;
+      if (!res.response.ok) {
+        this.explainError = res.response.error.message;
+        this.renderWorkspace();
+        return;
+      }
+      this.explainResult = res.response.data;
+      this.renderWorkspace();
+    }
+    async openClusterInfo(context) {
+      this.activeTab = "cluster-info";
+      this.clusterInfoLoading = true;
+      this.clusterInfoError = null;
+      this.renderWorkspace();
+      const res = await this.bridge.op(
+        {
+          op: "inspect.clusterInfo",
+          context,
+          params: { context }
+        },
+        { scope: "inspect:clusterInfo" }
+      );
+      if (res.stale) return;
+      this.clusterInfoLoading = false;
+      if (!res.response.ok) {
+        this.clusterInfoError = res.response.error.message;
+        this.renderWorkspace();
+        return;
+      }
+      this.clusterInfo = res.response.data;
+      this.renderWorkspace();
+    }
+    async addWatch(node) {
+      this.currentNode = node;
+      this.activeTab = "watches";
+      this.renderWorkspace();
+      await this.watchesView.addWatchForNode(node);
+    }
+    async openWatches(context) {
+      this.activeTab = "watches";
+      this.renderWorkspace();
+      await this.watchesView.refreshList(context);
+    }
+    dispose() {
+      this.logsView.dispose();
+      this.eventsView.dispose();
+      for (const d of this.disposables.splice(0)) {
+        d.dispose();
+      }
+    }
+    renderWorkspace() {
+      const locale = this.getLocale();
+      const node = this.currentNode;
+      clear(this.element);
+      const tabsList = [];
+      if (this.currentInfo && node) {
+        tabsList.push({
+          id: "info",
+          label: t(locale, "info.tabSummary"),
+          icon: "info",
+          render: () => this.renderInfoTab(this.currentInfo, node)
+        });
+      }
+      const actions = new Set(node?.actions ?? []);
+      if (actions.has("load") || this.loadDoc || this.activeTab === "yaml") {
+        tabsList.push({
+          id: "yaml",
+          label: t(locale, "inspector.tabYaml"),
+          icon: "file",
+          render: () => this.renderYamlTab()
+        });
+      }
+      if (actions.has("get") || this.getSummary || this.activeTab === "get") {
+        tabsList.push({
+          id: "get",
+          label: t(locale, "inspector.tabGet"),
+          icon: "table",
+          render: () => this.renderGetTab()
+        });
+      }
+      if (actions.has("describe") || this.describeDoc || this.activeTab === "describe") {
+        tabsList.push({
+          id: "describe",
+          label: t(locale, "inspector.tabDescribe"),
+          icon: "info",
+          render: () => this.renderDescribeTab()
+        });
+      }
+      if (actions.has("load-config-key") || this.keyData || this.activeTab === "key") {
+        tabsList.push({
+          id: "key",
+          label: t(locale, "inspector.tabKey"),
+          icon: node?.resource?.kind === "Secret" ? "secret" : "config",
+          render: () => this.renderKeyTab()
+        });
+      }
+      if (actions.has("logs") || this.logsView.getSessionId() || this.activeTab === "logs") {
+        tabsList.push({
+          id: "logs",
+          label: t(locale, "inspector.tabLogs"),
+          icon: "logs",
+          render: () => this.logsView.element
+        });
+      }
+      if (actions.has("show-events") || actions.has("follow-events") || this.eventsView.isFollowing() || this.activeTab === "events") {
+        tabsList.push({
+          id: "events",
+          label: t(locale, "inspector.tabEvents"),
+          icon: "events",
+          render: () => this.eventsView.element
+        });
+      }
+      if (actions.has("explain") || this.explainResult || this.activeTab === "explain") {
+        tabsList.push({
+          id: "explain",
+          label: t(locale, "inspector.tabExplain"),
+          icon: "book",
+          render: () => this.renderExplainTab()
+        });
+      }
+      if (actions.has("cluster-info") || this.clusterInfo || this.activeTab === "cluster-info") {
+        tabsList.push({
+          id: "cluster-info",
+          label: t(locale, "inspector.tabClusterInfo"),
+          icon: "cluster",
+          render: () => this.renderClusterInfoTab()
+        });
+      }
+      if (this.watchCount > 0 || actions.has("add-watch") || this.activeTab === "watches") {
+        tabsList.push({
+          id: "watches",
+          label: t(locale, "inspector.tabWatches"),
+          icon: "watch",
+          badge: this.watchCount > 0 ? String(this.watchCount) : void 0,
+          render: () => this.watchesView.element
+        });
+      }
+      if (tabsList.length === 0) {
+        return;
+      }
+      const tabs = new Tabs(tabsList, this.activeTab, (tabId) => {
+        this.activeTab = tabId;
+        if (node) {
+          if (tabId === "yaml" && !this.loadDoc && !this.loadLoading) {
+            void this.openLoad(node);
+          } else if (tabId === "get" && !this.getSummary && !this.getLoading) {
+            void this.openGet(node);
+          } else if (tabId === "describe" && !this.describeDoc && !this.describeLoading) {
+            void this.openDescribe(node);
+          } else if (tabId === "key" && !this.keyData && !this.keyLoading) {
+            void this.openConfigKey(node);
+          } else if (tabId === "logs" && !this.logsView.getSessionId()) {
+            void this.openLogs(node);
+          } else if (tabId === "events" && this.eventsView.getEvents().length === 0) {
+            void this.openEvents(node, false);
+          } else if (tabId === "explain" && !this.explainResult && !this.explainLoading) {
+            const initial = (node.resource?.kind ?? "pod").toLowerCase();
+            void this.openExplain(node.context, initial === "context" ? "pod.spec" : initial);
+          } else if (tabId === "cluster-info" && !this.clusterInfo && !this.clusterInfoLoading) {
+            void this.openClusterInfo(node.context);
+          } else if (tabId === "watches") {
+            void this.watchesView.refreshList(node.context);
+          }
+        }
+      });
+      this.element.appendChild(tabs.element);
+    }
+    renderInfoTab(info, dto) {
+      const locale = this.getLocale();
+      const actions = new Set(dto.actions);
+      const actionRow = h(
+        "div",
+        { className: "k8s-info-actions" },
+        dto.copyValue ? h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs",
+            onClick: () => this.onCopyNodeName(dto)
+          },
+          createIcon("copy", "", 12),
+          t(locale, "action.copyName")
+        ) : null,
+        dto.expandable ? h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs",
+            onClick: () => this.onRefreshBranch(dto.id)
+          },
+          createIcon("refresh", "", 12),
+          t(locale, "action.refreshBranch")
+        ) : null,
+        actions.has("load") ? h(
+          "button",
+          { type: "button", className: "k8s-btn k8s-btn-xs", onClick: () => void this.openLoad(dto) },
+          createIcon("file", "", 12),
+          t(locale, "action.load")
+        ) : null,
+        actions.has("describe") ? h(
+          "button",
+          { type: "button", className: "k8s-btn k8s-btn-xs", onClick: () => void this.openDescribe(dto) },
+          createIcon("info", "", 12),
+          t(locale, "action.describe")
+        ) : null,
+        actions.has("load-config-key") ? h(
+          "button",
+          { type: "button", className: "k8s-btn k8s-btn-xs k8s-btn-primary", onClick: () => void this.openConfigKey(dto) },
+          createIcon(dto.resource?.kind === "Secret" ? "secret" : "config", "", 12),
+          t(locale, "action.loadConfigKey")
+        ) : null,
+        actions.has("logs") ? h(
+          "button",
+          { type: "button", className: "k8s-btn k8s-btn-xs", onClick: () => void this.openLogs(dto) },
+          createIcon("logs", "", 12),
+          t(locale, "action.logs")
+        ) : null,
+        actions.has("cluster-info") ? h(
+          "button",
+          { type: "button", className: "k8s-btn k8s-btn-xs", onClick: () => void this.openClusterInfo(dto.context) },
+          createIcon("cluster", "", 12),
+          t(locale, "action.clusterInfo")
+        ) : null
+      );
+      const grid = h(
+        "dl",
+        { className: "k8s-info-grid" },
+        ...info.fields.flatMap((field) => [
+          h("dt", { className: "k8s-info-key" }, field.labelKey ? t(locale, field.labelKey) : field.label),
+          h("dd", { className: field.mono ? "k8s-info-val k8s-mono" : "k8s-info-val" }, field.value)
+        ])
+      );
+      const hasHiddenSecretKey = Boolean(info.warningKeys?.includes("info.secretValuesHidden"));
+      const renderedWarnings = [
+        ...(info.warningKeys ?? []).map((key) => t(locale, key)),
+        ...(info.warnings ?? []).filter(
+          (w) => !(hasHiddenSecretKey && w === "Secret values are never exposed in tree listings.")
+        )
+      ];
+      const warningsBlock = renderedWarnings.length > 0 ? h(
+        "div",
+        { className: "k8s-info-warnings" },
+        h("div", { className: "k8s-info-warnings-title" }, t(locale, "info.warningsTitle")),
+        ...renderedWarnings.map((w) => h("p", { className: "k8s-info-warning-item" }, w))
+      ) : null;
+      return h(
+        "div",
+        { className: "k8s-inspector-body" },
+        h(
+          "div",
+          { className: "k8s-info-header" },
+          h(
+            "div",
+            { className: "k8s-info-heading" },
+            h("div", { className: "k8s-state-title" }, info.title),
+            info.subtitle ? h("div", { className: "k8s-muted-text" }, info.subtitle) : null
+          ),
+          actionRow
+        ),
+        grid,
+        warningsBlock
+      );
+    }
+    renderYamlTab() {
+      const locale = this.getLocale();
+      const node = this.currentNode;
+      const activeCode = this.loadDoc ? this.loadFormat === "json" ? this.loadDoc.json || this.loadDoc.content : this.loadDoc.yaml || this.loadDoc.content : "";
+      const toolbar = h(
+        "div",
+        { className: "k8s-inspector-toolbar" },
+        h(
+          "div",
+          { className: "k8s-btn-group", role: "group" },
+          h(
+            "button",
+            {
+              type: "button",
+              className: this.loadFormat === "yaml" ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+              attrs: { "aria-pressed": String(this.loadFormat === "yaml") },
+              onClick: () => {
+                this.loadFormat = "yaml";
+                if (this.loadDoc && !this.loadDoc.yaml && node) {
+                  void this.openLoad(node, { format: "yaml" });
+                } else {
+                  this.renderWorkspace();
+                }
+              }
+            },
+            t(locale, "inspector.formatYaml")
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              className: this.loadFormat === "json" ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+              attrs: { "aria-pressed": String(this.loadFormat === "json") },
+              onClick: () => {
+                this.loadFormat = "json";
+                if (this.loadDoc && !this.loadDoc.json && node) {
+                  void this.openLoad(node, { format: "json" });
+                } else {
+                  this.renderWorkspace();
+                }
+              }
+            },
+            t(locale, "inspector.formatJson")
+          )
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs",
+            disabled: !node || this.loadLoading,
+            onClick: () => {
+              if (node) void this.openLoad(node, { format: this.loadFormat, pinUid: true });
+            }
+          },
+          createIcon("refresh", "", 12),
+          t(locale, "inspector.refresh")
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            className: this.loadWrap ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+            attrs: { "aria-pressed": String(this.loadWrap) },
+            onClick: () => {
+              this.loadWrap = !this.loadWrap;
+              this.renderWorkspace();
+            }
+          },
+          createIcon("wrap", "", 12),
+          t(locale, "inspector.wrap")
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs",
+            disabled: !activeCode,
+            onClick: () => {
+              const ok = copyTextSync(activeCode);
+              this.toasts.show({
+                message: ok ? t(locale, "toast.copied", `${this.loadDoc?.name ?? "manifest"}.${this.loadFormat}`) : t(locale, "toast.copyFailed"),
+                tone: ok ? "success" : "warning"
+              });
+            }
+          },
+          createIcon("copy", "", 12),
+          t(locale, "inspector.copy")
+        ),
+        this.bridge.canSaveAs() ? h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs",
+            disabled: !activeCode,
+            onClick: () => {
+              const ext = this.loadFormat === "json" ? "json" : "yaml";
+              const suggestedName = `${this.loadDoc?.name ?? "resource"}.${ext}`;
+              void this.bridge.saveAs({
+                suggestedName,
+                mimeType: ext === "json" ? "application/json" : "application/yaml",
+                data: activeCode
+              }).then((ok) => {
+                if (ok) {
+                  this.toasts.show({ message: t(locale, "inspector.exported", suggestedName), tone: "success" });
+                }
+              });
+            }
+          },
+          createIcon("download", "", 12),
+          t(locale, "inspector.export")
+        ) : null,
+        this.loadDoc?.uid ? h("span", { className: "k8s-badge k8s-mono" }, `rv:${this.loadDoc.resourceVersion ?? "-"}`) : null
+      );
+      const body = h("div", { className: "k8s-inspector-body" }, toolbar);
+      if (this.loadError) {
+        const isReplaced = this.loadError.code === "RESOURCE_CHANGED";
+        body.appendChild(
+          createErrorState({
+            title: isReplaced ? t(locale, "inspector.resourceChanged") : t(locale, "action.load"),
+            description: this.loadError.message,
+            actionLabel: t(locale, "app.retry"),
+            onAction: () => {
+              if (node) void this.openLoad(node, { format: this.loadFormat, pinUid: false });
+            }
+          })
+        );
+        return body;
+      }
+      if (this.loadLoading) {
+        body.appendChild(h("div", { className: "k8s-muted-text" }, t(locale, "info.loading")));
+        return body;
+      }
+      if (this.loadDoc?.maskedSecret) {
+        body.appendChild(
+          h("div", { className: "k8s-notice k8s-notice-warning" }, t(locale, "inspector.secretMaskedNotice"))
+        );
+      }
+      if (this.loadDoc?.truncated && this.loadDoc.warning) {
+        body.appendChild(h("div", { className: "k8s-notice k8s-notice-warning" }, this.loadDoc.warning));
+      }
+      if (activeCode) {
+        body.appendChild(
+          renderHighlightedCode({
+            code: activeCode,
+            format: this.loadFormat,
+            wrap: this.loadWrap,
+            showLineNumbers: true
+          })
+        );
+      }
+      return body;
+    }
+    renderGetTab() {
+      const node = this.currentNode;
+      return renderGetTabView({
+        locale: this.getLocale(),
+        hasNode: Boolean(node),
+        loading: this.getLoading,
+        error: this.getError,
+        summary: this.getSummary,
+        onRefresh: () => {
+          if (node) void this.openGet(node);
+        }
+      });
+    }
+    renderDescribeTab() {
+      const node = this.currentNode;
+      return renderDescribeTabView({
+        locale: this.getLocale(),
+        hasNode: Boolean(node),
+        loading: this.describeLoading,
+        error: this.describeError,
+        useKubectl: this.describeUseKubectl,
+        doc: this.describeDoc,
+        onRefresh: () => {
+          if (node) void this.openDescribe(node, this.describeUseKubectl);
+        },
+        onToggleKubectl: (next) => {
+          if (node) void this.openDescribe(node, next);
+        }
+      });
+    }
+    renderKeyTab() {
+      const node = this.currentNode;
+      return renderKeyTabView({
+        locale: this.getLocale(),
+        loading: this.keyLoading,
+        error: this.keyError,
+        data: this.keyData,
+        revealed: this.keyRevealed,
+        toasts: this.toasts,
+        onToggleReveal: () => {
+          this.keyRevealed = !this.keyRevealed;
+          this.renderWorkspace();
+        },
+        onRefresh: () => {
+          if (node) void this.openConfigKey(node);
+        }
+      });
+    }
+    renderExplainTab() {
+      const ctx = this.explainContext || this.currentNode?.context || "";
+      return renderExplainTabView({
+        locale: this.getLocale(),
+        hasContext: Boolean(ctx),
+        fieldPath: this.explainPath,
+        useKubectl: this.explainUseKubectl,
+        loading: this.explainLoading,
+        error: this.explainError,
+        result: this.explainResult,
+        onFieldPathChange: (next) => {
+          this.explainPath = next;
+        },
+        onToggleKubectl: (next) => {
+          this.explainUseKubectl = next;
+        },
+        onRun: (path) => {
+          if (ctx) void this.openExplain(ctx, path);
+        }
+      });
+    }
+    renderClusterInfoTab() {
+      const ctx = this.currentNode?.context || this.clusterInfo?.context || "";
+      return renderClusterInfoTabView({
+        locale: this.getLocale(),
+        hasContext: Boolean(ctx),
+        loading: this.clusterInfoLoading,
+        error: this.clusterInfoError,
+        info: this.clusterInfo,
+        onRefresh: () => {
+          if (ctx) void this.openClusterInfo(ctx);
+        }
+      });
+    }
+  };
+
   // src/panel/views/clusters-explorer.ts
   var SPLIT_RATIO_STORAGE_KEY = "ui.splitRatio";
   function mapDtoIcon(icon) {
@@ -1774,6 +4601,7 @@
     tree;
     primaryContainer;
     inspectorHost;
+    inspector;
     bridge;
     orca;
     splitView;
@@ -1802,7 +4630,16 @@
       this.onSettingsSynced = options.onSettingsSynced;
       this.onBootstrapSynced = options.onBootstrapSynced;
       this.warningsHost = h("div", { className: "k8s-warning-host", hidden: true });
-      this.inspectorHost = h("div", { className: "k8s-pane-scroll" });
+      this.inspector = new InspectorPane({
+        bridge: this.bridge,
+        toasts: this.toasts,
+        getLocale: this.getLocale,
+        onRefreshBranch: (nodeId) => {
+          void this.refreshBranch(nodeId);
+        },
+        onCopyNodeName: (dto) => this.copyNodeName(dto)
+      });
+      this.inspectorHost = h("div", { className: "k8s-pane-scroll" }, this.inspector.element);
       const locale = this.getLocale();
       this.tree = new Tree({
         ariaLabel: t(locale, "tree.ariaLabel"),
@@ -1817,14 +4654,22 @@
           }
           if (dto) {
             this.splitView.setActivePane("secondary");
-            void this.showNodeInfo(dto);
+            if (dto.kind === "data-key") {
+              void this.showNodeInfo(dto).then(() => this.inspector.openConfigKey(dto));
+            } else {
+              void this.showNodeInfo(dto);
+            }
           }
         },
         onActivate: (node) => {
           const dto = this.dtoById.get(node.id);
           if (dto?.kind === "load-more") {
             void this.handleLoadMore(dto);
+          } else if (dto?.kind === "data-key") {
+            this.splitView.setActivePane("secondary");
+            void this.inspector.openConfigKey(dto);
           } else if (dto) {
+            this.splitView.setActivePane("secondary");
             void this.showNodeInfo(dto);
           }
         },
@@ -1926,17 +4771,9 @@
       if (!result.response.ok) {
         this.rootDtos = [];
         this.syncTreeFromDtos();
-        clear(this.inspectorHost);
-        this.inspectorHost.appendChild(
-          createErrorState({
-            title: t(locale, "app.bootstrapUnavailable"),
-            description: result.response.error.message,
-            actionLabel: t(locale, "app.retry"),
-            onAction: () => {
-              void this.refreshExplorer(true);
-            }
-          })
-        );
+        this.inspector.showBootstrapError(result.response.error.message, () => {
+          void this.refreshExplorer(true);
+        });
         return;
       }
       const payload = result.response.data;
@@ -2072,6 +4909,7 @@
     dispose() {
       this.switchModal?.close();
       this.switchModal = null;
+      this.inspector.dispose();
       this.tree.dispose();
     }
     deriveRootDtos(payload) {
@@ -2098,7 +4936,7 @@ ${ctx.server}` : ctx.name,
           context: ctx.name,
           namespace: effectiveNs,
           resource: { kind: "Context", name: ctx.name, namespace: effectiveNs },
-          actions: ctx.isCurrent ? ["refresh-branch", "copy-name", "show-info"] : ["copy-name", "show-info"],
+          actions: ctx.isCurrent ? ["refresh-branch", "cluster-info", "show-events", "follow-events", "explain", "copy-name", "show-info"] : ["copy-name", "show-info"],
           children: ctx.isCurrent ? EXPLORER_GROUP_SPECS.map((g) => ({
             id: `${ctx.name}:group:${g.key}`,
             kind: "group",
@@ -2110,7 +4948,7 @@ ${ctx.server}` : ctx.name,
             context: ctx.name,
             namespace: effectiveNs,
             resource: { groupKey: g.key, name: g.label },
-            actions: ["refresh-branch", "show-info"]
+            actions: g.key === "namespaces" || g.key === "nodes" || g.key === "custom-resources" ? ["refresh-branch", "get", "add-watch", "show-info"] : ["refresh-branch", "show-info"]
           })) : void 0
         };
       });
@@ -2317,102 +5155,11 @@ ${ctx.server}` : ctx.name,
       }
     }
     renderEmptyInspector() {
-      const locale = this.getLocale();
-      clear(this.inspectorHost);
       const hasContexts = (this.lastBootstrap?.contexts.length ?? 0) > 0;
-      this.inspectorHost.appendChild(
-        createEmptyState({
-          icon: "kubernetes",
-          title: hasContexts ? t(locale, "app.readyTitle") : t(locale, "app.noContextsTitle"),
-          description: hasContexts ? t(locale, "app.readyDesc") : t(locale, "app.noContextsDesc")
-        })
-      );
+      this.inspector.showEmpty(hasContexts);
     }
     renderNodeInfo(info, dto) {
-      const locale = this.getLocale();
-      clear(this.inspectorHost);
-      const tabs = new Tabs([
-        {
-          id: "info",
-          label: t(locale, "info.tabSummary"),
-          icon: "info",
-          render: () => {
-            const actionRow = h(
-              "div",
-              { className: "k8s-info-actions" },
-              dto.copyValue ? h(
-                "button",
-                {
-                  type: "button",
-                  className: "k8s-btn k8s-btn-xs",
-                  onClick: () => this.copyNodeName(dto)
-                },
-                createIcon("copy", "", 12),
-                t(locale, "action.copyName")
-              ) : null,
-              dto.expandable ? h(
-                "button",
-                {
-                  type: "button",
-                  className: "k8s-btn k8s-btn-xs",
-                  onClick: () => {
-                    void this.refreshBranch(dto.id);
-                  }
-                },
-                createIcon("refresh", "", 12),
-                t(locale, "action.refreshBranch")
-              ) : null
-            );
-            const grid = h(
-              "dl",
-              { className: "k8s-info-grid" },
-              ...info.fields.flatMap((field) => [
-                h(
-                  "dt",
-                  { className: "k8s-info-key" },
-                  field.labelKey ? t(locale, field.labelKey) : field.label
-                ),
-                h(
-                  "dd",
-                  { className: field.mono ? "k8s-info-val k8s-mono" : "k8s-info-val" },
-                  field.value
-                )
-              ])
-            );
-            const hasHiddenSecretKey = Boolean(info.warningKeys?.includes("info.secretValuesHidden"));
-            const renderedWarnings = [
-              ...(info.warningKeys ?? []).map((key) => t(locale, key)),
-              ...(info.warnings ?? []).filter(
-                (w) => !(hasHiddenSecretKey && w === "Secret values are never exposed in tree listings.")
-              )
-            ];
-            const warningsBlock = renderedWarnings.length > 0 ? h(
-              "div",
-              { className: "k8s-info-warnings" },
-              h("div", { className: "k8s-info-warnings-title" }, t(locale, "info.warningsTitle")),
-              ...renderedWarnings.map((w) => h("p", { className: "k8s-info-warning-item" }, w))
-            ) : null;
-            return h(
-              "div",
-              { className: "k8s-inspector-body" },
-              h(
-                "div",
-                { className: "k8s-info-header" },
-                h(
-                  "div",
-                  { className: "k8s-info-heading" },
-                  h("div", { className: "k8s-state-title" }, info.title),
-                  info.subtitle ? h("div", { className: "k8s-muted-text" }, info.subtitle) : null
-                ),
-                actionRow
-              ),
-              grid,
-              warningsBlock
-            );
-          }
-        }
-      ]);
-      this.inspectorHost.appendChild(tabs.element);
+      this.inspector.showInfo(info, dto);
     }
     copyNodeName(dto) {
       const locale = this.getLocale();
@@ -2426,6 +5173,10 @@ ${ctx.server}` : ctx.name,
     buildActions(dto, surface) {
       const locale = this.getLocale();
       const out = [];
+      const openInspector = (fn) => {
+        this.splitView.setActivePane("secondary");
+        fn();
+      };
       for (const actionId of dto.actions) {
         if (actionId === "refresh-branch") {
           if (!dto.expandable) continue;
@@ -2436,6 +5187,90 @@ ${ctx.server}` : ctx.name,
             onSelect: () => {
               void this.refreshBranch(dto.id);
             }
+          });
+        } else if (actionId === "load") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "load",
+            label: t(locale, "action.load"),
+            icon: "file",
+            onSelect: () => openInspector(() => void this.inspector.openLoad(dto))
+          });
+        } else if (actionId === "get") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "get",
+            label: t(locale, "action.get"),
+            icon: "table",
+            onSelect: () => openInspector(() => void this.inspector.openGet(dto))
+          });
+        } else if (actionId === "describe") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "describe",
+            label: t(locale, "action.describe"),
+            icon: "info",
+            onSelect: () => openInspector(() => void this.inspector.openDescribe(dto))
+          });
+        } else if (actionId === "load-config-key") {
+          out.push({
+            id: "load-config-key",
+            label: t(locale, "action.loadConfigKey"),
+            icon: dto.resource?.kind === "Secret" ? "secret" : "config",
+            onSelect: () => openInspector(() => void this.inspector.openConfigKey(dto))
+          });
+        } else if (actionId === "logs") {
+          if (surface === "inline" && dto.kind !== "pod") continue;
+          out.push({
+            id: "logs",
+            label: t(locale, "action.logs"),
+            icon: "logs",
+            onSelect: () => openInspector(() => void this.inspector.openLogs(dto))
+          });
+        } else if (actionId === "show-events") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "show-events",
+            label: t(locale, "action.showEvents"),
+            icon: "events",
+            onSelect: () => openInspector(() => void this.inspector.openEvents(dto, false))
+          });
+        } else if (actionId === "follow-events") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "follow-events",
+            label: t(locale, "action.followEvents"),
+            icon: "events",
+            onSelect: () => openInspector(() => void this.inspector.openEvents(dto, true))
+          });
+        } else if (actionId === "explain") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "explain",
+            label: t(locale, "action.explain"),
+            icon: "book",
+            onSelect: () => {
+              const initial = (dto.resource?.kind ?? "pod").toLowerCase();
+              openInspector(
+                () => void this.inspector.openExplain(dto.context, initial === "context" ? "pod.spec" : initial)
+              );
+            }
+          });
+        } else if (actionId === "cluster-info") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "cluster-info",
+            label: t(locale, "action.clusterInfo"),
+            icon: "cluster",
+            onSelect: () => openInspector(() => void this.inspector.openClusterInfo(dto.context))
+          });
+        } else if (actionId === "add-watch") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "add-watch",
+            label: t(locale, "action.addWatch"),
+            icon: "watch",
+            onSelect: () => openInspector(() => void this.inspector.addWatch(dto))
           });
         } else if (actionId === "copy-name") {
           if (!dto.copyValue) continue;
@@ -2617,6 +5452,20 @@ ${ctx.server}` : ctx.name,
           {
             type: "button",
             className: "k8s-icon-btn",
+            title: t(locale, "inspector.tabWatches"),
+            attrs: { "aria-label": t(locale, "inspector.tabWatches") },
+            onClick: () => {
+              splitView.setActivePane("secondary");
+              void explorer.inspector.openWatches();
+            }
+          },
+          createIcon("watch", "", 14)
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-icon-btn",
             title: t(locale, "toolbar.refreshExplorer"),
             attrs: { "aria-label": t(locale, "toolbar.refreshExplorer") },
             onClick: () => {
@@ -2690,6 +5539,7 @@ ${ctx.server}` : ctx.name,
     return {
       bridge,
       explorer,
+      inspector: explorer.inspector,
       tree: explorer.tree,
       splitView,
       toasts,

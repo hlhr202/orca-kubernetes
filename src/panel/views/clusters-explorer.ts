@@ -16,9 +16,10 @@ import type { PanelBridge } from '../bridge.ts';
 import { Modal } from '../ui/dialog.ts';
 import { clear, copyTextSync, h, type LiveAnnouncer } from '../ui/dom.ts';
 import { createIcon, type IconName } from '../ui/icons.ts';
-import { createEmptyState, createErrorState, Tabs, type ToastManager } from '../ui/primitives.ts';
+import { type ToastManager } from '../ui/primitives.ts';
 import type { SplitView } from '../ui/split-view.ts';
 import { Tree, type TreeAction, type TreeNodeData } from '../ui/tree.ts';
+import { InspectorPane } from './inspector-pane.ts';
 
 const SPLIT_RATIO_STORAGE_KEY = 'ui.splitRatio';
 
@@ -41,6 +42,7 @@ export class ClustersExplorer {
   public readonly tree: Tree;
   public readonly primaryContainer: HTMLDivElement;
   public readonly inspectorHost: HTMLDivElement;
+  public readonly inspector: InspectorPane;
 
   private readonly bridge: PanelBridge;
   private readonly orca?: OrcaFrameApi;
@@ -74,7 +76,16 @@ export class ClustersExplorer {
     this.onBootstrapSynced = options.onBootstrapSynced;
 
     this.warningsHost = h('div', { className: 'k8s-warning-host', hidden: true });
-    this.inspectorHost = h('div', { className: 'k8s-pane-scroll' });
+    this.inspector = new InspectorPane({
+      bridge: this.bridge,
+      toasts: this.toasts,
+      getLocale: this.getLocale,
+      onRefreshBranch: (nodeId) => {
+        void this.refreshBranch(nodeId);
+      },
+      onCopyNodeName: (dto) => this.copyNodeName(dto),
+    });
+    this.inspectorHost = h('div', { className: 'k8s-pane-scroll' }, this.inspector.element);
 
     const locale = this.getLocale();
     this.tree = new Tree({
@@ -90,14 +101,22 @@ export class ClustersExplorer {
         }
         if (dto) {
           this.splitView.setActivePane('secondary');
-          void this.showNodeInfo(dto);
+          if (dto.kind === 'data-key') {
+            void this.showNodeInfo(dto).then(() => this.inspector.openConfigKey(dto));
+          } else {
+            void this.showNodeInfo(dto);
+          }
         }
       },
       onActivate: (node) => {
         const dto = this.dtoById.get(node.id);
         if (dto?.kind === 'load-more') {
           void this.handleLoadMore(dto);
+        } else if (dto?.kind === 'data-key') {
+          this.splitView.setActivePane('secondary');
+          void this.inspector.openConfigKey(dto);
         } else if (dto) {
+          this.splitView.setActivePane('secondary');
           void this.showNodeInfo(dto);
         }
       },
@@ -210,17 +229,9 @@ export class ClustersExplorer {
     if (!result.response.ok) {
       this.rootDtos = [];
       this.syncTreeFromDtos();
-      clear(this.inspectorHost);
-      this.inspectorHost.appendChild(
-        createErrorState({
-          title: t(locale, 'app.bootstrapUnavailable'),
-          description: result.response.error.message,
-          actionLabel: t(locale, 'app.retry'),
-          onAction: () => {
-            void this.refreshExplorer(true);
-          },
-        })
-      );
+      this.inspector.showBootstrapError(result.response.error.message, () => {
+        void this.refreshExplorer(true);
+      });
       return;
     }
 
@@ -380,6 +391,7 @@ export class ClustersExplorer {
   public dispose(): void {
     this.switchModal?.close();
     this.switchModal = null;
+    this.inspector.dispose();
     this.tree.dispose();
   }
 
@@ -407,7 +419,7 @@ export class ClustersExplorer {
         namespace: effectiveNs,
         resource: { kind: 'Context', name: ctx.name, namespace: effectiveNs },
         actions: ctx.isCurrent
-          ? ['refresh-branch', 'copy-name', 'show-info']
+          ? ['refresh-branch', 'cluster-info', 'show-events', 'follow-events', 'explain', 'copy-name', 'show-info']
           : ['copy-name', 'show-info'],
         children: ctx.isCurrent
           ? EXPLORER_GROUP_SPECS.map((g) => ({
@@ -421,7 +433,10 @@ export class ClustersExplorer {
               context: ctx.name,
               namespace: effectiveNs,
               resource: { groupKey: g.key, name: g.label },
-              actions: ['refresh-branch', 'show-info'],
+              actions:
+                g.key === 'namespaces' || g.key === 'nodes' || g.key === 'custom-resources'
+                  ? ['refresh-branch', 'get', 'add-watch', 'show-info']
+                  : ['refresh-branch', 'show-info'],
             }))
           : undefined,
       };
@@ -660,116 +675,12 @@ export class ClustersExplorer {
   }
 
   private renderEmptyInspector(): void {
-    const locale = this.getLocale();
-    clear(this.inspectorHost);
     const hasContexts = (this.lastBootstrap?.contexts.length ?? 0) > 0;
-    this.inspectorHost.appendChild(
-      createEmptyState({
-        icon: 'kubernetes',
-        title: hasContexts ? t(locale, 'app.readyTitle') : t(locale, 'app.noContextsTitle'),
-        description: hasContexts ? t(locale, 'app.readyDesc') : t(locale, 'app.noContextsDesc'),
-      })
-    );
+    this.inspector.showEmpty(hasContexts);
   }
 
   private renderNodeInfo(info: NodeInfoSummary, dto: ExplorerNodeDto): void {
-    const locale = this.getLocale();
-    clear(this.inspectorHost);
-
-    const tabs = new Tabs([
-      {
-        id: 'info',
-        label: t(locale, 'info.tabSummary'),
-        icon: 'info',
-        render: () => {
-          const actionRow = h(
-            'div',
-            { className: 'k8s-info-actions' },
-            dto.copyValue
-              ? h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'k8s-btn k8s-btn-xs',
-                    onClick: () => this.copyNodeName(dto),
-                  },
-                  createIcon('copy', '', 12),
-                  t(locale, 'action.copyName')
-                )
-              : null,
-            dto.expandable
-              ? h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'k8s-btn k8s-btn-xs',
-                    onClick: () => {
-                      void this.refreshBranch(dto.id);
-                    },
-                  },
-                  createIcon('refresh', '', 12),
-                  t(locale, 'action.refreshBranch')
-                )
-              : null
-          );
-
-          const grid = h(
-            'dl',
-            { className: 'k8s-info-grid' },
-            ...info.fields.flatMap((field) => [
-              h(
-                'dt',
-                { className: 'k8s-info-key' },
-                field.labelKey ? t(locale, field.labelKey) : field.label
-              ),
-              h(
-                'dd',
-                { className: field.mono ? 'k8s-info-val k8s-mono' : 'k8s-info-val' },
-                field.value
-              ),
-            ])
-          );
-
-          const hasHiddenSecretKey = Boolean(info.warningKeys?.includes('info.secretValuesHidden'));
-          const renderedWarnings: string[] = [
-            ...(info.warningKeys ?? []).map((key) => t(locale, key)),
-            ...(info.warnings ?? []).filter(
-              (w) => !(hasHiddenSecretKey && w === 'Secret values are never exposed in tree listings.')
-            ),
-          ];
-
-          const warningsBlock =
-            renderedWarnings.length > 0
-              ? h(
-                  'div',
-                  { className: 'k8s-info-warnings' },
-                  h('div', { className: 'k8s-info-warnings-title' }, t(locale, 'info.warningsTitle')),
-                  ...renderedWarnings.map((w) => h('p', { className: 'k8s-info-warning-item' }, w))
-                )
-              : null;
-
-          return h(
-            'div',
-            { className: 'k8s-inspector-body' },
-            h(
-              'div',
-              { className: 'k8s-info-header' },
-              h(
-                'div',
-                { className: 'k8s-info-heading' },
-                h('div', { className: 'k8s-state-title' }, info.title),
-                info.subtitle ? h('div', { className: 'k8s-muted-text' }, info.subtitle) : null
-              ),
-              actionRow
-            ),
-            grid,
-            warningsBlock
-          );
-        },
-      },
-    ]);
-
-    this.inspectorHost.appendChild(tabs.element);
+    this.inspector.showInfo(info, dto);
   }
 
   private copyNodeName(dto: ExplorerNodeDto): void {
@@ -786,6 +697,11 @@ export class ClustersExplorer {
     const locale = this.getLocale();
     const out: TreeAction[] = [];
 
+    const openInspector = (fn: () => void): void => {
+      this.splitView.setActivePane('secondary');
+      fn();
+    };
+
     for (const actionId of dto.actions) {
       if (actionId === 'refresh-branch') {
         if (!dto.expandable) continue;
@@ -797,6 +713,90 @@ export class ClustersExplorer {
             void this.refreshBranch(dto.id);
           },
         });
+      } else if (actionId === 'load') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'load',
+          label: t(locale, 'action.load'),
+          icon: 'file',
+          onSelect: () => openInspector(() => void this.inspector.openLoad(dto)),
+        });
+      } else if (actionId === 'get') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'get',
+          label: t(locale, 'action.get'),
+          icon: 'table',
+          onSelect: () => openInspector(() => void this.inspector.openGet(dto)),
+        });
+      } else if (actionId === 'describe') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'describe',
+          label: t(locale, 'action.describe'),
+          icon: 'info',
+          onSelect: () => openInspector(() => void this.inspector.openDescribe(dto)),
+        });
+      } else if (actionId === 'load-config-key') {
+        out.push({
+          id: 'load-config-key',
+          label: t(locale, 'action.loadConfigKey'),
+          icon: dto.resource?.kind === 'Secret' ? 'secret' : 'config',
+          onSelect: () => openInspector(() => void this.inspector.openConfigKey(dto)),
+        });
+      } else if (actionId === 'logs') {
+        if (surface === 'inline' && dto.kind !== 'pod') continue;
+        out.push({
+          id: 'logs',
+          label: t(locale, 'action.logs'),
+          icon: 'logs',
+          onSelect: () => openInspector(() => void this.inspector.openLogs(dto)),
+        });
+      } else if (actionId === 'show-events') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'show-events',
+          label: t(locale, 'action.showEvents'),
+          icon: 'events',
+          onSelect: () => openInspector(() => void this.inspector.openEvents(dto, false)),
+        });
+      } else if (actionId === 'follow-events') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'follow-events',
+          label: t(locale, 'action.followEvents'),
+          icon: 'events',
+          onSelect: () => openInspector(() => void this.inspector.openEvents(dto, true)),
+        });
+      } else if (actionId === 'explain') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'explain',
+          label: t(locale, 'action.explain'),
+          icon: 'book',
+          onSelect: () => {
+            const initial = (dto.resource?.kind ?? 'pod').toLowerCase();
+            openInspector(() =>
+              void this.inspector.openExplain(dto.context, initial === 'context' ? 'pod.spec' : initial)
+            );
+          },
+        });
+      } else if (actionId === 'cluster-info') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'cluster-info',
+          label: t(locale, 'action.clusterInfo'),
+          icon: 'cluster',
+          onSelect: () => openInspector(() => void this.inspector.openClusterInfo(dto.context)),
+        });
+      } else if (actionId === 'add-watch') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'add-watch',
+          label: t(locale, 'action.addWatch'),
+          icon: 'watch',
+          onSelect: () => openInspector(() => void this.inspector.addWatch(dto)),
+        });
       } else if (actionId === 'copy-name') {
         if (!dto.copyValue) continue;
         out.push({
@@ -806,7 +806,6 @@ export class ClustersExplorer {
           onSelect: () => this.copyNodeName(dto),
         });
       } else if (actionId === 'show-info') {
-        // Show Info as context menu action and inline action on leaf/key nodes
         if (surface === 'inline' && dto.actions.includes('refresh-branch') && dto.actions.includes('copy-name')) {
           continue;
         }

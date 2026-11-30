@@ -12,6 +12,7 @@ import { ToastManager } from './ui/primitives.ts';
 import { SplitView } from './ui/split-view.ts';
 import type { Tree } from './ui/tree.ts';
 import { ClustersExplorer } from './views/clusters-explorer.ts';
+import type { InspectorPane } from './views/inspector-pane.ts';
 
 export function isRtlLocale(locale: string): boolean {
   return sharedIsRtlLocale(locale);
@@ -47,6 +48,7 @@ export function applyLocaleDirection(locale: string): void {
 export interface PanelAppHandle {
   bridge: PanelBridge;
   explorer: ClustersExplorer;
+  inspector: InspectorPane;
   tree: Tree;
   splitView: SplitView;
   toasts: ToastManager;
@@ -162,6 +164,20 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
         {
           type: 'button',
           className: 'k8s-icon-btn',
+          title: t(locale, 'inspector.tabWatches'),
+          attrs: { 'aria-label': t(locale, 'inspector.tabWatches') },
+          onClick: () => {
+            splitView.setActivePane('secondary');
+            void explorer.inspector.openWatches();
+          },
+        },
+        createIcon('watch', '', 14)
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'k8s-icon-btn',
           title: t(locale, 'toolbar.refreshExplorer'),
           attrs: { 'aria-label': t(locale, 'toolbar.refreshExplorer') },
           onClick: () => {
@@ -246,6 +262,7 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
   return {
     bridge,
     explorer,
+    inspector: explorer.inspector,
     tree: explorer.tree,
     splitView,
     toasts,

@@ -120,22 +120,22 @@ Because Orca plugins run as isolated right-sidebar HTML panels + `trusted-worker
 
 ### Phase 2 — Resource Inspection, Describe, Explain, Pod Logs, Events & Live Watch (+12 → 15 / 63 Commands)
 
-- [ ] **P2.1 Manifest & Inspection Views**:
+- [x] **P2.1 Manifest & Inspection Views**:
   - `Load`: Syntax-highlighted YAML/JSON live document viewer with word-wrap, copy, `orca.files.saveAs` export, and UID-pinned `Refresh` (never silently following a same-named replacement or overwriting an unsaved editing draft).
   - `Get`: Compact tabular/metadata summary view.
   - `Describe` + `Describe.Refresh`: Structured concise resource description (metadata, spec highlights, conditions, container states, related events) with optional `kubectl describe` adapter fallback.
   - `Cluster Info` & `Explain`: Cluster API version/endpoint summary and OpenAPI/kubectl schema field documentation viewer.
-- [ ] **P2.2 ConfigMap & Secret Key Inspection**:
+- [x] **P2.2 ConfigMap & Secret Key Inspection**:
   - Fetch data content only when a specific key leaf is selected (`LoadConfigMapData` / Secret key view).
   - View Secret key under existing RBAC permissions without a redundant confirmation modal (with masked toggle & explicit copy); clearly distinguish empty values, absent keys, binary/non-text bytes, and base64 decode errors.
-- [ ] **P2.3 Pod & Job Logs Streaming**:
+- [x] **P2.3 Pod & Job Logs Streaming**:
   - Container selector (app / init / ephemeral containers) and Pod selector for Job/Deployment logs.
   - Baseline log options (`tailLines`, `sinceSeconds`, `timestamps`, `previous` option inside the log panel—no separate previous-log menu entry), `Follow` streaming, search/filter, line wrap, explicit copy, and `orca.files.saveAs` export.
   - Worker `LogSessionManager`: ring buffer + 150ms coalesced `orca.panels.post` batches (≤ 180 KiB/batch, ≤ ~7 posts/s), cursor catch-up, disconnect/truncation/EOF states, and automatic teardown on scope/context change.
-- [ ] **P2.4 Namespace Events & Live Watch Manager**:
+- [x] **P2.4 Namespace Events & Live Watch Manager**:
   - `Show Events` & `Follow Events` preserving counts, timestamps, ordering, and expiry state.
   - `Add Watch` / `Delete Watch` on branches or individual objects starting from a valid list `resourceVersion`, with worker-side `WatchStreamManager` (bounded consumers, coalesced diffs over `orca.panels.post`, reconnect backoff, optional `notifications.show` when `notifyOnWorkloadFailure` is enabled). Never watch all branches indiscriminately.
-- [ ] **P2.5 Gate**: Pass consolidated `tests/inspect-logs-watch.test.ts` covering UID-pinned refresh, Secret key decoding/redaction, log batching/rate-limit budgets, and Watch coalescing/reconnect/cancellation against the Mock Kubernetes API Server inside Docker.
+- [x] **P2.5 Gate**: Pass consolidated `tests/inspect-logs-watch.test.ts` covering UID-pinned refresh, Secret key decoding/redaction, log batching/rate-limit budgets, and Watch coalescing/reconnect/cancellation against the Mock Kubernetes API Server inside Docker.
 
 ---
 
@@ -223,18 +223,18 @@ Because Orca plugins run as isolated right-sidebar HTML panels + `trusted-worker
 - [x] `extension.showInfoMessage` (`Show Info`)
 
 #### Inspection, Logs, Events & Watch (Phase 2 — 12)
-- [ ] `extension.vsKubernetesLoad` (`Load`)
-- [ ] `extension.vsKubernetesGet` (`Get`)
-- [ ] `extension.vsKubernetesDescribe` (`Describe`)
-- [ ] `extension.vsKubernetesDescribe.Refresh` (`Describe Refresh`)
-- [ ] `extension.vsKubernetesLoadConfigMapData` (`Load ConfigMap / Secret Key`)
-- [ ] `extension.vsKubernetesLogs` (`Logs` & `Follow`)
-- [ ] `extension.vsKubernetesShowEvents` (`Show Events`)
-- [ ] `extension.vsKubernetesFollowEvents` (`Follow Events`)
-- [ ] `extension.vsKubernetesExplain` (`Explain`)
-- [ ] `extension.vsKubernetesClusterInfo` (`Cluster Info`)
-- [ ] `extension.vsKubernetesAddWatch` (`Add Watch`)
-- [ ] `extension.vsKubernetesDeleteWatch` (`Delete Watch`)
+- [x] `extension.vsKubernetesLoad` (`Load`)
+- [x] `extension.vsKubernetesGet` (`Get`)
+- [x] `extension.vsKubernetesDescribe` (`Describe`)
+- [x] `extension.vsKubernetesDescribe.Refresh` (`Describe Refresh`)
+- [x] `extension.vsKubernetesLoadConfigMapData` (`Load ConfigMap / Secret Key`)
+- [x] `extension.vsKubernetesLogs` (`Logs` & `Follow`)
+- [x] `extension.vsKubernetesShowEvents` (`Show Events`)
+- [x] `extension.vsKubernetesFollowEvents` (`Follow Events`)
+- [x] `extension.vsKubernetesExplain` (`Explain`)
+- [x] `extension.vsKubernetesClusterInfo` (`Cluster Info`)
+- [x] `extension.vsKubernetesAddWatch` (`Add Watch`)
+- [x] `extension.vsKubernetesDeleteWatch` (`Delete Watch`)
 
 #### Resource, Document & Kubeconfig Operations (Phase 3 — 20)
 - [ ] `editor.k8s-resource.save` (`Save Draft`)

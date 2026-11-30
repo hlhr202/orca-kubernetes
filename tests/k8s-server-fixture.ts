@@ -312,6 +312,14 @@ export interface MockK8sFaultConfig {
   crdDriftOnSecondRead?: boolean;
   crdUnservedGroup?: string;
   crdBudgetFailStage?: 'crd-definition-list' | 'crd-definition-verify' | 'crd-instance-list';
+  podWeb1UidOverride?: string;
+  logBurstLines?: number;
+  logBurstLinePadding?: number;
+  logKeepOpen?: boolean;
+  watch410OnRv?: string;
+  watchEmitPodFailure?: boolean;
+  watchEmitEvent?: boolean;
+  watchKeepOpen?: boolean;
 }
 
 export class MockK8sServer {
@@ -321,6 +329,8 @@ export class MockK8sServer {
   private server: Server | null = null;
   private port = 0;
   private crdReadCounts = new Map<string, number>();
+  private openStreams = new Set<ServerResponse>();
+  private listRvCounter = 800;
 
   constructor(faults: MockK8sFaultConfig = {}) {
     this.pki = generateEphemeralPki();
@@ -363,6 +373,15 @@ export class MockK8sServer {
   }
 
   public async stop(): Promise<void> {
+    for (const streamRes of this.openStreams) {
+      try {
+        streamRes.end();
+        streamRes.destroy();
+      } catch {
+        // ignore
+      }
+    }
+    this.openStreams.clear();
     if (!this.server) return;
     const srv = this.server;
     this.server = null;
@@ -495,19 +514,40 @@ export class MockK8sServer {
     // Built-in fixtures
     const podsFixture: Array<Record<string, unknown>> = [
       {
+        apiVersion: 'v1',
+        kind: 'Pod',
         metadata: {
           name: 'web-1',
           namespace: 'default',
-          uid: 'pod-web-1',
+          uid: this.faults.podWeb1UidOverride ?? 'pod-web-1',
           resourceVersion: '11',
           labels: { app: 'web' },
           creationTimestamp: '2026-11-01T00:00:00Z',
         },
-        spec: { nodeName: 'node-a', containers: [{ name: 'nginx' }] },
+        spec: {
+          nodeName: 'node-a',
+          serviceAccountName: 'web-sa',
+          restartPolicy: 'Always',
+          initContainers: [{ name: 'init-db', image: 'busybox:1.36' }],
+          containers: [{ name: 'nginx', image: 'nginx:1.27' }],
+          ephemeralContainers: [{ name: 'debugger', image: 'alpine:3.20' }],
+        },
         status: {
           phase: 'Running',
           podIP: '10.244.0.11',
-          containerStatuses: [{ name: 'nginx', ready: true, state: { running: {} } }],
+          hostIP: '192.168.1.10',
+          initContainerStatuses: [
+            { name: 'init-db', ready: true, restartCount: 0, state: { terminated: { reason: 'Completed', exitCode: 0 } } },
+          ],
+          containerStatuses: [
+            { name: 'nginx', ready: true, restartCount: 1, state: { running: {} } },
+          ],
+          ephemeralContainerStatuses: [
+            { name: 'debugger', ready: true, restartCount: 0, state: { running: {} } },
+          ],
+          conditions: [
+            { type: 'Ready', status: 'True', reason: 'ContainersReady', message: 'All containers ready' },
+          ],
         },
       },
       {
@@ -588,6 +628,135 @@ export class MockK8sServer {
         },
       },
     ];
+
+    // 0. Cluster Info & OpenAPI v2
+    if (pathname === '/version') {
+      this.sendJson(res, 200, {
+        major: '1',
+        minor: '31',
+        gitVersion: 'v1.31.2',
+        goVersion: 'go1.23.2',
+        platform: 'linux/amd64',
+      });
+      return;
+    }
+
+    if (pathname === '/api') {
+      this.sendJson(res, 200, { kind: 'APIVersions', versions: ['v1'] });
+      return;
+    }
+
+    if (pathname === '/apis') {
+      this.sendJson(res, 200, {
+        kind: 'APIGroupList',
+        groups: [
+          { name: 'apps', preferredVersion: { groupVersion: 'apps/v1' } },
+          { name: 'batch', preferredVersion: { groupVersion: 'batch/v1' } },
+          { name: 'networking.k8s.io', preferredVersion: { groupVersion: 'networking.k8s.io/v1' } },
+        ],
+      });
+      return;
+    }
+
+    if (pathname === '/openapi/v2') {
+      this.sendJson(res, 200, {
+        swagger: '2.0',
+        definitions: {
+          'io.k8s.api.core.v1.Pod': {
+            description: 'Pod is a collection of containers that can run on a host.',
+            type: 'object',
+            'x-kubernetes-group-version-kind': [{ group: '', version: 'v1', kind: 'Pod' }],
+            properties: {
+              apiVersion: { type: 'string', description: 'APIVersion defines the versioned schema.' },
+              kind: { type: 'string', description: 'Kind is a string value representing the REST resource.' },
+              spec: { $ref: '#/definitions/io.k8s.api.core.v1.PodSpec', description: 'Specification of the desired behavior of the pod.' },
+            },
+          },
+          'io.k8s.api.core.v1.PodSpec': {
+            description: 'PodSpec is a description of a pod.',
+            type: 'object',
+            required: ['containers'],
+            properties: {
+              containers: {
+                type: 'array',
+                description: 'List of containers belonging to the pod.',
+                items: { $ref: '#/definitions/io.k8s.api.core.v1.Container' },
+              },
+              restartPolicy: { type: 'string', description: 'Restart policy for all containers within the pod.' },
+              nodeName: { type: 'string', description: 'NodeName is a request to schedule this pod onto a specific node.' },
+            },
+          },
+          'io.k8s.api.core.v1.Container': {
+            description: 'A single application container that you want to run within a pod.',
+            type: 'object',
+            required: ['name'],
+            properties: {
+              name: { type: 'string', description: 'Name of the container specified as a DNS_LABEL.' },
+              image: { type: 'string', description: 'Container image name.' },
+            },
+          },
+        },
+      });
+      return;
+    }
+
+    // Watch streams (?watch=true)
+    if (searchParams.watch === 'true') {
+      this.handleWatchRequest(pathname, searchParams, res);
+      return;
+    }
+
+    // Events endpoints
+    if (pathname === '/api/v1/namespaces/default/events' || pathname === '/api/v1/events') {
+      const allEvents = [
+        {
+          apiVersion: 'v1',
+          kind: 'Event',
+          metadata: { name: 'web-1.ev2', namespace: 'default', uid: 'ev-uid-2', resourceVersion: '802' },
+          type: 'Warning',
+          reason: 'BackOff',
+          message: 'Back-off restarting failed container',
+          count: 4,
+          firstTimestamp: '2026-11-29T01:00:00Z',
+          lastTimestamp: '2026-11-29T01:05:00Z',
+          involvedObject: { kind: 'Pod', name: 'web-1', uid: this.faults.podWeb1UidOverride ?? 'pod-web-1' },
+          source: { component: 'kubelet', host: 'node-a' },
+        },
+        {
+          apiVersion: 'v1',
+          kind: 'Event',
+          metadata: { name: 'web-1.ev1', namespace: 'default', uid: 'ev-uid-1', resourceVersion: '801' },
+          type: 'Normal',
+          reason: 'Scheduled',
+          message: 'Successfully assigned default/web-1 to node-a',
+          count: 1,
+          firstTimestamp: '2026-11-29T00:59:00Z',
+          lastTimestamp: '2026-11-29T00:59:00Z',
+          involvedObject: { kind: 'Pod', name: 'web-1', uid: this.faults.podWeb1UidOverride ?? 'pod-web-1' },
+          source: { component: 'default-scheduler' },
+        },
+      ];
+      const fs = searchParams.fieldSelector ?? '';
+      let filtered = allEvents;
+      if (fs.startsWith('involvedObject.name=')) {
+        const targetName = fs.slice('involvedObject.name='.length);
+        filtered = allEvents.filter((e) => e.involvedObject.name === targetName);
+      }
+      this.listRvCounter += 1;
+      this.sendJson(res, 200, {
+        kind: 'EventList',
+        metadata: { resourceVersion: String(this.listRvCounter) },
+        items: filtered,
+      });
+      return;
+    }
+
+    // Pod Logs endpoint (/api/v1/namespaces/default/pods/<name>/log)
+    const logMatch = /^\/api\/v1\/namespaces\/([^/]+)\/pods\/([^/]+)\/log$/.exec(pathname);
+    if (logMatch) {
+      this.handleLogRequest(logMatch[2]!, searchParams, res);
+      return;
+    }
 
     // 1. Namespaces
     if (pathname === '/api/v1/namespaces') {
@@ -789,6 +958,34 @@ export class MockK8sServer {
       return;
     }
 
+    if (pathname === '/api/v1/namespaces/default/configmaps/edge-config') {
+      this.sendJson(res, 200, {
+        kind: 'ConfigMap',
+        metadata: { name: 'edge-config', namespace: 'default', uid: 'cm-edge-1', resourceVersion: '705' },
+        data: { 'normal.txt': 'hello world', 'empty.txt': '' },
+        binaryData: {
+          'blob.bin': Buffer.from([0x00, 0x01, 0x89, 0x50, 0x4e, 0x47]).toString('base64'),
+          'bad.b64': 'not-valid-base64!!!',
+        },
+      });
+      return;
+    }
+
+    if (pathname === '/api/v1/namespaces/default/secrets/edge-secret') {
+      this.sendJson(res, 200, {
+        kind: 'Secret',
+        type: 'Opaque',
+        metadata: { name: 'edge-secret', namespace: 'default', uid: 'sec-edge-1', resourceVersion: '715' },
+        data: {
+          text: Buffer.from('SECRET_PLAIN_VALUE_42', 'utf8').toString('base64'),
+          empty: '',
+          bin: Buffer.from([0x00, 0xff, 0xfe, 0x01]).toString('base64'),
+          corrupt: '%%%invalid-base64%%%',
+        },
+      });
+      return;
+    }
+
     if (pathname === '/api/v1/namespaces/default/secrets') {
       if (searchParams.labelSelector === 'owner=helm') {
         const helmItems = [
@@ -948,6 +1145,149 @@ export class MockK8sServer {
 
     this.sendJson(res, 404, { kind: 'Status', status: 'Failure', reason: 'NotFound', message: `Not found: ${pathname}` });
   }
+
+  private handleLogRequest(
+    podName: string,
+    searchParams: Record<string, string>,
+    res: ServerResponse
+  ): void {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    this.openStreams.add(res);
+    res.once('close', () => this.openStreams.delete(res));
+
+    const container = searchParams.container ?? 'nginx';
+    const prefix = searchParams.timestamps === 'true' ? '2026-11-29T01:00:00Z ' : '';
+    const prevTag = searchParams.previous === 'true' ? '[previous] ' : '';
+
+    const burstCount = this.faults.logBurstLines ?? 0;
+    if (burstCount > 0) {
+      const pad = 'X'.repeat(this.faults.logBurstLinePadding ?? 0);
+      for (let i = 1; i <= burstCount; i += 1) {
+        if (res.destroyed) break;
+        res.write(`${prefix}${prevTag}line-${i} ${pad}\n`);
+      }
+      if (!this.faults.logKeepOpen) {
+        res.end();
+      }
+      return;
+    }
+
+    res.write(`${prefix}${prevTag}starting ${podName}/${container}\n`);
+    res.write(`${prefix}${prevTag}Authorization: Bearer SUPER_LEAKED_LOG_TOKEN_12345\n`);
+    if (searchParams.follow === 'true') {
+      const timer = setTimeout(() => {
+        if (!res.destroyed) {
+          res.write(`${prefix}${prevTag}ready to serve traffic\n`);
+          if (!this.faults.logKeepOpen) {
+            res.end();
+          }
+        }
+      }, 25);
+      res.once('close', () => clearTimeout(timer));
+    } else {
+      res.write(`${prefix}${prevTag}ready to serve traffic\n`);
+      res.end();
+    }
+  }
+
+  private handleWatchRequest(
+    pathname: string,
+    searchParams: Record<string, string>,
+    res: ServerResponse
+  ): void {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    this.openStreams.add(res);
+    res.once('close', () => this.openStreams.delete(res));
+
+    const rv = searchParams.resourceVersion ?? '';
+    if (this.faults.watch410OnRv && rv === this.faults.watch410OnRv) {
+      const expiredFrame = {
+        type: 'ERROR',
+        object: {
+          apiVersion: 'v1',
+          kind: 'Status',
+          status: 'Failure',
+          reason: 'Expired',
+          code: 410,
+          message: 'too old resource version',
+        },
+      };
+      res.write(`${JSON.stringify(expiredFrame)}\n`);
+      res.end();
+      return;
+    }
+
+    if (pathname.endsWith('/events')) {
+      if (this.faults.watchEmitEvent !== false) {
+        const evFrame = {
+          type: 'ADDED',
+          object: {
+            apiVersion: 'v1',
+            kind: 'Event',
+            metadata: { name: 'web-1.ev3', namespace: 'default', uid: 'ev-uid-3', resourceVersion: '905' },
+            type: 'Warning',
+            reason: 'Unhealthy',
+            message: 'Liveness probe failed',
+            count: 2,
+            eventTime: '2026-11-29T02:00:00Z',
+            involvedObject: { kind: 'Pod', name: 'web-1', uid: 'pod-web-1' },
+            source: { component: 'kubelet' },
+          },
+        };
+        res.write(`${JSON.stringify(evFrame)}\n`);
+      }
+      if (!this.faults.watchKeepOpen) {
+        const timer = setTimeout(() => {
+          if (!res.destroyed) res.end();
+        }, 40);
+        res.once('close', () => clearTimeout(timer));
+      }
+      return;
+    }
+
+    if (this.faults.watchEmitPodFailure && pathname.includes('/pods')) {
+      const failFrame = {
+        type: 'MODIFIED',
+        object: {
+          apiVersion: 'v1',
+          kind: 'Pod',
+          metadata: { name: 'web-1', namespace: 'default', uid: 'pod-web-1', resourceVersion: '999' },
+          spec: { containers: [{ name: 'nginx' }] },
+          status: {
+            phase: 'Running',
+            podIP: '10.244.0.11',
+            containerStatuses: [
+              { name: 'nginx', ready: false, state: { waiting: { reason: 'CrashLoopBackOff' } } },
+            ],
+          },
+        },
+      };
+      res.write(`${JSON.stringify(failFrame)}\n`);
+    } else {
+      const frame = {
+        type: 'MODIFIED',
+        object: {
+          apiVersion: 'v1',
+          kind: 'Pod',
+          metadata: { name: 'web-1', namespace: 'default', uid: 'pod-web-1', resourceVersion: '910' },
+          spec: { containers: [{ name: 'nginx' }] },
+          status: {
+            phase: 'Running',
+            podIP: '10.244.0.11',
+            containerStatuses: [{ name: 'nginx', ready: true, state: { running: {} } }],
+          },
+        },
+      };
+      res.write(`${JSON.stringify(frame)}\n`);
+    }
+
+    if (!this.faults.watchKeepOpen) {
+      const timer = setTimeout(() => {
+        if (!res.destroyed) res.end();
+      }, 40);
+      res.once('close', () => clearTimeout(timer));
+    }
+  }
 }
 
 function matchesSimpleLabelSelector(labels: Record<string, string>, selector: string): boolean {
@@ -985,6 +1325,15 @@ export interface TempFixtureDir {
       expirationIso?: string;
       delayMs?: number;
       mutateFile?: { path: string; appendText: string };
+    }
+  ) => Promise<string>;
+  createKubectlShim: (
+    relPath: string,
+    opts?: {
+      describeOutput?: string;
+      explainOutput?: string;
+      exitCode?: number;
+      stderr?: string;
     }
   ) => Promise<string>;
   cleanup: () => Promise<void>;
@@ -1046,10 +1395,37 @@ else finish();
     return writeRel(relPath, scriptBody, 0o755);
   };
 
+  const createKubectlShim = async (
+    relPath: string,
+    opts: {
+      describeOutput?: string;
+      explainOutput?: string;
+      exitCode?: number;
+      stderr?: string;
+    } = {}
+  ): Promise<string> => {
+    const scriptBody = `#!/usr/bin/env node
+const args = process.argv.slice(2);
+if (${Number(opts.exitCode ?? 0)} !== 0) {
+  process.stderr.write(${JSON.stringify(opts.stderr ?? 'kubectl failed')});
+  process.exit(${Number(opts.exitCode ?? 0)});
+}
+if (args.includes('describe')) {
+  process.stdout.write(${JSON.stringify(opts.describeOutput ?? 'Name: web-1\\nNamespace: default\\nToken: Bearer SHIM_SECRET_TOKEN_999\\n')} + 'ARGS=' + JSON.stringify(args) + '\\nKUBECONFIG=' + (process.env.KUBECONFIG || '') + '\\n');
+} else if (args.includes('explain')) {
+  process.stdout.write(${JSON.stringify(opts.explainOutput ?? 'KIND: Pod\\nVERSION: v1\\nFIELD: spec <PodSpec>\\n')});
+} else {
+  process.stdout.write('OK ' + args.join(' '));
+}
+`;
+    return writeRel(relPath, scriptBody, 0o755);
+  };
+
   return {
     dir,
     writeFile: writeRel,
     createExecCredScript,
+    createKubectlShim,
     cleanup: () => rm(dir, { recursive: true, force: true }),
   };
 }

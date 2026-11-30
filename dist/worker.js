@@ -108,17 +108,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path3) {
-      const ctrl = callVisitor(key, node, visitor, path3);
+    function visit_(key, node, visitor, path4) {
+      const ctrl = callVisitor(key, node, visitor, path4);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path3, ctrl);
-        return visit_(key, ctrl, visitor, path3);
+        replaceNode(key, path4, ctrl);
+        return visit_(key, ctrl, visitor, path4);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path3 = Object.freeze(path3.concat(node));
+          path4 = Object.freeze(path4.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path3);
+            const ci = visit_(i, node.items[i], visitor, path4);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -129,13 +129,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path3 = Object.freeze(path3.concat(node));
-          const ck = visit_("key", node.key, visitor, path3);
+          path4 = Object.freeze(path4.concat(node));
+          const ck = visit_("key", node.key, visitor, path4);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path3);
+          const cv = visit_("value", node.value, visitor, path4);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -156,17 +156,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path3) {
-      const ctrl = await callVisitor(key, node, visitor, path3);
+    async function visitAsync_(key, node, visitor, path4) {
+      const ctrl = await callVisitor(key, node, visitor, path4);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path3, ctrl);
-        return visitAsync_(key, ctrl, visitor, path3);
+        replaceNode(key, path4, ctrl);
+        return visitAsync_(key, ctrl, visitor, path4);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path3 = Object.freeze(path3.concat(node));
+          path4 = Object.freeze(path4.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path3);
+            const ci = await visitAsync_(i, node.items[i], visitor, path4);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -177,13 +177,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path3 = Object.freeze(path3.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path3);
+          path4 = Object.freeze(path4.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path4);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path3);
+          const cv = await visitAsync_("value", node.value, visitor, path4);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -210,23 +210,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path3) {
+    function callVisitor(key, node, visitor, path4) {
       if (typeof visitor === "function")
-        return visitor(key, node, path3);
+        return visitor(key, node, path4);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path3);
+        return visitor.Map?.(key, node, path4);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path3);
+        return visitor.Seq?.(key, node, path4);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path3);
+        return visitor.Pair?.(key, node, path4);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path3);
+        return visitor.Scalar?.(key, node, path4);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path3);
+        return visitor.Alias?.(key, node, path4);
       return void 0;
     }
-    function replaceNode(key, path3, node) {
-      const parent = path3[path3.length - 1];
+    function replaceNode(key, path4, node) {
+      const parent = path4[path4.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -838,10 +838,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path3, value) {
+    function collectionFromPath(schema, path4, value) {
       let v = value;
-      for (let i = path3.length - 1; i >= 0; --i) {
-        const k = path3[i];
+      for (let i = path4.length - 1; i >= 0; --i) {
+        const k = path4[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -860,7 +860,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path3) => path3 == null || typeof path3 === "object" && !!path3[Symbol.iterator]().next().done;
+    var isEmptyPath = (path4) => path4 == null || typeof path4 === "object" && !!path4[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -890,11 +890,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path3, value) {
-        if (isEmptyPath(path3))
+      addIn(path4, value) {
+        if (isEmptyPath(path4))
           this.add(value);
         else {
-          const [key, ...rest] = path3;
+          const [key, ...rest] = path4;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -908,8 +908,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path3) {
-        const [key, ...rest] = path3;
+      deleteIn(path4) {
+        const [key, ...rest] = path4;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -923,8 +923,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path3, keepScalar) {
-        const [key, ...rest] = path3;
+      getIn(path4, keepScalar) {
+        const [key, ...rest] = path4;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -942,8 +942,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path3) {
-        const [key, ...rest] = path3;
+      hasIn(path4) {
+        const [key, ...rest] = path4;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -953,8 +953,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path3, value) {
-        const [key, ...rest] = path3;
+      setIn(path4, value) {
+        const [key, ...rest] = path4;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3469,9 +3469,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path3, value) {
+      addIn(path4, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path3, value);
+          this.contents.addIn(path4, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3546,14 +3546,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path3) {
-        if (Collection.isEmptyPath(path3)) {
+      deleteIn(path4) {
+        if (Collection.isEmptyPath(path4)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path3) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path4) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3568,10 +3568,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path3, keepScalar) {
-        if (Collection.isEmptyPath(path3))
+      getIn(path4, keepScalar) {
+        if (Collection.isEmptyPath(path4))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path3, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path4, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3582,10 +3582,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path3) {
-        if (Collection.isEmptyPath(path3))
+      hasIn(path4) {
+        if (Collection.isEmptyPath(path4))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path3) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path4) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3602,13 +3602,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path3, value) {
-        if (Collection.isEmptyPath(path3)) {
+      setIn(path4, value) {
+        if (Collection.isEmptyPath(path4)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path3), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path4), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path3, value);
+          this.contents.setIn(path4, value);
         }
       }
       /**
@@ -5569,9 +5569,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path3) => {
+    visit.itemAtPath = (cst, path4) => {
       let item = cst;
-      for (const [field, index] of path3) {
+      for (const [field, index] of path4) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5580,23 +5580,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path3) => {
-      const parent = visit.itemAtPath(cst, path3.slice(0, -1));
-      const field = path3[path3.length - 1][0];
+    visit.parentCollection = (cst, path4) => {
+      const parent = visit.itemAtPath(cst, path4.slice(0, -1));
+      const field = path4[path4.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path3, item, visitor) {
-      let ctrl = visitor(item, path3);
+    function _visit(path4, item, visitor) {
+      let ctrl = visitor(item, path4);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path3.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path4.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5607,10 +5607,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path3);
+            ctrl = ctrl(item, path4);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path3) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path4) : ctrl;
     }
     exports.visit = visit;
   }
@@ -7365,6 +7365,7 @@ var require_dist = __commonJS({
 var MAX_REQUEST_BYTES = 60 * 1024;
 var MAX_RESPONSE_BYTES = 820 * 1024;
 var MAX_PUSH_BATCH_BYTES = 180 * 1024;
+var PUSH_BATCH_INTERVAL_MS = 150;
 var STATUS_BAR_ITEM_ID = "kubernetes-status";
 var COMMAND_IDS = {
   refresh: "kubernetes.refresh",
@@ -7409,6 +7410,23 @@ function normalizePluginSettings(raw) {
     notifyOnWorkloadFailure: typeof raw.notifyOnWorkloadFailure === "boolean" ? raw.notifyOnWorkloadFailure : DEFAULT_PLUGIN_SETTINGS.notifyOnWorkloadFailure
   };
 }
+var PHASE2_OPS = Object.freeze([
+  "inspect.load",
+  "inspect.get",
+  "inspect.describe",
+  "inspect.clusterInfo",
+  "inspect.explain",
+  "inspect.loadConfigKey",
+  "logs.targets",
+  "logs.start",
+  "logs.catchup",
+  "logs.stop",
+  "events.list",
+  "events.follow",
+  "watch.add",
+  "watch.delete",
+  "watch.list"
+]);
 function okResponse(data, identityEpoch) {
   return identityEpoch ? { ok: true, data, identityEpoch } : { ok: true, data };
 }
@@ -7417,15 +7435,9 @@ function errorResponse(code, message, details, identityEpoch) {
   return identityEpoch ? { ok: false, error, identityEpoch } : { ok: false, error };
 }
 
-// src/worker/k8s/transport.ts
-import http from "node:http";
-import https from "node:https";
-import { createGunzip, createInflate } from "node:zlib";
-
-// src/worker/kubeconfig/auth.ts
-import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+// src/worker/k8s/cli-adapter.ts
+import { execFile as execFile2 } from "node:child_process";
+import path2 from "node:path";
 
 // src/worker/security/redact.ts
 var REDACTED = "[REDACTED]";
@@ -7559,7 +7571,15 @@ function redactErrorMessage(error, extraSecrets) {
   return redactText(raw, extraSecrets);
 }
 
+// src/worker/k8s/transport.ts
+import http from "node:http";
+import https from "node:https";
+import { createGunzip, createInflate } from "node:zlib";
+
 // src/worker/kubeconfig/auth.ts
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 var DEFAULT_EXEC_TIMEOUT_MS = 15e3;
 var DEFAULT_EXEC_CACHE_TTL_MS = 5 * 60 * 1e3;
 var EXEC_EXPIRY_SKEW_MS = 15e3;
@@ -8066,6 +8086,231 @@ var K8sTransport = class {
       isPartialMetadata: kind === "PartialObjectMetadataList" || kind === "PartialObjectMetadata"
     };
   }
+  /**
+   * Opens a direct HTTPS/TLS/mTLS streaming response (used by Pod Logs and Watch streams).
+   * Enforces strict 3xx refusal, 401 auth cache invalidation without replay, and deterministic
+   * request/response/decompressor teardown on close, error, or AbortSignal.
+   */
+  async openStream(snapshot, contextName, options) {
+    let auth;
+    try {
+      auth = await this.authResolver.resolveAuth(snapshot, contextName, options.signal);
+    } catch (err) {
+      if (err instanceof KubeAuthError) {
+        throw new K8sTransportError(err.code, err.message, void 0, err.details);
+      }
+      throw new K8sTransportError("UNAUTHORIZED", redactErrorMessage(err));
+    }
+    const url = buildTargetUrl(auth.server, options.path, options.query);
+    const connectTimeoutMs = options.connectTimeoutMs ?? this.defaultTimeoutMs;
+    const headers = {
+      Accept: options.accept ?? "application/json",
+      "Accept-Encoding": "gzip, deflate",
+      "User-Agent": "orca-kubernetes/1.0.0",
+      ...auth.headers
+    };
+    return new Promise((resolve, reject) => {
+      if (options.signal?.aborted) {
+        reject(new K8sTransportError("CANCELLED", "Kubernetes API stream was cancelled."));
+        return;
+      }
+      let settled = false;
+      let closed = false;
+      let activeRes;
+      let activeDecompressor;
+      const isHttps = url.protocol === "https:";
+      const requestFn = isHttps ? https.request : http.request;
+      const reqOptions = {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        port: url.port || (isHttps ? 443 : 80),
+        path: `${url.pathname}${url.search}`,
+        method: "GET",
+        headers,
+        agent: false,
+        ...isHttps ? {
+          ca: auth.ca,
+          cert: auth.cert,
+          key: auth.key,
+          rejectUnauthorized: auth.rejectUnauthorized
+        } : {}
+      };
+      const closeHandle = () => {
+        if (closed) return;
+        closed = true;
+        clearTimeout(connectTimer);
+        options.signal?.removeEventListener("abort", onAbort);
+        this.activeRequests.delete(req);
+        if (activeDecompressor) {
+          try {
+            activeRes?.unpipe(activeDecompressor);
+            activeDecompressor.destroy();
+          } catch {
+          }
+          activeDecompressor = void 0;
+        }
+        if (activeRes) {
+          try {
+            activeRes.destroy();
+          } catch {
+          }
+          activeRes = void 0;
+        }
+        try {
+          req.destroy();
+        } catch {
+        }
+      };
+      const rejectOnce = (err) => {
+        if (settled) return;
+        settled = true;
+        closeHandle();
+        reject(err);
+      };
+      const req = requestFn(reqOptions, (res) => {
+        clearTimeout(connectTimer);
+        activeRes = res;
+        const statusCode = res.statusCode ?? 0;
+        if (statusCode >= 300 && statusCode < 400) {
+          res.resume();
+          rejectOnce(
+            new K8sTransportError(
+              "REDIRECT_REFUSED",
+              `Kubernetes API server returned HTTP ${statusCode} redirect, which is refused.`,
+              statusCode,
+              { endpoint: redactUrl(url.toString()) }
+            )
+          );
+          return;
+        }
+        if (statusCode < 200 || statusCode >= 300) {
+          const errChunks = [];
+          let errBytes = 0;
+          const MAX_ERR_BODY = 64 * 1024;
+          const encoding2 = String(res.headers["content-encoding"] ?? "").toLowerCase().trim();
+          let errStream = res;
+          if (encoding2 === "gzip") {
+            const gunzip = createGunzip();
+            activeDecompressor = gunzip;
+            res.on("error", () => {
+            });
+            res.pipe(gunzip);
+            errStream = gunzip;
+          } else if (encoding2 === "deflate") {
+            const inflate = createInflate();
+            activeDecompressor = inflate;
+            res.on("error", () => {
+            });
+            res.pipe(inflate);
+            errStream = inflate;
+          }
+          errStream.on("data", (chunk) => {
+            const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            if (errBytes < MAX_ERR_BODY) {
+              const take = Math.min(buf.byteLength, MAX_ERR_BODY - errBytes);
+              errChunks.push(buf.subarray(0, take));
+              errBytes += take;
+            }
+          });
+          const finalizeHttpError = () => {
+            const body = Buffer.concat(errChunks, errBytes).toString("utf8");
+            if (statusCode === 401) {
+              this.authResolver.invalidate(auth.cacheKey);
+              rejectOnce(
+                new K8sTransportError(
+                  "UNAUTHORIZED",
+                  redactErrorMessage(extractK8sStatusMessage(body, statusCode), auth.secretValues),
+                  401,
+                  { endpoint: redactUrl(url.toString()) }
+                )
+              );
+              return;
+            }
+            rejectOnce(
+              new K8sTransportError(
+                mapStatusToErrorCode(statusCode),
+                redactErrorMessage(extractK8sStatusMessage(body, statusCode), auth.secretValues),
+                statusCode,
+                { endpoint: redactUrl(url.toString()) }
+              )
+            );
+          };
+          errStream.once("end", finalizeHttpError);
+          errStream.once("error", finalizeHttpError);
+          return;
+        }
+        const encoding = String(res.headers["content-encoding"] ?? "").toLowerCase().trim();
+        let outputStream = res;
+        if (encoding === "gzip") {
+          const gunzip = createGunzip();
+          activeDecompressor = gunzip;
+          res.on("error", (err) => {
+            gunzip.destroy(err);
+          });
+          res.pipe(gunzip);
+          outputStream = gunzip;
+        } else if (encoding === "deflate") {
+          const inflate = createInflate();
+          activeDecompressor = inflate;
+          res.on("error", (err) => {
+            inflate.destroy(err);
+          });
+          res.pipe(inflate);
+          outputStream = inflate;
+        }
+        outputStream.once("close", () => {
+          this.activeRequests.delete(req);
+          options.signal?.removeEventListener("abort", onAbort);
+        });
+        outputStream.once("end", () => {
+          this.activeRequests.delete(req);
+          options.signal?.removeEventListener("abort", onAbort);
+        });
+        settled = true;
+        resolve({
+          statusCode,
+          headers: res.headers,
+          stream: outputStream,
+          secretValues: auth.secretValues,
+          close: closeHandle
+        });
+      });
+      this.activeRequests.add(req);
+      const onAbort = () => {
+        if (!settled) {
+          rejectOnce(new K8sTransportError("CANCELLED", "Kubernetes API stream was cancelled."));
+        } else {
+          closeHandle();
+        }
+      };
+      options.signal?.addEventListener("abort", onAbort, { once: true });
+      const connectTimer = setTimeout(() => {
+        rejectOnce(
+          new K8sTransportError(
+            "TIMEOUT",
+            `Kubernetes API stream timed out connecting after ${connectTimeoutMs}ms.`
+          )
+        );
+      }, connectTimeoutMs);
+      req.on("error", (err) => {
+        if (closed) return;
+        if (!settled) {
+          const msg = redactErrorMessage(err, auth.secretValues);
+          rejectOnce(
+            new K8sTransportError(
+              "UNAVAILABLE",
+              `Kubernetes API stream failed (${redactUrl(url.toString())}): ${msg}`
+            )
+          );
+        } else if (activeDecompressor) {
+          activeDecompressor.destroy(err);
+        } else if (activeRes) {
+          activeRes.destroy(err);
+        }
+      });
+      req.end();
+    });
+  }
   executeRequest(url, auth, params) {
     return new Promise((resolve, reject) => {
       if (params.signal?.aborted) {
@@ -8266,6 +8511,151 @@ var K8sTransport = class {
         );
       });
       req.end();
+    });
+  }
+};
+
+// src/worker/k8s/cli-adapter.ts
+var DEFAULT_CLI_TIMEOUT_MS = 15e3;
+var DEFAULT_CLI_MAX_OUTPUT_BYTES = 512 * 1024;
+function assertSafeArgValue(value, label) {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.startsWith("-") || /[\0\r\n]/.test(trimmed)) {
+    throw new K8sTransportError(
+      "INVALID_PARAMS",
+      `Invalid ${label} argument for kubectl adapter.`
+    );
+  }
+  return trimmed;
+}
+var KubectlCliAdapter = class {
+  activeChildren = /* @__PURE__ */ new Set();
+  close() {
+    for (const child of this.activeChildren) {
+      try {
+        child.kill("SIGTERM");
+      } catch {
+      }
+    }
+    this.activeChildren.clear();
+  }
+  async describe(snapshot, contextName, params, options = {}) {
+    const safeContext = assertSafeArgValue(contextName, "context");
+    const safeKind = assertSafeArgValue(params.kind, "kind");
+    const safeName = assertSafeArgValue(params.name, "name");
+    const args = ["--context", safeContext, "describe", safeKind, safeName];
+    if (params.namespace) {
+      const safeNs = assertSafeArgValue(params.namespace, "namespace");
+      args.push("--namespace", safeNs);
+    }
+    return this.runKubectl(snapshot, args, options);
+  }
+  async explain(snapshot, contextName, fieldPath, options = {}) {
+    const safeContext = assertSafeArgValue(contextName, "context");
+    const safeFieldPath = assertSafeArgValue(fieldPath, "fieldPath");
+    const args = ["--context", safeContext, "explain", safeFieldPath];
+    return this.runKubectl(snapshot, args, options);
+  }
+  runKubectl(snapshot, args, options) {
+    const binary = options.kubectlPath?.trim() || "kubectl";
+    const timeoutMs = options.timeoutMs ?? DEFAULT_CLI_TIMEOUT_MS;
+    const maxBytes = options.maxBytes ?? DEFAULT_CLI_MAX_OUTPUT_BYTES;
+    if (options.signal?.aborted) {
+      return Promise.reject(new K8sTransportError("CANCELLED", "kubectl command was cancelled."));
+    }
+    const env = {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      LANG: process.env.LANG
+    };
+    if (snapshot.existingSources.length > 0) {
+      env.KUBECONFIG = snapshot.existingSources.join(path2.delimiter);
+    }
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const finishError = (err) => {
+        if (settled) return;
+        settled = true;
+        options.signal?.removeEventListener("abort", onAbort);
+        reject(err);
+      };
+      const finishOk = (res) => {
+        if (settled) return;
+        settled = true;
+        options.signal?.removeEventListener("abort", onAbort);
+        resolve(res);
+      };
+      const child = execFile2(
+        binary,
+        args,
+        {
+          env,
+          timeout: timeoutMs,
+          maxBuffer: maxBytes,
+          windowsHide: true,
+          shell: false
+        },
+        (error, stdout, stderr) => {
+          this.activeChildren.delete(child);
+          const safeStdout = redactText(String(stdout ?? ""));
+          const safeStderr = redactText(String(stderr ?? ""));
+          if (error) {
+            const errObj = error;
+            if (options.signal?.aborted) {
+              finishError(new K8sTransportError("CANCELLED", "kubectl command was cancelled."));
+              return;
+            }
+            if (errObj.code === "ENOENT" || errObj.code === "EACCES") {
+              finishError(
+                new K8sTransportError(
+                  "UNAVAILABLE",
+                  `kubectl binary "${binary}" is not available. Configure settings.kubectlPath or install kubectl on PATH.`,
+                  void 0,
+                  { binary, reason: errObj.code }
+                )
+              );
+              return;
+            }
+            if (errObj.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
+              finishError(
+                new K8sTransportError(
+                  "TOO_LARGE",
+                  `kubectl output exceeded the ${Math.floor(maxBytes / 1024)} KiB output limit.`
+                )
+              );
+              return;
+            }
+            if (errObj.killed) {
+              finishError(
+                new K8sTransportError(
+                  "TIMEOUT",
+                  `kubectl command timed out after ${timeoutMs}ms.`
+                )
+              );
+              return;
+            }
+            const detail = safeStderr.trim() || redactErrorMessage(error);
+            finishError(
+              new K8sTransportError("UNAVAILABLE", `kubectl exited with error: ${detail}`)
+            );
+            return;
+          }
+          finishOk({
+            stdout: safeStdout,
+            stderr: safeStderr,
+            truncated: false
+          });
+        }
+      );
+      this.activeChildren.add(child);
+      const onAbort = () => {
+        try {
+          child.kill("SIGTERM");
+        } catch {
+        }
+        finishError(new K8sTransportError("CANCELLED", "kubectl command was cancelled."));
+      };
+      options.signal?.addEventListener("abort", onAbort, { once: true });
     });
   }
 };
@@ -8486,17 +8876,8 @@ var QueryCoordinator = class {
   }
 };
 
-// src/shared/tree-types.ts
-var EXPLORER_GROUP_SPECS = Object.freeze([
-  { key: "namespaces", label: "Namespaces", icon: "namespace" },
-  { key: "nodes", label: "Nodes", icon: "node" },
-  { key: "workloads", label: "Workloads", icon: "workload" },
-  { key: "network", label: "Network", icon: "network" },
-  { key: "storage", label: "Storage", icon: "storage" },
-  { key: "configuration", label: "Configuration", icon: "config" },
-  { key: "custom-resources", label: "Custom Resources", icon: "crd" },
-  { key: "helm-releases", label: "Helm Releases", icon: "helm" }
-]);
+// src/worker/k8s/inspect-service.ts
+var import_yaml = __toESM(require_dist(), 1);
 
 // src/worker/security/kubernetes.ts
 var LAST_APPLIED_ANNOTATION = "kubectl.kubernetes.io/last-applied-configuration";
@@ -8839,7 +9220,7 @@ Node: ${nodeName}` : ""}`,
         podIp: podInfo.podIp,
         status: podInfo.status
       },
-      actions: ["refresh-branch", "copy-name", "show-info"]
+      actions: ["refresh-branch", "load", "get", "describe", "logs", "show-events", "add-watch", "explain", "copy-name", "show-info"]
     });
   }
   return out;
@@ -9022,6 +9403,1866 @@ function buildNodeInfoSummary(snapshot, req) {
   };
 }
 
+// src/worker/k8s/resource-paths.ts
+var BUILTIN_BY_PLURAL = {
+  namespaces: { group: "", version: "v1", plural: "namespaces", kind: "Namespace", namespaced: false },
+  nodes: { group: "", version: "v1", plural: "nodes", kind: "Node", namespaced: false },
+  pods: { group: "", version: "v1", plural: "pods", kind: "Pod", namespaced: true },
+  deployments: { group: "apps", version: "v1", plural: "deployments", kind: "Deployment", namespaced: true },
+  statefulsets: { group: "apps", version: "v1", plural: "statefulsets", kind: "StatefulSet", namespaced: true },
+  daemonsets: { group: "apps", version: "v1", plural: "daemonsets", kind: "DaemonSet", namespaced: true },
+  jobs: { group: "batch", version: "v1", plural: "jobs", kind: "Job", namespaced: true },
+  cronjobs: { group: "batch", version: "v1", plural: "cronjobs", kind: "CronJob", namespaced: true },
+  services: { group: "", version: "v1", plural: "services", kind: "Service", namespaced: true },
+  endpoints: { group: "", version: "v1", plural: "endpoints", kind: "Endpoints", namespaced: true },
+  ingresses: { group: "networking.k8s.io", version: "v1", plural: "ingresses", kind: "Ingress", namespaced: true },
+  persistentvolumes: { group: "", version: "v1", plural: "persistentvolumes", kind: "PersistentVolume", namespaced: false },
+  persistentvolumeclaims: { group: "", version: "v1", plural: "persistentvolumeclaims", kind: "PersistentVolumeClaim", namespaced: true },
+  storageclasses: { group: "storage.k8s.io", version: "v1", plural: "storageclasses", kind: "StorageClass", namespaced: false },
+  configmaps: { group: "", version: "v1", plural: "configmaps", kind: "ConfigMap", namespaced: true },
+  secrets: { group: "", version: "v1", plural: "secrets", kind: "Secret", namespaced: true },
+  events: { group: "", version: "v1", plural: "events", kind: "Event", namespaced: true },
+  customresourcedefinitions: {
+    group: "apiextensions.k8s.io",
+    version: "v1",
+    plural: "customresourcedefinitions",
+    kind: "CustomResourceDefinition",
+    namespaced: false
+  }
+};
+var BUILTIN_BY_KIND = Object.fromEntries(
+  Object.values(BUILTIN_BY_PLURAL).map((gvr) => [gvr.kind.toLowerCase(), gvr])
+);
+var NODE_KIND_TO_PLURAL = {
+  namespace: "namespaces",
+  node: "nodes",
+  pod: "pods",
+  deployment: "deployments",
+  statefulset: "statefulsets",
+  daemonset: "daemonsets",
+  job: "jobs",
+  cronjob: "cronjobs",
+  service: "services",
+  endpoint: "endpoints",
+  ingress: "ingresses",
+  persistentvolume: "persistentvolumes",
+  persistentvolumeclaim: "persistentvolumeclaims",
+  storageclass: "storageclasses",
+  configmap: "configmaps",
+  secret: "secrets",
+  crd: "customresourcedefinitions"
+};
+function resolveGvr(resource, nodeKind) {
+  if (resource?.plural && resource.version !== void 0) {
+    const group = resource.group ?? "";
+    const known = group === "" || group === "apps" || group === "batch" || group === "networking.k8s.io" || group === "storage.k8s.io" || group === "apiextensions.k8s.io" ? BUILTIN_BY_PLURAL[resource.plural.toLowerCase()] : void 0;
+    return {
+      group,
+      version: resource.version || "v1",
+      plural: resource.plural,
+      kind: resource.kind ?? known?.kind ?? resource.plural,
+      namespaced: resource.namespaced ?? known?.namespaced ?? true
+    };
+  }
+  if (resource?.subgroupKey) {
+    const sub = BUILTIN_BY_PLURAL[resource.subgroupKey];
+    if (sub) return sub;
+  }
+  if (resource?.groupKey) {
+    const map = {
+      namespaces: "namespaces",
+      nodes: "nodes",
+      "custom-resources": "customresourcedefinitions"
+    };
+    const plural = map[resource.groupKey];
+    if (plural && BUILTIN_BY_PLURAL[plural]) {
+      return BUILTIN_BY_PLURAL[plural];
+    }
+  }
+  if (resource?.plural) {
+    const known = BUILTIN_BY_PLURAL[resource.plural.toLowerCase()];
+    if (known) return known;
+  }
+  if (resource?.kind) {
+    const known = BUILTIN_BY_KIND[resource.kind.toLowerCase()];
+    if (known) return known;
+  }
+  if (nodeKind) {
+    const plural = NODE_KIND_TO_PLURAL[nodeKind];
+    if (plural && BUILTIN_BY_PLURAL[plural]) {
+      return BUILTIN_BY_PLURAL[plural];
+    }
+  }
+  throw new K8sTransportError(
+    "INVALID_PARAMS",
+    `Unable to resolve Kubernetes API path for resource "${resource?.kind ?? nodeKind ?? "unknown"}".`
+  );
+}
+function buildCollectionPath(gvr, namespace) {
+  const prefix = gvr.group ? `/apis/${encodeSeg(gvr.group)}/${encodeSeg(gvr.version)}` : `/api/${encodeSeg(gvr.version)}`;
+  if (gvr.namespaced && namespace) {
+    return `${prefix}/namespaces/${encodeSeg(namespace)}/${encodeSeg(gvr.plural)}`;
+  }
+  return `${prefix}/${encodeSeg(gvr.plural)}`;
+}
+function buildResourceItemPath(resource, fallbackNamespace) {
+  if (resource.kind === "CustomResourceDefinition" || resource.crdName && !resource.name) {
+    const crdName = resource.crdName ?? resource.name ?? "";
+    if (!crdName) {
+      throw new K8sTransportError("INVALID_PARAMS", "CRD name is required.");
+    }
+    const gvr2 = BUILTIN_BY_PLURAL.customresourcedefinitions;
+    return {
+      path: `${buildCollectionPath(gvr2)}/${encodeSeg(crdName)}`,
+      gvr: gvr2,
+      name: crdName
+    };
+  }
+  const gvr = resolveGvr(resource);
+  const name = resource.name?.trim();
+  if (!name) {
+    throw new K8sTransportError("INVALID_PARAMS", `Resource name is required for ${gvr.kind}.`);
+  }
+  const ns = gvr.namespaced ? resource.namespace ?? fallbackNamespace ?? "default" : void 0;
+  const collection = buildCollectionPath(gvr, ns);
+  return {
+    path: `${collection}/${encodeSeg(name)}`,
+    gvr,
+    name,
+    namespace: ns
+  };
+}
+function buildListPathForTarget(params) {
+  const { resource, nodeKind, namespace } = params;
+  if (nodeKind === "crd" && resource?.group && resource?.version && resource?.plural) {
+    const gvr2 = {
+      group: resource.group,
+      version: resource.version,
+      plural: resource.plural,
+      kind: resource.kind ?? resource.plural,
+      namespaced: resource.namespaced ?? true
+    };
+    const ns2 = gvr2.namespaced ? resource.namespace ?? namespace ?? "default" : void 0;
+    return { path: buildCollectionPath(gvr2, ns2), gvr: gvr2, namespace: ns2 };
+  }
+  if (resource?.name && nodeKind !== "group" && nodeKind !== "subgroup" && nodeKind !== "crd") {
+    const gvr2 = resolveGvr(resource, nodeKind);
+    const ns2 = gvr2.namespaced ? resource.namespace ?? namespace ?? "default" : void 0;
+    return {
+      path: buildCollectionPath(gvr2, ns2),
+      gvr: gvr2,
+      namespace: ns2,
+      fieldSelector: `metadata.name=${resource.name}`
+    };
+  }
+  const gvr = resolveGvr(resource, nodeKind);
+  const ns = gvr.namespaced ? resource?.namespace ?? namespace ?? "default" : void 0;
+  return {
+    path: buildCollectionPath(gvr, ns),
+    gvr,
+    namespace: ns
+  };
+}
+function normalizeK8sEvent(raw) {
+  const meta = getMetadata(raw);
+  const involved = isRecord2(raw.involvedObject) ? raw.involvedObject : {};
+  const sourceObj = isRecord2(raw.source) ? raw.source : {};
+  const series = isRecord2(raw.series) ? raw.series : {};
+  const firstTimestamp = typeof raw.firstTimestamp === "string" ? raw.firstTimestamp : void 0;
+  const lastTimestamp = typeof raw.lastTimestamp === "string" ? raw.lastTimestamp : void 0;
+  const eventTime = typeof raw.eventTime === "string" ? raw.eventTime : void 0;
+  const lastObservedTime = typeof series.lastObservedTime === "string" ? series.lastObservedTime : void 0;
+  const effectiveIso = lastObservedTime ?? eventTime ?? lastTimestamp ?? firstTimestamp ?? meta.creationTimestamp;
+  const parsedTs = effectiveIso ? Date.parse(effectiveIso) : NaN;
+  const sortTimestamp = Number.isFinite(parsedTs) ? parsedTs : 0;
+  let count = 1;
+  if (typeof raw.count === "number" && Number.isFinite(raw.count) && raw.count > 0) {
+    count = raw.count;
+  } else if (typeof series.count === "number" && Number.isFinite(series.count) && series.count > 0) {
+    count = series.count;
+  }
+  const sourceParts = [];
+  if (typeof sourceObj.component === "string" && sourceObj.component) {
+    sourceParts.push(sourceObj.component);
+  } else if (typeof raw.reportingComponent === "string" && raw.reportingComponent) {
+    sourceParts.push(raw.reportingComponent);
+  }
+  if (typeof sourceObj.host === "string" && sourceObj.host) {
+    sourceParts.push(sourceObj.host);
+  }
+  return {
+    uid: meta.uid ?? `${meta.namespace ?? "default"}/${meta.name ?? String(sortTimestamp)}`,
+    name: meta.name ?? "",
+    namespace: meta.namespace ?? "default",
+    type: typeof raw.type === "string" && raw.type ? raw.type : "Normal",
+    reason: typeof raw.reason === "string" ? raw.reason : "",
+    message: typeof raw.message === "string" ? raw.message : "",
+    count,
+    firstTimestamp,
+    lastTimestamp: lastObservedTime ?? lastTimestamp,
+    eventTime,
+    sortTimestamp,
+    involvedKind: typeof involved.kind === "string" ? involved.kind : void 0,
+    involvedName: typeof involved.name === "string" ? involved.name : void 0,
+    involvedUid: typeof involved.uid === "string" ? involved.uid : void 0,
+    source: sourceParts.length > 0 ? sourceParts.join("/") : void 0,
+    resourceVersion: meta.resourceVersion
+  };
+}
+function sortEventsDescending(events) {
+  return [...events].sort((a, b) => {
+    if (b.sortTimestamp !== a.sortTimestamp) {
+      return b.sortTimestamp - a.sortTimestamp;
+    }
+    const rvA = Number(a.resourceVersion ?? 0);
+    const rvB = Number(b.resourceVersion ?? 0);
+    if (Number.isFinite(rvA) && Number.isFinite(rvB) && rvB !== rvA) {
+      return rvB - rvA;
+    }
+    return a.name.localeCompare(b.name);
+  });
+}
+function formatRelativeAge(iso, nowMs = Date.now()) {
+  if (!iso) return "-";
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return "-";
+  const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1e3));
+  if (diffSec < 60) return `${diffSec}s`;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h`;
+  const diffDay = Math.floor(diffHr / 24);
+  return `${diffDay}d`;
+}
+
+// src/worker/k8s/inspect-service.ts
+var OPENAPI_CACHE_MAX_ENTRIES = 4;
+var OPENAPI_CACHE_TTL_MS = 5 * 60 * 1e3;
+var STRICT_BASE64_RE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+var utf8FatalDecoder = new TextDecoder("utf-8", { fatal: true });
+function isBinaryBuffer(buf) {
+  if (buf.byteLength === 0) return false;
+  for (let i = 0; i < buf.byteLength; i += 1) {
+    if (buf[i] === 0) return true;
+  }
+  let text;
+  try {
+    text = utf8FatalDecoder.decode(buf);
+  } catch {
+    return true;
+  }
+  let controlCount = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code < 32 && code !== 9 && code !== 10 && code !== 13) {
+      controlCount += 1;
+    }
+  }
+  return text.length > 0 && controlCount / text.length > 0.1;
+}
+function decodeStrictBase64(raw) {
+  const compact = raw.replace(/\s+/g, "");
+  if (compact.length === 0) {
+    return { ok: true, buffer: Buffer.alloc(0) };
+  }
+  if (compact.length % 4 !== 0 || !STRICT_BASE64_RE.test(compact)) {
+    return { ok: false };
+  }
+  return { ok: true, buffer: Buffer.from(compact, "base64") };
+}
+function formatMapSummary(map) {
+  if (!isRecord2(map)) return "<none>";
+  const entries = Object.entries(map).sort(([a], [b]) => a.localeCompare(b));
+  if (entries.length === 0) return "<none>";
+  return entries.map(([k, v]) => `${k}=${String(v)}`).join(", ");
+}
+function formatContainerState(statusObj) {
+  if (!statusObj || !isRecord2(statusObj.state)) return "Unknown";
+  const state = statusObj.state;
+  if (isRecord2(state.running)) return "Running";
+  if (isRecord2(state.waiting)) {
+    const reason = typeof state.waiting.reason === "string" ? state.waiting.reason : "Waiting";
+    return `Waiting (${reason})`;
+  }
+  if (isRecord2(state.terminated)) {
+    const reason = typeof state.terminated.reason === "string" ? state.terminated.reason : "Terminated";
+    const exit = typeof state.terminated.exitCode === "number" ? `, exit ${state.terminated.exitCode}` : "";
+    return `Terminated (${reason}${exit})`;
+  }
+  return "Unknown";
+}
+function truncateUtf8ToBytes(text, maxBytes) {
+  if (maxBytes <= 0) return "";
+  if (Buffer.byteLength(text, "utf8") <= maxBytes) return text;
+  const buf = Buffer.from(text, "utf8");
+  let end = Math.min(buf.byteLength, maxBytes);
+  while (end > 0 && (buf[end - 1] & 192) === 128) {
+    end -= 1;
+  }
+  if (end > 0 && (buf[end - 1] & 128) !== 0) {
+    end -= 1;
+  }
+  return buf.subarray(0, end).toString("utf8");
+}
+function resolveRefName(ref) {
+  const prefix = "#/definitions/";
+  return ref.startsWith(prefix) ? ref.slice(prefix.length) : ref;
+}
+function describePropertyType(prop) {
+  if (!prop) return "object";
+  if (prop.type === "array") {
+    const itemType = prop.items ? describePropertyType(prop.items) : "any";
+    return `[]${itemType}`;
+  }
+  if (prop.type === "object" && prop.additionalProperties && typeof prop.additionalProperties === "object") {
+    return `map[string]${describePropertyType(prop.additionalProperties)}`;
+  }
+  if (prop.$ref) {
+    const name = resolveRefName(prop.$ref);
+    const short = name.split(".").pop() ?? name;
+    return short;
+  }
+  return prop.type ?? "object";
+}
+var InspectService = class {
+  transport;
+  cliAdapter;
+  maxIpcResponseBytes;
+  now;
+  openApiCache = /* @__PURE__ */ new Map();
+  constructor(options) {
+    this.transport = options.transport;
+    this.cliAdapter = options.cliAdapter;
+    this.maxIpcResponseBytes = options.maxIpcResponseBytes ?? MAX_RESPONSE_BYTES;
+    this.now = options.now ?? (() => Date.now());
+  }
+  clearCache() {
+    this.openApiCache.clear();
+  }
+  /**
+   * `Load` (`extension.vsKubernetesLoad`): fetches exact live object by GVR/name/namespace,
+   * enforces optional `expectedUid` pin (`409 RESOURCE_CHANGED`), masks Secret values,
+   * renders YAML & JSON, and enforces the 820 KiB IPC DTO cap.
+   */
+  async loadResource(snapshot, params, signal) {
+    const activeNs = snapshot.activeNamespace ?? snapshot.contexts.get(params.context)?.namespace ?? "default";
+    const target = buildResourceItemPath(params.resource, activeNs);
+    const resp = await this.transport.requestJson(
+      snapshot,
+      params.context,
+      {
+        path: target.path,
+        preferPartialMetadata: false,
+        signal
+      }
+    );
+    const rawObj = isRecord2(resp.data) ? resp.data : {};
+    const meta = getMetadata(rawObj);
+    const liveUid = meta.uid;
+    if (params.expectedUid && liveUid && liveUid !== params.expectedUid) {
+      throw new K8sTransportError(
+        "RESOURCE_CHANGED",
+        `Resource "${target.name}" was replaced (expected UID ${params.expectedUid}, found ${liveUid}).`,
+        409,
+        {
+          expectedUid: params.expectedUid,
+          actualUid: liveUid,
+          name: target.name,
+          namespace: target.namespace
+        }
+      );
+    }
+    const resolvedKind = typeof rawObj.kind === "string" && rawObj.kind ? rawObj.kind : target.gvr.kind;
+    const isSecret = resolvedKind === "Secret";
+    const safeObj = sanitizeKubernetesObject({
+      apiVersion: typeof rawObj.apiVersion === "string" && rawObj.apiVersion ? rawObj.apiVersion : target.gvr.group ? `${target.gvr.group}/${target.gvr.version}` : target.gvr.version,
+      kind: resolvedKind,
+      ...rawObj
+    });
+    const yamlText = (0, import_yaml.stringify)(safeObj, { lineWidth: 0 });
+    const jsonText = JSON.stringify(safeObj, null, 2);
+    const format = params.format === "json" ? "json" : "yaml";
+    const dto = {
+      context: params.context,
+      apiVersion: String(safeObj.apiVersion ?? ""),
+      kind: resolvedKind,
+      name: meta.name ?? target.name,
+      namespace: meta.namespace ?? target.namespace,
+      uid: liveUid,
+      resourceVersion: meta.resourceVersion,
+      format,
+      content: format === "json" ? jsonText : yamlText,
+      yaml: yamlText,
+      json: jsonText,
+      maskedSecret: isSecret,
+      fetchedAt: this.now()
+    };
+    return this.fitDocumentToBudget(dto);
+  }
+  /**
+   * `Get` (`extension.vsKubernetesGet`): compact tabular summary for either a single resource
+   * or a branch list.
+   */
+  async getResourceSummary(snapshot, params, signal) {
+    const activeNs = params.namespace ?? params.resource?.namespace ?? snapshot.activeNamespace ?? snapshot.contexts.get(params.context)?.namespace ?? "default";
+    const isSingleObject = Boolean(params.resource?.name) && params.nodeKind !== "group" && params.nodeKind !== "subgroup" && params.nodeKind !== "crd";
+    let items = [];
+    let kind = params.resource?.kind ?? "Resource";
+    let listResourceVersion;
+    let subtitle;
+    if (isSingleObject && params.resource) {
+      const target = buildResourceItemPath(params.resource, activeNs);
+      const resp = await this.transport.requestJson(
+        snapshot,
+        params.context,
+        {
+          path: target.path,
+          preferPartialMetadata: false,
+          signal
+        }
+      );
+      if (isRecord2(resp.data)) {
+        items = [sanitizeKubernetesObject(resp.data)];
+        kind = typeof resp.data.kind === "string" && resp.data.kind ? resp.data.kind : target.gvr.kind;
+        listResourceVersion = getMetadata(resp.data).resourceVersion;
+      }
+      subtitle = target.namespace ? `${kind} \xB7 ${target.namespace}` : kind;
+    } else {
+      const target = buildListPathForTarget({
+        resource: params.resource,
+        nodeKind: params.nodeKind,
+        namespace: activeNs
+      });
+      const resp = await this.transport.requestJson(
+        snapshot,
+        params.context,
+        {
+          path: target.path,
+          preferPartialMetadata: false,
+          signal
+        }
+      );
+      kind = target.gvr.kind;
+      listResourceVersion = resp.data.metadata?.resourceVersion;
+      items = (resp.data.items ?? []).filter(isRecord2).map((item) => sanitizeKubernetesObject(item));
+      subtitle = target.namespace ? `${target.gvr.plural} \xB7 ${target.namespace}` : target.gvr.plural;
+    }
+    const { columns, rows } = this.projectGetTable(kind, items, activeNs);
+    const result = {
+      title: isSingleObject ? `${kind}/${params.resource?.name ?? ""}` : kind,
+      subtitle,
+      context: params.context,
+      namespace: activeNs,
+      columns,
+      rows,
+      listResourceVersion,
+      fetchedAt: this.now()
+    };
+    return this.fitGetSummaryToBudget(result);
+  }
+  /**
+   * `Describe` + `Describe Refresh`: structured resource description + related events,
+   * with optional fixed-argument `kubectl describe` adapter fallback.
+   */
+  async describeResource(snapshot, params, signal) {
+    const activeNs = snapshot.activeNamespace ?? snapshot.contexts.get(params.context)?.namespace ?? "default";
+    const target = buildResourceItemPath(params.resource, activeNs);
+    if (params.useKubectl) {
+      const cliRes = await this.cliAdapter.describe(
+        snapshot,
+        params.context,
+        {
+          kind: target.gvr.plural || target.gvr.kind,
+          name: target.name,
+          namespace: target.namespace
+        },
+        { kubectlPath: params.kubectlPath, signal }
+      );
+      return {
+        context: params.context,
+        kind: target.gvr.kind,
+        name: target.name,
+        namespace: target.namespace,
+        uid: params.resource.uid,
+        resourceVersion: params.resource.resourceVersion,
+        source: "kubectl",
+        sections: [
+          {
+            id: "kubectl-output",
+            title: `kubectl describe ${target.gvr.kind}/${target.name}`,
+            text: cliRes.stdout
+          }
+        ],
+        relatedEvents: [],
+        rawText: cliRes.stdout,
+        fetchedAt: this.now()
+      };
+    }
+    const resp = await this.transport.requestJson(
+      snapshot,
+      params.context,
+      {
+        path: target.path,
+        preferPartialMetadata: false,
+        signal
+      }
+    );
+    const rawObj = isRecord2(resp.data) ? resp.data : {};
+    const safeObj = sanitizeKubernetesObject(rawObj);
+    const meta = getMetadata(safeObj);
+    const resolvedKind = typeof safeObj.kind === "string" && safeObj.kind ? safeObj.kind : target.gvr.kind;
+    let relatedEvents = [];
+    let eventsWarning;
+    try {
+      relatedEvents = await this.fetchRelatedEvents(
+        snapshot,
+        params.context,
+        meta.namespace ?? target.namespace,
+        meta.name ?? target.name,
+        meta.uid,
+        signal
+      );
+    } catch (err) {
+      eventsWarning = `Related events unavailable: ${redactText(err instanceof Error ? err.message : String(err))}`;
+    }
+    const sections = this.buildDescribeSections(resolvedKind, safeObj, relatedEvents, eventsWarning);
+    return {
+      context: params.context,
+      kind: resolvedKind,
+      name: meta.name ?? target.name,
+      namespace: meta.namespace ?? target.namespace,
+      uid: meta.uid,
+      resourceVersion: meta.resourceVersion,
+      source: "api",
+      sections,
+      relatedEvents,
+      warning: eventsWarning,
+      fetchedAt: this.now()
+    };
+  }
+  /**
+   * `Cluster Info` (`extension.vsKubernetesClusterInfo`): `/version`, `/api`, `/apis`, and redacted server URL.
+   */
+  async getClusterInfo(snapshot, contextName, signal) {
+    const ctx = snapshot.contexts.get(contextName);
+    if (!ctx) {
+      throw new K8sTransportError("NOT_FOUND", `Context "${contextName}" was not found.`);
+    }
+    const cluster = snapshot.clusters.get(ctx.cluster);
+    const serverUrl = redactUrl(cluster?.server ?? "");
+    const [versionResp, coreResp, apisResp] = await Promise.all([
+      this.transport.requestJson(snapshot, contextName, { path: "/version", signal }).catch(() => null),
+      this.transport.requestJson(snapshot, contextName, { path: "/api", signal }).catch(() => null),
+      this.transport.requestJson(
+        snapshot,
+        contextName,
+        { path: "/apis", signal }
+      ).catch(() => null)
+    ]);
+    if (!versionResp && !coreResp && !apisResp) {
+      throw new K8sTransportError(
+        "UNAVAILABLE",
+        `Unable to reach Kubernetes API server for context "${contextName}".`
+      );
+    }
+    const ver = versionResp?.data ?? {};
+    const groups = apisResp?.data.groups ?? [];
+    const preferredApiGroups = groups.map((g) => g.preferredVersion?.groupVersion ?? g.name ?? "").filter(Boolean).sort((a, b) => a.localeCompare(b));
+    return {
+      context: contextName,
+      clusterName: ctx.cluster,
+      serverUrl,
+      gitVersion: typeof ver.gitVersion === "string" ? ver.gitVersion : void 0,
+      major: typeof ver.major === "string" ? ver.major : void 0,
+      minor: typeof ver.minor === "string" ? ver.minor : void 0,
+      platform: typeof ver.platform === "string" ? ver.platform : void 0,
+      goVersion: typeof ver.goVersion === "string" ? ver.goVersion : void 0,
+      apiGroupsCount: groups.length,
+      coreApiVersions: Array.isArray(coreResp?.data.versions) ? coreResp.data.versions : ["v1"],
+      preferredApiGroups: preferredApiGroups.slice(0, 60),
+      fetchedAt: this.now()
+    };
+  }
+  /**
+   * `Explain` (`extension.vsKubernetesExplain`): OpenAPI v2 schema lookup with bounded cache
+   * and 2 MB receive cap, plus optional `kubectl explain` fallback.
+   */
+  async explainResource(snapshot, params, signal) {
+    const fieldPath = params.fieldPath.trim();
+    if (!fieldPath) {
+      throw new K8sTransportError("INVALID_PARAMS", 'Field path is required for Explain (e.g. "pod.spec").');
+    }
+    if (params.useKubectl) {
+      const cliRes = await this.cliAdapter.explain(snapshot, params.context, fieldPath, {
+        kubectlPath: params.kubectlPath,
+        signal
+      });
+      return {
+        context: params.context,
+        fieldPath,
+        source: "kubectl",
+        description: cliRes.stdout,
+        fields: [],
+        rawText: cliRes.stdout,
+        fetchedAt: this.now()
+      };
+    }
+    const definitions = await this.loadOpenApiDefinitions(snapshot, params.context, signal);
+    const resolved = this.resolveOpenApiPath(definitions, fieldPath);
+    if (!resolved) {
+      throw new K8sTransportError(
+        "NOT_FOUND",
+        `Schema definition for "${fieldPath}" was not found in cluster OpenAPI v2 specification.`
+      );
+    }
+    return {
+      context: params.context,
+      fieldPath,
+      source: "openapi",
+      kind: resolved.kind,
+      version: resolved.version,
+      type: resolved.type,
+      description: resolved.description,
+      fields: resolved.fields,
+      fetchedAt: this.now()
+    };
+  }
+  /**
+   * `Load ConfigMap / Secret Key` (`extension.vsKubernetesLoadConfigMapData`):
+   * On-demand single-key fetch distinguishing `value`, `empty`, `absent`, `binary`, and `decode_error`.
+   * Zero Secret value logging.
+   */
+  async loadConfigKeyData(snapshot, params, signal) {
+    const plural = params.kind === "Secret" ? "secrets" : "configmaps";
+    const ns = params.namespace || snapshot.activeNamespace || "default";
+    if (!params.name || !params.key) {
+      throw new K8sTransportError("INVALID_PARAMS", "Resource name and key are required.");
+    }
+    const resp = await this.transport.requestJson(
+      snapshot,
+      params.context,
+      {
+        path: `/api/v1/namespaces/${encodeSeg(ns)}/${plural}/${encodeSeg(params.name)}`,
+        preferPartialMetadata: false,
+        signal
+      }
+    );
+    const obj = isRecord2(resp.data) ? resp.data : {};
+    const meta = getMetadata(obj);
+    if (params.expectedUid && meta.uid && meta.uid !== params.expectedUid) {
+      throw new K8sTransportError(
+        "RESOURCE_CHANGED",
+        `${params.kind} "${params.name}" was replaced (UID changed).`,
+        409,
+        { expectedUid: params.expectedUid, actualUid: meta.uid }
+      );
+    }
+    const base = {
+      context: params.context,
+      kind: params.kind,
+      name: meta.name ?? params.name,
+      namespace: meta.namespace ?? ns,
+      uid: meta.uid,
+      resourceVersion: meta.resourceVersion,
+      key: params.key,
+      isSecret: params.kind === "Secret",
+      fetchedAt: this.now()
+    };
+    const dataMap = isRecord2(obj.data) ? obj.data : void 0;
+    if (params.kind === "ConfigMap") {
+      const binaryMap = isRecord2(obj.binaryData) ? obj.binaryData : void 0;
+      if (dataMap && Object.prototype.hasOwnProperty.call(dataMap, params.key)) {
+        const val = dataMap[params.key];
+        const text = typeof val === "string" ? val : String(val ?? "");
+        if (text.length === 0) {
+          return { ...base, state: "empty", value: "", byteLength: 0, encoding: "utf8" };
+        }
+        return {
+          ...base,
+          state: "value",
+          value: text,
+          byteLength: Buffer.byteLength(text, "utf8"),
+          encoding: "utf8"
+        };
+      }
+      if (binaryMap && Object.prototype.hasOwnProperty.call(binaryMap, params.key)) {
+        const rawB64 = String(binaryMap[params.key] ?? "");
+        const decoded = decodeStrictBase64(rawB64);
+        if (!decoded.ok) {
+          return {
+            ...base,
+            state: "decode_error",
+            byteLength: 0,
+            encoding: "base64",
+            message: `Invalid base64 encoding in ConfigMap binaryData key "${params.key}".`
+          };
+        }
+        if (decoded.buffer.byteLength === 0) {
+          return { ...base, state: "empty", value: "", byteLength: 0, encoding: "binary" };
+        }
+        return {
+          ...base,
+          state: "binary",
+          byteLength: decoded.buffer.byteLength,
+          encoding: "binary",
+          message: `Key "${params.key}" contains ${decoded.buffer.byteLength} bytes of binary data.`
+        };
+      }
+      return {
+        ...base,
+        state: "absent",
+        byteLength: 0,
+        message: `Key "${params.key}" is absent in ConfigMap "${params.name}".`
+      };
+    }
+    const stringDataMap = isRecord2(obj.stringData) ? obj.stringData : void 0;
+    if (dataMap && Object.prototype.hasOwnProperty.call(dataMap, params.key)) {
+      const rawVal = dataMap[params.key];
+      if (typeof rawVal !== "string") {
+        return {
+          ...base,
+          state: "decode_error",
+          byteLength: 0,
+          encoding: "base64",
+          message: `Secret key "${params.key}" is not a base64 string.`
+        };
+      }
+      const decoded = decodeStrictBase64(rawVal);
+      if (!decoded.ok) {
+        return {
+          ...base,
+          state: "decode_error",
+          byteLength: 0,
+          encoding: "base64",
+          message: `Failed to base64-decode Secret key "${params.key}".`
+        };
+      }
+      if (decoded.buffer.byteLength === 0) {
+        return { ...base, state: "empty", value: "", byteLength: 0, encoding: "base64" };
+      }
+      if (isBinaryBuffer(decoded.buffer)) {
+        return {
+          ...base,
+          state: "binary",
+          byteLength: decoded.buffer.byteLength,
+          encoding: "binary",
+          message: `Secret key "${params.key}" contains ${decoded.buffer.byteLength} bytes of binary/non-UTF-8 data.`
+        };
+      }
+      const text = decoded.buffer.toString("utf8");
+      return {
+        ...base,
+        state: "value",
+        value: text,
+        byteLength: decoded.buffer.byteLength,
+        encoding: "utf8"
+      };
+    }
+    if (stringDataMap && Object.prototype.hasOwnProperty.call(stringDataMap, params.key)) {
+      const text = String(stringDataMap[params.key] ?? "");
+      if (text.length === 0) {
+        return { ...base, state: "empty", value: "", byteLength: 0, encoding: "utf8" };
+      }
+      return {
+        ...base,
+        state: "value",
+        value: text,
+        byteLength: Buffer.byteLength(text, "utf8"),
+        encoding: "utf8"
+      };
+    }
+    return {
+      ...base,
+      state: "absent",
+      byteLength: 0,
+      message: `Key "${params.key}" is absent in Secret "${params.name}".`
+    };
+  }
+  async fetchRelatedEvents(snapshot, contextName, namespace, objectName, objectUid, signal) {
+    const path4 = namespace ? `/api/v1/namespaces/${encodeSeg(namespace)}/events` : "/api/v1/events";
+    const resp = await this.transport.requestJson(snapshot, contextName, {
+      path: path4,
+      query: { fieldSelector: `involvedObject.name=${objectName}` },
+      preferPartialMetadata: false,
+      signal
+    });
+    const events = (resp.data.items ?? []).filter(isRecord2).map((item) => normalizeK8sEvent(item)).filter((ev) => {
+      if (objectUid && ev.involvedUid) {
+        return ev.involvedUid === objectUid;
+      }
+      return !ev.involvedName || ev.involvedName === objectName;
+    });
+    return sortEventsDescending(events).slice(0, 50);
+  }
+  buildDescribeSections(kind, obj, events, eventsWarning) {
+    const meta = getMetadata(obj);
+    const spec = isRecord2(obj.spec) ? obj.spec : {};
+    const status = isRecord2(obj.status) ? obj.status : {};
+    const sections = [];
+    const metaFields = [
+      { label: "Name", value: meta.name ?? "-", mono: true },
+      ...meta.namespace ? [{ label: "Namespace", value: meta.namespace, mono: true }] : [],
+      { label: "Kind", value: kind },
+      ...typeof obj.apiVersion === "string" ? [{ label: "API Version", value: obj.apiVersion, mono: true }] : [],
+      ...meta.uid ? [{ label: "UID", value: meta.uid, mono: true }] : [],
+      ...meta.resourceVersion ? [{ label: "Resource Version", value: meta.resourceVersion, mono: true }] : [],
+      { label: "Age", value: formatRelativeAge(meta.creationTimestamp, this.now()) },
+      { label: "Labels", value: formatMapSummary(meta.labels), mono: true },
+      { label: "Annotations", value: formatMapSummary(obj.metadata?.annotations), mono: true }
+    ];
+    sections.push({ id: "metadata", title: "Metadata", fields: metaFields });
+    const specFields = [];
+    if (kind === "Pod") {
+      if (typeof spec.nodeName === "string") specFields.push({ label: "Node", value: spec.nodeName, mono: true });
+      if (typeof spec.serviceAccountName === "string") specFields.push({ label: "Service Account", value: spec.serviceAccountName, mono: true });
+      if (typeof spec.restartPolicy === "string") specFields.push({ label: "Restart Policy", value: spec.restartPolicy });
+      if (typeof spec.dnsPolicy === "string") specFields.push({ label: "DNS Policy", value: spec.dnsPolicy });
+    } else if (kind === "Deployment" || kind === "StatefulSet") {
+      if (typeof spec.replicas === "number") specFields.push({ label: "Replicas", value: String(spec.replicas), mono: true });
+      if (isRecord2(spec.strategy) && typeof spec.strategy.type === "string") {
+        specFields.push({ label: "Strategy", value: spec.strategy.type });
+      }
+      if (isRecord2(spec.selector) && isRecord2(spec.selector.matchLabels)) {
+        specFields.push({ label: "Selector", value: formatMapSummary(spec.selector.matchLabels), mono: true });
+      }
+    } else if (kind === "Service") {
+      if (typeof spec.type === "string") specFields.push({ label: "Type", value: spec.type });
+      if (typeof spec.clusterIP === "string") specFields.push({ label: "Cluster IP", value: spec.clusterIP, mono: true });
+      const ports = formatServicePorts(spec);
+      if (ports) specFields.push({ label: "Ports", value: ports, mono: true });
+      if (isRecord2(spec.selector)) specFields.push({ label: "Selector", value: formatMapSummary(spec.selector), mono: true });
+    } else if (kind === "ConfigMap") {
+      const keys = extractConfigMapKeyNames(obj);
+      specFields.push({ label: "Data Keys", value: keys.length > 0 ? keys.join(", ") : "<none>", mono: true });
+    } else if (kind === "Secret") {
+      if (typeof obj.type === "string") specFields.push({ label: "Secret Type", value: obj.type, mono: true });
+      const keys = extractSecretKeyNames(obj);
+      specFields.push({ label: "Data Keys", value: keys.length > 0 ? `${keys.join(", ")} (values masked)` : "<none>", mono: true });
+    } else if (kind === "CronJob") {
+      if (typeof spec.schedule === "string") specFields.push({ label: "Schedule", value: spec.schedule, mono: true });
+      if (typeof spec.suspend === "boolean") specFields.push({ label: "Suspend", value: String(spec.suspend) });
+    } else {
+      for (const [k, v] of Object.entries(spec).slice(0, 8)) {
+        if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
+          specFields.push({ label: k, value: String(v), mono: true });
+        }
+      }
+    }
+    if (specFields.length > 0) {
+      sections.push({ id: "spec", title: "Spec Highlights", fields: specFields });
+    }
+    const statusFields = [];
+    if (kind === "Pod") {
+      const podInfo = derivePodStatus(obj);
+      statusFields.push({ label: "Status", value: podInfo.status });
+      statusFields.push({ label: "Ready", value: `${podInfo.readyCount}/${podInfo.totalCount}`, mono: true });
+      if (podInfo.podIp) statusFields.push({ label: "Pod IP", value: podInfo.podIp, mono: true });
+      if (typeof status.hostIP === "string") statusFields.push({ label: "Host IP", value: status.hostIP, mono: true });
+      if (typeof status.qosClass === "string") statusFields.push({ label: "QoS Class", value: status.qosClass });
+    } else if (kind === "Deployment") {
+      const dep = deriveDeploymentStatus(obj);
+      statusFields.push({ label: "Replicas", value: `${dep.ready} ready / ${dep.available} available / ${dep.desired} desired`, mono: true });
+    } else {
+      for (const [k, v] of Object.entries(status).slice(0, 6)) {
+        if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
+          statusFields.push({ label: k, value: String(v), mono: true });
+        }
+      }
+    }
+    const conditions = Array.isArray(status.conditions) ? status.conditions.filter(isRecord2) : [];
+    const conditionTable = conditions.length > 0 ? {
+      columns: [
+        { key: "type", label: "Type" },
+        { key: "status", label: "Status" },
+        { key: "reason", label: "Reason" },
+        { key: "message", label: "Message" }
+      ],
+      rows: conditions.map((c, idx) => ({
+        id: `cond-${idx}`,
+        cells: {
+          type: String(c.type ?? ""),
+          status: String(c.status ?? ""),
+          reason: String(c.reason ?? "-"),
+          message: String(c.message ?? "-")
+        }
+      }))
+    } : void 0;
+    if (statusFields.length > 0 || conditionTable) {
+      sections.push({
+        id: "status",
+        title: "Status & Conditions",
+        fields: statusFields.length > 0 ? statusFields : void 0,
+        table: conditionTable
+      });
+    }
+    const podSpec = kind === "Pod" ? spec : isRecord2(spec.template) && isRecord2(spec.template.spec) ? spec.template.spec : void 0;
+    if (podSpec) {
+      const containerRows = [];
+      const appStatuses = Array.isArray(status.containerStatuses) ? status.containerStatuses.filter(isRecord2) : [];
+      const initStatuses = Array.isArray(status.initContainerStatuses) ? status.initContainerStatuses.filter(isRecord2) : [];
+      const ephStatuses = Array.isArray(status.ephemeralContainerStatuses) ? status.ephemeralContainerStatuses.filter(isRecord2) : [];
+      const pushContainers = (list, category, statuses) => {
+        if (!Array.isArray(list)) return;
+        for (const item of list) {
+          if (!isRecord2(item) || typeof item.name !== "string") continue;
+          const st = statuses.find((s) => s.name === item.name);
+          containerRows.push({
+            id: `${category}-${item.name}`,
+            cells: {
+              name: item.name,
+              category,
+              image: typeof item.image === "string" ? item.image : "-",
+              ready: st ? String(Boolean(st.ready)) : "-",
+              state: st ? formatContainerState(st) : "-",
+              restarts: st && typeof st.restartCount === "number" ? String(st.restartCount) : "-"
+            }
+          });
+        }
+      };
+      pushContainers(podSpec.initContainers, "init", initStatuses);
+      pushContainers(podSpec.containers, "app", appStatuses);
+      pushContainers(podSpec.ephemeralContainers, "ephemeral", ephStatuses);
+      if (containerRows.length > 0) {
+        sections.push({
+          id: "containers",
+          title: "Containers",
+          table: {
+            columns: [
+              { key: "name", label: "Name", mono: true },
+              { key: "category", label: "Category" },
+              { key: "image", label: "Image", mono: true },
+              { key: "ready", label: "Ready" },
+              { key: "state", label: "State" },
+              { key: "restarts", label: "Restarts", align: "end", mono: true }
+            ],
+            rows: containerRows
+          }
+        });
+      }
+    }
+    sections.push({
+      id: "events",
+      title: "Related Events",
+      text: events.length === 0 ? eventsWarning ?? "No related events." : void 0,
+      table: events.length > 0 ? {
+        columns: [
+          { key: "type", label: "Type" },
+          { key: "reason", label: "Reason" },
+          { key: "count", label: "Count", align: "end", mono: true },
+          { key: "age", label: "Last Seen" },
+          { key: "message", label: "Message" }
+        ],
+        rows: events.map((ev) => ({
+          id: ev.uid,
+          tone: ev.type === "Warning" ? "warning" : "neutral",
+          cells: {
+            type: ev.type,
+            reason: ev.reason,
+            count: String(ev.count),
+            age: formatRelativeAge(ev.lastTimestamp ?? ev.eventTime ?? ev.firstTimestamp, this.now()),
+            message: ev.message
+          }
+        }))
+      } : void 0
+    });
+    return sections;
+  }
+  projectGetTable(kind, items, fallbackNs) {
+    const nowMs = this.now();
+    if (kind === "Pod") {
+      const columns2 = [
+        { key: "name", label: "Name", mono: true },
+        { key: "ready", label: "Ready", mono: true },
+        { key: "status", label: "Status" },
+        { key: "restarts", label: "Restarts", align: "end", mono: true },
+        { key: "ip", label: "IP", mono: true },
+        { key: "node", label: "Node", mono: true },
+        { key: "age", label: "Age" }
+      ];
+      const rows2 = items.map((item) => {
+        const meta = getMetadata(item);
+        const spec = isRecord2(item.spec) ? item.spec : {};
+        const statusObj = isRecord2(item.status) ? item.status : {};
+        const pod = derivePodStatus(item);
+        const statuses = Array.isArray(statusObj.containerStatuses) ? statusObj.containerStatuses.filter(isRecord2) : [];
+        const restarts = statuses.reduce(
+          (sum, c) => sum + (typeof c.restartCount === "number" ? c.restartCount : 0),
+          0
+        );
+        return {
+          id: meta.uid ?? meta.name ?? "pod",
+          tone: pod.tone,
+          cells: {
+            name: meta.name ?? "-",
+            ready: `${pod.readyCount}/${pod.totalCount}`,
+            status: pod.status,
+            restarts: String(restarts),
+            ip: pod.podIp || "<none>",
+            node: typeof spec.nodeName === "string" ? spec.nodeName : "-",
+            age: formatRelativeAge(meta.creationTimestamp, nowMs)
+          }
+        };
+      });
+      return { columns: columns2, rows: rows2 };
+    }
+    if (kind === "Deployment") {
+      const columns2 = [
+        { key: "name", label: "Name", mono: true },
+        { key: "ready", label: "Ready", mono: true },
+        { key: "available", label: "Available", align: "end", mono: true },
+        { key: "age", label: "Age" }
+      ];
+      const rows2 = items.map((item) => {
+        const meta = getMetadata(item);
+        const dep = deriveDeploymentStatus(item);
+        return {
+          id: meta.uid ?? meta.name ?? "dep",
+          tone: dep.tone,
+          cells: {
+            name: meta.name ?? "-",
+            ready: dep.description,
+            available: String(dep.available),
+            age: formatRelativeAge(meta.creationTimestamp, nowMs)
+          }
+        };
+      });
+      return { columns: columns2, rows: rows2 };
+    }
+    if (kind === "Service") {
+      const columns2 = [
+        { key: "name", label: "Name", mono: true },
+        { key: "type", label: "Type" },
+        { key: "clusterIp", label: "Cluster IP", mono: true },
+        { key: "ports", label: "Ports", mono: true },
+        { key: "age", label: "Age" }
+      ];
+      const rows2 = items.map((item) => {
+        const meta = getMetadata(item);
+        const spec = isRecord2(item.spec) ? item.spec : {};
+        return {
+          id: meta.uid ?? meta.name ?? "svc",
+          cells: {
+            name: meta.name ?? "-",
+            type: typeof spec.type === "string" ? spec.type : "ClusterIP",
+            clusterIp: typeof spec.clusterIP === "string" ? spec.clusterIP : "<none>",
+            ports: formatServicePorts(spec) || "<none>",
+            age: formatRelativeAge(meta.creationTimestamp, nowMs)
+          }
+        };
+      });
+      return { columns: columns2, rows: rows2 };
+    }
+    const columns = [
+      { key: "name", label: "Name", mono: true },
+      { key: "namespace", label: "Namespace", mono: true },
+      { key: "rv", label: "Resource Version", mono: true },
+      { key: "age", label: "Age" }
+    ];
+    const rows = items.map((item) => {
+      const meta = getMetadata(item);
+      return {
+        id: meta.uid ?? meta.name ?? "item",
+        cells: {
+          name: meta.name ?? "-",
+          namespace: meta.namespace ?? fallbackNs ?? "-",
+          rv: meta.resourceVersion ?? "-",
+          age: formatRelativeAge(meta.creationTimestamp, nowMs)
+        }
+      };
+    });
+    return { columns, rows };
+  }
+  async loadOpenApiDefinitions(snapshot, contextName, signal) {
+    const cacheKey = `${snapshot.identityEpoch}:${contextName}`;
+    const nowMs = this.now();
+    const cached = this.openApiCache.get(cacheKey);
+    if (cached && cached.expiresAt > nowMs) {
+      this.openApiCache.delete(cacheKey);
+      this.openApiCache.set(cacheKey, cached);
+      return cached.definitions;
+    }
+    const resp = await this.transport.requestJson(
+      snapshot,
+      contextName,
+      {
+        path: "/openapi/v2",
+        maxBytes: MAX_K8S_RESPONSE_BYTES,
+        budgetStage: "openapi-v2",
+        signal
+      }
+    );
+    const defs = isRecord2(resp.data?.definitions) ? resp.data.definitions : {};
+    while (this.openApiCache.size >= OPENAPI_CACHE_MAX_ENTRIES) {
+      const oldest = this.openApiCache.keys().next().value;
+      if (oldest === void 0) break;
+      this.openApiCache.delete(oldest);
+    }
+    this.openApiCache.set(cacheKey, {
+      definitions: defs,
+      expiresAt: nowMs + OPENAPI_CACHE_TTL_MS
+    });
+    return defs;
+  }
+  resolveOpenApiPath(definitions, fieldPath) {
+    const segments = fieldPath.split(".").map((s) => s.trim()).filter(Boolean);
+    if (segments.length === 0) return null;
+    const rootSegment = segments[0].toLowerCase();
+    const aliases = {
+      po: "pod",
+      pods: "pod",
+      deploy: "deployment",
+      deployments: "deployment",
+      svc: "service",
+      services: "service",
+      cm: "configmap",
+      configmaps: "configmap",
+      secrets: "secret",
+      ns: "namespace",
+      namespaces: "namespace",
+      no: "node",
+      nodes: "node",
+      sts: "statefulset",
+      statefulsets: "statefulset",
+      ds: "daemonset",
+      daemonsets: "daemonset",
+      jobs: "job",
+      cj: "cronjob",
+      cronjobs: "cronjob",
+      ing: "ingress",
+      ingresses: "ingress",
+      pv: "persistentvolume",
+      pvc: "persistentvolumeclaim",
+      sc: "storageclass",
+      ev: "event",
+      events: "event"
+    };
+    const canonicalRoot = aliases[rootSegment] ?? rootSegment;
+    let rootDef;
+    let rootKind;
+    let rootVersion;
+    for (const [defName, def] of Object.entries(definitions)) {
+      const gvks = def["x-kubernetes-group-version-kind"];
+      if (Array.isArray(gvks)) {
+        const match = gvks.find((g) => (g.kind ?? "").toLowerCase() === canonicalRoot);
+        if (match) {
+          rootDef = def;
+          rootKind = match.kind;
+          rootVersion = match.group ? `${match.group}/${match.version ?? ""}` : match.version;
+          break;
+        }
+      }
+      const shortName = (defName.split(".").pop() ?? "").toLowerCase();
+      if (!rootDef && shortName === canonicalRoot) {
+        rootDef = def;
+        rootKind = defName.split(".").pop();
+      }
+    }
+    if (!rootDef) {
+      return null;
+    }
+    let currentDef = rootDef;
+    let currentProp;
+    for (let i = 1; i < segments.length; i += 1) {
+      const seg = segments[i];
+      const props = currentDef?.properties;
+      if (!props) return null;
+      const matchedKey = Object.prototype.hasOwnProperty.call(props, seg) ? seg : Object.keys(props).find((k) => k.toLowerCase() === seg.toLowerCase());
+      if (!matchedKey) return null;
+      currentProp = props[matchedKey];
+      if (!currentProp) return null;
+      if (currentProp.$ref) {
+        currentDef = definitions[resolveRefName(currentProp.$ref)];
+      } else if (currentProp.type === "array" && currentProp.items?.$ref) {
+        currentDef = definitions[resolveRefName(currentProp.items.$ref)];
+      } else {
+        currentDef = void 0;
+      }
+    }
+    const description = currentProp?.description ?? currentDef?.description ?? "No schema description available.";
+    const requiredSet = new Set(currentDef?.required ?? []);
+    const fields = [];
+    if (currentDef?.properties) {
+      for (const [propName, prop] of Object.entries(currentDef.properties).sort(([a], [b]) => a.localeCompare(b))) {
+        fields.push({
+          name: propName,
+          type: describePropertyType(prop),
+          required: requiredSet.has(propName) || void 0,
+          description: prop.description ?? ""
+        });
+      }
+    }
+    return {
+      kind: rootKind,
+      version: rootVersion,
+      type: currentProp ? describePropertyType(currentProp) : currentDef?.type ?? "object",
+      description,
+      fields
+    };
+  }
+  fitDocumentToBudget(dto) {
+    const measure = (candidate) => Buffer.byteLength(JSON.stringify(candidate), "utf8");
+    if (measure(dto) <= this.maxIpcResponseBytes) {
+      return dto;
+    }
+    const stripped = {
+      ...dto,
+      yaml: dto.format === "yaml" ? dto.yaml : "",
+      json: dto.format === "json" ? dto.json : ""
+    };
+    if (measure(stripped) <= this.maxIpcResponseBytes) {
+      return stripped;
+    }
+    const warning = `Document truncated to stay within the ${Math.floor(this.maxIpcResponseBytes / 1024)} KiB Orca IPC response budget.`;
+    const fullBytes = Buffer.byteLength(dto.content, "utf8");
+    let low = 0;
+    let high = fullBytes;
+    let bestContent = "";
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      const sliced = truncateUtf8ToBytes(dto.content, mid);
+      const candidate = {
+        ...stripped,
+        content: sliced,
+        yaml: dto.format === "yaml" ? sliced : "",
+        json: dto.format === "json" ? sliced : "",
+        truncated: true,
+        warning
+      };
+      if (measure(candidate) <= this.maxIpcResponseBytes) {
+        bestContent = sliced;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return {
+      ...stripped,
+      content: bestContent,
+      yaml: dto.format === "yaml" ? bestContent : "",
+      json: dto.format === "json" ? bestContent : "",
+      truncated: true,
+      warning
+    };
+  }
+  fitGetSummaryToBudget(summary) {
+    const measure = (candidate) => Buffer.byteLength(JSON.stringify(candidate), "utf8");
+    if (measure(summary) <= this.maxIpcResponseBytes) {
+      return summary;
+    }
+    const warning = `Result truncated to stay within the ${Math.floor(this.maxIpcResponseBytes / 1024)} KiB Orca IPC response budget.`;
+    let low = 0;
+    let high = summary.rows.length;
+    let best = 0;
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      const candidate = {
+        ...summary,
+        rows: summary.rows.slice(0, mid),
+        truncated: true,
+        warning
+      };
+      if (measure(candidate) <= this.maxIpcResponseBytes) {
+        best = mid;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return {
+      ...summary,
+      rows: summary.rows.slice(0, best),
+      truncated: true,
+      warning
+    };
+  }
+};
+
+// src/worker/k8s/log-session.ts
+import { randomUUID } from "node:crypto";
+
+// src/worker/k8s/selectors.ts
+var LABEL_PREFIX_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
+var LABEL_NAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$/;
+var LABEL_VALUE_RE = /^(?:[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?)?$/;
+function isRecord3(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isValidLabelKey(key) {
+  if (!key || key.length > 317) return false;
+  const slashIdx = key.indexOf("/");
+  if (slashIdx === -1) {
+    return key.length <= 63 && LABEL_NAME_RE.test(key);
+  }
+  const prefix = key.slice(0, slashIdx);
+  const name = key.slice(slashIdx + 1);
+  if (!prefix || prefix.length > 253 || !name || name.length > 63 || name.includes("/")) {
+    return false;
+  }
+  return LABEL_PREFIX_RE.test(prefix) && LABEL_NAME_RE.test(name);
+}
+function isValidLabelValue(value) {
+  return value.length <= 63 && LABEL_VALUE_RE.test(value);
+}
+function buildControllerLabelSelector(rawSelector) {
+  if (!isRecord3(rawSelector)) {
+    return { valid: false, reason: "Selector is missing or not an object." };
+  }
+  const clauses = [];
+  if (rawSelector.matchLabels !== void 0) {
+    if (!isRecord3(rawSelector.matchLabels)) {
+      return { valid: false, reason: "selector.matchLabels must be a key-value map." };
+    }
+    const entries = Object.entries(rawSelector.matchLabels).sort(([a], [b]) => a.localeCompare(b));
+    for (const [key, val] of entries) {
+      if (typeof val !== "string") {
+        return { valid: false, reason: `Label value for "${key}" must be a string.` };
+      }
+      if (!isValidLabelKey(key)) {
+        return { valid: false, reason: `Invalid label key "${key}".` };
+      }
+      if (!isValidLabelValue(val)) {
+        return { valid: false, reason: `Invalid label value for "${key}".` };
+      }
+      clauses.push(`${key}=${val}`);
+    }
+  }
+  if (rawSelector.matchExpressions !== void 0) {
+    if (!Array.isArray(rawSelector.matchExpressions)) {
+      return { valid: false, reason: "selector.matchExpressions must be an array." };
+    }
+    for (const expr of rawSelector.matchExpressions) {
+      if (!isRecord3(expr)) {
+        return { valid: false, reason: "matchExpressions entry must be an object." };
+      }
+      const key = typeof expr.key === "string" ? expr.key : "";
+      const operator = typeof expr.operator === "string" ? expr.operator : "";
+      if (!isValidLabelKey(key)) {
+        return { valid: false, reason: `Invalid matchExpression label key "${key}".` };
+      }
+      if (operator === "Exists") {
+        if (Array.isArray(expr.values) && expr.values.length > 0) {
+          return { valid: false, reason: `Operator "Exists" for "${key}" must not specify values.` };
+        }
+        clauses.push(key);
+      } else if (operator === "DoesNotExist") {
+        if (Array.isArray(expr.values) && expr.values.length > 0) {
+          return {
+            valid: false,
+            reason: `Operator "DoesNotExist" for "${key}" must not specify values.`
+          };
+        }
+        clauses.push(`!${key}`);
+      } else if (operator === "In" || operator === "NotIn") {
+        if (!Array.isArray(expr.values) || expr.values.length === 0) {
+          return {
+            valid: false,
+            reason: `Operator "${operator}" for "${key}" requires non-empty values.`
+          };
+        }
+        const validatedValues = [];
+        for (const item of expr.values) {
+          if (typeof item !== "string" || !isValidLabelValue(item)) {
+            return {
+              valid: false,
+              reason: `Invalid matchExpression value for "${key}".`
+            };
+          }
+          validatedValues.push(item);
+        }
+        const opToken = operator === "In" ? "in" : "notin";
+        clauses.push(`${key} ${opToken} (${validatedValues.join(",")})`);
+      } else {
+        return { valid: false, reason: `Unsupported matchExpression operator "${operator}".` };
+      }
+    }
+  }
+  if (clauses.length === 0) {
+    return { valid: false, reason: "Selector is empty and would match all Pods." };
+  }
+  return { valid: true, selector: clauses.join(",") };
+}
+function buildServiceLabelSelector(rawSelector) {
+  if (!isRecord3(rawSelector)) {
+    return { valid: false, reason: "Service has no selector." };
+  }
+  const entries = Object.entries(rawSelector).sort(([a], [b]) => a.localeCompare(b));
+  if (entries.length === 0) {
+    return { valid: false, reason: "Service selector is empty." };
+  }
+  const clauses = [];
+  for (const [key, val] of entries) {
+    if (typeof val !== "string") {
+      return { valid: false, reason: `Service selector value for "${key}" must be a string.` };
+    }
+    if (!isValidLabelKey(key)) {
+      return { valid: false, reason: `Invalid Service selector key "${key}".` };
+    }
+    if (!isValidLabelValue(val)) {
+      return { valid: false, reason: `Invalid Service selector value for "${key}".` };
+    }
+    clauses.push(`${key}=${val}`);
+  }
+  return { valid: true, selector: clauses.join(",") };
+}
+function formatNodeFieldSelector(nodeName) {
+  return `spec.nodeName=${nodeName}`;
+}
+
+// src/worker/k8s/log-session.ts
+var MAX_ACTIVE_LOG_SESSIONS = 8;
+var LOG_BATCH_MAX_LINES = 200;
+var LOG_RING_MAX_LINES = 2e3;
+var LOG_RING_MAX_BYTES = 1024 * 1024;
+var MAX_SINGLE_LINE_BYTES = 32 * 1024;
+function extractPodContainers(pod) {
+  const spec = isRecord2(pod.spec) ? pod.spec : {};
+  const status = isRecord2(pod.status) ? pod.status : {};
+  const appStatuses = Array.isArray(status.containerStatuses) ? status.containerStatuses.filter(isRecord2) : [];
+  const initStatuses = Array.isArray(status.initContainerStatuses) ? status.initContainerStatuses.filter(isRecord2) : [];
+  const ephStatuses = Array.isArray(status.ephemeralContainerStatuses) ? status.ephemeralContainerStatuses.filter(isRecord2) : [];
+  const mapState = (st) => {
+    if (!st || !isRecord2(st.state)) return void 0;
+    if (isRecord2(st.state.running)) return "Running";
+    if (isRecord2(st.state.waiting)) {
+      return typeof st.state.waiting.reason === "string" ? st.state.waiting.reason : "Waiting";
+    }
+    if (isRecord2(st.state.terminated)) {
+      return typeof st.state.terminated.reason === "string" ? st.state.terminated.reason : "Terminated";
+    }
+    return void 0;
+  };
+  const out = [];
+  const add = (list, category, statuses) => {
+    if (!Array.isArray(list)) return;
+    for (const item of list) {
+      if (!isRecord2(item) || typeof item.name !== "string" || !item.name) continue;
+      const st = statuses.find((s) => s.name === item.name);
+      out.push({
+        name: item.name,
+        category,
+        state: mapState(st),
+        ready: st ? Boolean(st.ready) : void 0,
+        restartCount: st && typeof st.restartCount === "number" ? st.restartCount : void 0
+      });
+    }
+  };
+  add(spec.containers, "app", appStatuses);
+  add(spec.initContainers, "init", initStatuses);
+  add(spec.ephemeralContainers, "ephemeral", ephStatuses);
+  return out;
+}
+function buildPodLogOption(pod, fallbackNs) {
+  const meta = getMetadata(pod);
+  if (!meta.name) return null;
+  const podInfo = derivePodStatus(pod);
+  return {
+    name: meta.name,
+    namespace: meta.namespace ?? fallbackNs,
+    uid: meta.uid,
+    status: podInfo.status,
+    containers: extractPodContainers(pod)
+  };
+}
+var LogSessionManager = class {
+  transport;
+  emitStream;
+  batchIntervalMs;
+  maxPushBatchBytes;
+  maxBatchLines;
+  maxRingLines;
+  maxRingBytes;
+  maxActiveSessions;
+  sessions = /* @__PURE__ */ new Map();
+  constructor(options) {
+    this.transport = options.transport;
+    this.emitStream = options.emitStream;
+    this.batchIntervalMs = options.batchIntervalMs ?? PUSH_BATCH_INTERVAL_MS;
+    this.maxPushBatchBytes = options.maxPushBatchBytes ?? MAX_PUSH_BATCH_BYTES;
+    this.maxBatchLines = options.maxBatchLines ?? LOG_BATCH_MAX_LINES;
+    this.maxRingLines = options.maxRingLines ?? LOG_RING_MAX_LINES;
+    this.maxRingBytes = options.maxRingBytes ?? LOG_RING_MAX_BYTES;
+    this.maxActiveSessions = options.maxActiveSessions ?? MAX_ACTIVE_LOG_SESSIONS;
+  }
+  activeCount() {
+    let count = 0;
+    for (const session of this.sessions.values()) {
+      if (!session.done) count += 1;
+    }
+    return count;
+  }
+  /**
+   * Lists Pod & Container (`app` / `init` / `ephemeral`) log targets for a Pod or a
+   * workload/Service controller (`Job`, `Deployment`, `StatefulSet`, `DaemonSet`, `Service`).
+   */
+  async listLogTargets(snapshot, params, signal) {
+    const activeNs = params.resource.namespace ?? snapshot.activeNamespace ?? snapshot.contexts.get(params.context)?.namespace ?? "default";
+    const kind = (params.resource.kind ?? "").toLowerCase();
+    if (kind === "pod" || params.resource.plural === "pods") {
+      const target = buildResourceItemPath(params.resource, activeNs);
+      const resp = await this.transport.requestJson(
+        snapshot,
+        params.context,
+        { path: target.path, preferPartialMetadata: false, signal }
+      );
+      const opt = isRecord2(resp.data) ? buildPodLogOption(resp.data, activeNs) : null;
+      return { pods: opt ? [opt] : [] };
+    }
+    let selector = params.resource.selector;
+    if (!selector) {
+      const target = buildResourceItemPath(params.resource, activeNs);
+      const ownerResp = await this.transport.requestJson(
+        snapshot,
+        params.context,
+        { path: target.path, preferPartialMetadata: false, signal }
+      );
+      const spec = isRecord2(ownerResp.data?.spec) ? ownerResp.data.spec : {};
+      const selResult = kind === "service" ? buildServiceLabelSelector(spec.selector) : buildControllerLabelSelector(spec.selector);
+      if (!selResult.valid) {
+        return { pods: [], warning: selResult.reason };
+      }
+      selector = selResult.selector;
+    }
+    const podsResp = await this.transport.requestJson(
+      snapshot,
+      params.context,
+      {
+        path: `/api/v1/namespaces/${encodeSeg(activeNs)}/pods`,
+        query: { labelSelector: selector },
+        preferPartialMetadata: false,
+        signal
+      }
+    );
+    const items = sortByName(
+      (podsResp.data.items ?? []).filter(isRecord2),
+      (p) => getMetadata(p).name ?? ""
+    );
+    const pods = items.map((p) => buildPodLogOption(p, activeNs)).filter((p) => p !== null);
+    return { pods };
+  }
+  async startLogs(snapshot, req, signal) {
+    if (!req.podName || !req.container) {
+      throw new K8sTransportError("INVALID_PARAMS", "podName and container are required to fetch logs.");
+    }
+    const ns = req.namespace || snapshot.activeNamespace || snapshot.contexts.get(req.context)?.namespace || "default";
+    if (this.sessions.size >= this.maxActiveSessions * 2) {
+      for (const [id, s] of this.sessions.entries()) {
+        if (s.done) {
+          this.sessions.delete(id);
+          if (this.sessions.size < this.maxActiveSessions * 2) break;
+        }
+      }
+    }
+    if (req.follow && this.activeCount() >= this.maxActiveSessions) {
+      throw new K8sTransportError(
+        "CONFLICT",
+        `Maximum of ${this.maxActiveSessions} concurrent live log streams reached. Stop an existing stream first.`
+      );
+    }
+    const query = {
+      container: req.container
+    };
+    if (typeof req.tailLines === "number" && Number.isFinite(req.tailLines) && req.tailLines > 0) {
+      query.tailLines = Math.min(1e4, Math.trunc(req.tailLines));
+    }
+    if (typeof req.sinceSeconds === "number" && Number.isFinite(req.sinceSeconds) && req.sinceSeconds > 0) {
+      query.sinceSeconds = Math.trunc(req.sinceSeconds);
+    }
+    if (req.timestamps) {
+      query.timestamps = true;
+    }
+    if (req.previous) {
+      query.previous = true;
+    }
+    if (req.follow) {
+      query.follow = true;
+    }
+    const handle = await this.transport.openStream(snapshot, req.context, {
+      path: `/api/v1/namespaces/${encodeSeg(ns)}/pods/${encodeSeg(req.podName)}/log`,
+      query,
+      accept: "text/plain, */*",
+      signal
+    });
+    const sessionId = `log-${randomUUID()}`;
+    const session = {
+      sessionId,
+      context: req.context,
+      identityEpoch: snapshot.identityEpoch,
+      namespace: ns,
+      podName: req.podName,
+      container: req.container,
+      follow: Boolean(req.follow),
+      handle,
+      secretValues: handle.secretValues,
+      ring: [],
+      ringBytes: 0,
+      oldestSeq: 0,
+      latestSeq: 0,
+      ringEvicted: false,
+      pending: [],
+      partialLine: "",
+      done: false,
+      truncated: false
+    };
+    this.sessions.set(sessionId, session);
+    if (!req.follow) {
+      await this.readSnapshotToCompletion(session, handle);
+      const initialLines = this.fitLinesToIpcBudget(
+        session.ring.map((r) => r.text),
+        MAX_RESPONSE_BYTES - 4096
+      );
+      const truncated = session.truncated || session.ringEvicted || initialLines.truncated;
+      return {
+        sessionId,
+        podName: req.podName,
+        namespace: ns,
+        container: req.container,
+        follow: false,
+        seq: session.latestSeq,
+        lines: initialLines.lines,
+        done: true,
+        truncated,
+        ...session.error ? { error: session.error } : {}
+      };
+    }
+    this.attachFollowStream(session, handle);
+    return {
+      sessionId,
+      podName: req.podName,
+      namespace: ns,
+      container: req.container,
+      follow: true,
+      seq: 0,
+      lines: [],
+      done: false,
+      truncated: false
+    };
+  }
+  catchupLogs(sessionId, afterSeq) {
+    const session = this.sessions.get(sessionId);
+    if (!session) {
+      throw new K8sTransportError("NOT_FOUND", `Log session "${sessionId}" was not found.`);
+    }
+    const safeAfter = Number.isFinite(afterSeq) && afterSeq >= 0 ? Math.trunc(afterSeq) : 0;
+    const missedOldest = session.ringEvicted && safeAfter < session.oldestSeq - 1;
+    const delta = session.ring.filter((entry) => entry.seq > safeAfter).map((entry) => entry.text);
+    const fitted = this.fitLinesToIpcBudget(delta, MAX_RESPONSE_BYTES - 4096);
+    return {
+      sessionId,
+      seq: session.latestSeq,
+      lines: fitted.lines,
+      done: session.done,
+      truncated: session.truncated || missedOldest || fitted.truncated,
+      ...session.error ? { error: session.error } : {}
+    };
+  }
+  stopLogs(sessionId) {
+    const session = this.sessions.get(sessionId);
+    if (!session) return false;
+    this.teardownSession(session, true);
+    return true;
+  }
+  stopAll() {
+    for (const session of this.sessions.values()) {
+      this.teardownSession(session, false);
+    }
+    this.sessions.clear();
+  }
+  teardownSession(session, keepRecord) {
+    if (session.flushTimer) {
+      clearTimeout(session.flushTimer);
+      session.flushTimer = void 0;
+    }
+    session.done = true;
+    session.pending.length = 0;
+    if (session.handle) {
+      try {
+        session.handle.close();
+      } catch {
+      }
+      session.handle = void 0;
+    }
+    if (!keepRecord) {
+      this.sessions.delete(session.sessionId);
+    }
+  }
+  pushLine(session, rawLine, queueForPush) {
+    let line = redactText(rawLine, session.secretValues);
+    const lineBytes = Buffer.byteLength(line, "utf8");
+    if (lineBytes > MAX_SINGLE_LINE_BYTES) {
+      line = `${Buffer.from(line, "utf8").subarray(0, MAX_SINGLE_LINE_BYTES).toString("utf8")}...[truncated]`;
+      session.truncated = true;
+    }
+    const finalBytes = Buffer.byteLength(line, "utf8");
+    session.latestSeq += 1;
+    const entry = { seq: session.latestSeq, text: line, bytes: finalBytes };
+    session.ring.push(entry);
+    session.ringBytes += finalBytes;
+    if (session.oldestSeq === 0) {
+      session.oldestSeq = entry.seq;
+    }
+    while (session.ring.length > this.maxRingLines || session.ringBytes > this.maxRingBytes && session.ring.length > 1) {
+      const removed = session.ring.shift();
+      if (!removed) break;
+      session.ringBytes -= removed.bytes;
+      session.ringEvicted = true;
+      session.truncated = true;
+      session.oldestSeq = session.ring[0]?.seq ?? session.latestSeq;
+    }
+    if (queueForPush) {
+      session.pending.push(entry);
+      this.scheduleFlush(session);
+    }
+  }
+  ingestChunk(session, chunk, queueForPush) {
+    const text = Buffer.isBuffer(chunk) ? chunk.toString("utf8") : chunk;
+    const combined = session.partialLine + text;
+    const parts = combined.split(/\r?\n/);
+    session.partialLine = parts.pop() ?? "";
+    for (const part of parts) {
+      this.pushLine(session, part, queueForPush);
+    }
+    if (Buffer.byteLength(session.partialLine, "utf8") > MAX_SINGLE_LINE_BYTES) {
+      this.pushLine(session, session.partialLine, queueForPush);
+      session.partialLine = "";
+    }
+  }
+  flushPartial(session, queueForPush) {
+    if (session.partialLine.length > 0) {
+      this.pushLine(session, session.partialLine, queueForPush);
+      session.partialLine = "";
+    }
+  }
+  readSnapshotToCompletion(session, handle) {
+    return new Promise((resolve) => {
+      const finish = () => {
+        this.flushPartial(session, false);
+        session.done = true;
+        handle.close();
+        session.handle = void 0;
+        resolve();
+      };
+      handle.stream.on("data", (chunk) => {
+        this.ingestChunk(session, chunk, false);
+      });
+      handle.stream.once("end", finish);
+      handle.stream.once("error", (err) => {
+        session.error = redactErrorMessage(err, session.secretValues);
+        finish();
+      });
+    });
+  }
+  attachFollowStream(session, handle) {
+    handle.stream.on("data", (chunk) => {
+      if (session.done) return;
+      this.ingestChunk(session, chunk, true);
+    });
+    handle.stream.once("end", () => {
+      if (session.done) return;
+      this.flushPartial(session, true);
+      session.done = true;
+      session.handle = void 0;
+      this.flushPendingNow(session, true);
+    });
+    handle.stream.once("error", (err) => {
+      if (session.done) return;
+      this.flushPartial(session, true);
+      session.error = redactErrorMessage(err, session.secretValues);
+      session.done = true;
+      handle.close();
+      session.handle = void 0;
+      this.flushPendingNow(session, true);
+    });
+  }
+  scheduleFlush(session) {
+    if (session.flushTimer) return;
+    session.flushTimer = setTimeout(() => {
+      session.flushTimer = void 0;
+      this.flushPendingNow(session, false);
+    }, this.batchIntervalMs);
+  }
+  flushPendingNow(session, forceTerminalEmit) {
+    if (session.flushTimer) {
+      clearTimeout(session.flushTimer);
+      session.flushTimer = void 0;
+    }
+    if (session.pending.length === 0) {
+      if (forceTerminalEmit) {
+        this.emitStream({
+          streamId: session.sessionId,
+          kind: "log",
+          seq: session.latestSeq,
+          lines: [],
+          done: session.done,
+          truncated: session.truncated || session.ringEvicted,
+          ...session.error ? { error: session.error } : {},
+          identityEpoch: session.identityEpoch
+        });
+      }
+      return;
+    }
+    const batchLines = [];
+    let batchSeq = session.latestSeq;
+    const maxPayloadBytes = Math.max(4096, this.maxPushBatchBytes - 1024);
+    let accumulatedBytes = 0;
+    while (session.pending.length > 0 && batchLines.length < this.maxBatchLines) {
+      const next = session.pending[0];
+      const encodedLen = Buffer.byteLength(JSON.stringify(next.text), "utf8") + 2;
+      if (batchLines.length > 0 && accumulatedBytes + encodedLen > maxPayloadBytes) {
+        break;
+      }
+      session.pending.shift();
+      batchLines.push(next.text);
+      batchSeq = next.seq;
+      accumulatedBytes += encodedLen;
+    }
+    const hasMorePending = session.pending.length > 0;
+    const payload = {
+      streamId: session.sessionId,
+      kind: "log",
+      seq: batchSeq,
+      lines: batchLines,
+      done: session.done && !hasMorePending,
+      truncated: session.truncated || session.ringEvicted,
+      ...session.error && !hasMorePending ? { error: session.error } : {},
+      identityEpoch: session.identityEpoch
+    };
+    this.emitStream(payload);
+    if (hasMorePending) {
+      this.scheduleFlush(session);
+    }
+  }
+  fitLinesToIpcBudget(lines, maxBytes) {
+    const out = [];
+    let bytes = 0;
+    let truncated = false;
+    for (let i = lines.length - 1; i >= 0; i -= 1) {
+      const line = lines[i];
+      const cost = Buffer.byteLength(JSON.stringify(line), "utf8") + 2;
+      if (bytes + cost > maxBytes) {
+        truncated = true;
+        break;
+      }
+      out.push(line);
+      bytes += cost;
+    }
+    out.reverse();
+    return { lines: out, truncated };
+  }
+};
+
+// src/shared/tree-types.ts
+var EXPLORER_GROUP_SPECS = Object.freeze([
+  { key: "namespaces", label: "Namespaces", icon: "namespace" },
+  { key: "nodes", label: "Nodes", icon: "node" },
+  { key: "workloads", label: "Workloads", icon: "workload" },
+  { key: "network", label: "Network", icon: "network" },
+  { key: "storage", label: "Storage", icon: "storage" },
+  { key: "configuration", label: "Configuration", icon: "config" },
+  { key: "custom-resources", label: "Custom Resources", icon: "crd" },
+  { key: "helm-releases", label: "Helm Releases", icon: "helm" }
+]);
+
 // src/worker/k8s/crd-service.ts
 function parseCrdNameParts(crdName) {
   const dotIdx = crdName.indexOf(".");
@@ -9110,7 +11351,7 @@ CRD: ${entry.crdName}`,
         resourceVersion: entry.resourceVersion,
         creationTimestamp: entry.creationTimestamp
       },
-      actions: ["refresh-branch", "copy-name", "show-info"]
+      actions: ["refresh-branch", "load", "get", "describe", "add-watch", "explain", "copy-name", "show-info"]
     };
   });
   return {
@@ -9290,7 +11531,7 @@ ${itemNs ? `${itemNs}/${name}` : name}`,
         creationTimestamp: meta.creationTimestamp,
         namespaced: isNamespaced
       },
-      actions: ["copy-name", "show-info"]
+      actions: ["load", "get", "describe", "show-events", "add-watch", "explain", "copy-name", "show-info"]
     };
   }).filter((n) => n !== null);
   const nextContinue = list.metadata?.continue;
@@ -9343,7 +11584,7 @@ ${itemNs ? `${itemNs}/${name}` : name}`,
 import { gunzipSync } from "node:zlib";
 var MAX_HELM_INFLATED_BYTES = 2 * 1024 * 1024;
 var MAX_HELM_ENCODED_BYTES = 2 * 1024 * 1024;
-function isRecord3(value) {
+function isRecord4(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function isGzipMagic(buf) {
@@ -9373,9 +11614,9 @@ function formatRelativeTime(isoTimestamp, nowMs = Date.now()) {
   return `${diffMo}mo ago`;
 }
 function decodeHelmReleaseSecret(secretObj, maxInflatedBytes = MAX_HELM_INFLATED_BYTES) {
-  if (!isRecord3(secretObj)) return null;
-  const meta = isRecord3(secretObj.metadata) ? secretObj.metadata : void 0;
-  const labels = meta && isRecord3(meta.labels) ? meta.labels : void 0;
+  if (!isRecord4(secretObj)) return null;
+  const meta = isRecord4(secretObj.metadata) ? secretObj.metadata : void 0;
+  const labels = meta && isRecord4(meta.labels) ? meta.labels : void 0;
   const secretName = typeof meta?.name === "string" ? meta.name : "";
   const namespace = typeof meta?.namespace === "string" ? meta.namespace : "default";
   const owner = typeof labels?.owner === "string" ? labels.owner : "";
@@ -9383,7 +11624,7 @@ function decodeHelmReleaseSecret(secretObj, maxInflatedBytes = MAX_HELM_INFLATED
   if (owner !== "helm" && secretType !== "helm.sh/release.v1") {
     return null;
   }
-  const data = isRecord3(secretObj.data) ? secretObj.data : void 0;
+  const data = isRecord4(secretObj.data) ? secretObj.data : void 0;
   const encodedRelease = typeof data?.release === "string" ? data.release.trim() : "";
   if (!encodedRelease || Buffer.byteLength(encodedRelease, "utf8") > MAX_HELM_ENCODED_BYTES) {
     return null;
@@ -9418,16 +11659,16 @@ function decodeHelmReleaseSecret(secretObj, maxInflatedBytes = MAX_HELM_INFLATED
   } catch {
     return null;
   }
-  if (!isRecord3(parsed)) return null;
+  if (!isRecord4(parsed)) return null;
   const releaseName = typeof parsed.name === "string" && parsed.name.trim() || typeof labels?.name === "string" && labels.name.trim() || "";
   if (!releaseName) return null;
   const rawRevision = typeof parsed.version === "number" ? parsed.version : typeof labels?.version === "string" ? Number(labels.version) : NaN;
   if (!Number.isInteger(rawRevision) || rawRevision < 1) {
     return null;
   }
-  const info = isRecord3(parsed.info) ? parsed.info : void 0;
-  const chartObj = isRecord3(parsed.chart) ? parsed.chart : void 0;
-  const chartMeta = chartObj && isRecord3(chartObj.metadata) ? chartObj.metadata : void 0;
+  const info = isRecord4(parsed.info) ? parsed.info : void 0;
+  const chartObj = isRecord4(parsed.chart) ? parsed.chart : void 0;
+  const chartMeta = chartObj && isRecord4(chartObj.metadata) ? chartObj.metadata : void 0;
   const status = typeof info?.status === "string" && info.status.trim() || typeof labels?.status === "string" && labels.status.trim() || "unknown";
   const chartName = typeof chartMeta?.name === "string" ? chartMeta.name : void 0;
   const chartVersion = typeof chartMeta?.version === "string" ? chartMeta.version : void 0;
@@ -9473,134 +11714,6 @@ function groupHelmReleaseSecrets(secretItems, maxInflatedBytes = MAX_HELM_INFLAT
   }
   groups.sort((a, b) => a.release.localeCompare(b.release));
   return groups;
-}
-
-// src/worker/k8s/selectors.ts
-var LABEL_PREFIX_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
-var LABEL_NAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$/;
-var LABEL_VALUE_RE = /^(?:[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?)?$/;
-function isRecord4(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function isValidLabelKey(key) {
-  if (!key || key.length > 317) return false;
-  const slashIdx = key.indexOf("/");
-  if (slashIdx === -1) {
-    return key.length <= 63 && LABEL_NAME_RE.test(key);
-  }
-  const prefix = key.slice(0, slashIdx);
-  const name = key.slice(slashIdx + 1);
-  if (!prefix || prefix.length > 253 || !name || name.length > 63 || name.includes("/")) {
-    return false;
-  }
-  return LABEL_PREFIX_RE.test(prefix) && LABEL_NAME_RE.test(name);
-}
-function isValidLabelValue(value) {
-  return value.length <= 63 && LABEL_VALUE_RE.test(value);
-}
-function buildControllerLabelSelector(rawSelector) {
-  if (!isRecord4(rawSelector)) {
-    return { valid: false, reason: "Selector is missing or not an object." };
-  }
-  const clauses = [];
-  if (rawSelector.matchLabels !== void 0) {
-    if (!isRecord4(rawSelector.matchLabels)) {
-      return { valid: false, reason: "selector.matchLabels must be a key-value map." };
-    }
-    const entries = Object.entries(rawSelector.matchLabels).sort(([a], [b]) => a.localeCompare(b));
-    for (const [key, val] of entries) {
-      if (typeof val !== "string") {
-        return { valid: false, reason: `Label value for "${key}" must be a string.` };
-      }
-      if (!isValidLabelKey(key)) {
-        return { valid: false, reason: `Invalid label key "${key}".` };
-      }
-      if (!isValidLabelValue(val)) {
-        return { valid: false, reason: `Invalid label value for "${key}".` };
-      }
-      clauses.push(`${key}=${val}`);
-    }
-  }
-  if (rawSelector.matchExpressions !== void 0) {
-    if (!Array.isArray(rawSelector.matchExpressions)) {
-      return { valid: false, reason: "selector.matchExpressions must be an array." };
-    }
-    for (const expr of rawSelector.matchExpressions) {
-      if (!isRecord4(expr)) {
-        return { valid: false, reason: "matchExpressions entry must be an object." };
-      }
-      const key = typeof expr.key === "string" ? expr.key : "";
-      const operator = typeof expr.operator === "string" ? expr.operator : "";
-      if (!isValidLabelKey(key)) {
-        return { valid: false, reason: `Invalid matchExpression label key "${key}".` };
-      }
-      if (operator === "Exists") {
-        if (Array.isArray(expr.values) && expr.values.length > 0) {
-          return { valid: false, reason: `Operator "Exists" for "${key}" must not specify values.` };
-        }
-        clauses.push(key);
-      } else if (operator === "DoesNotExist") {
-        if (Array.isArray(expr.values) && expr.values.length > 0) {
-          return {
-            valid: false,
-            reason: `Operator "DoesNotExist" for "${key}" must not specify values.`
-          };
-        }
-        clauses.push(`!${key}`);
-      } else if (operator === "In" || operator === "NotIn") {
-        if (!Array.isArray(expr.values) || expr.values.length === 0) {
-          return {
-            valid: false,
-            reason: `Operator "${operator}" for "${key}" requires non-empty values.`
-          };
-        }
-        const validatedValues = [];
-        for (const item of expr.values) {
-          if (typeof item !== "string" || !isValidLabelValue(item)) {
-            return {
-              valid: false,
-              reason: `Invalid matchExpression value for "${key}".`
-            };
-          }
-          validatedValues.push(item);
-        }
-        const opToken = operator === "In" ? "in" : "notin";
-        clauses.push(`${key} ${opToken} (${validatedValues.join(",")})`);
-      } else {
-        return { valid: false, reason: `Unsupported matchExpression operator "${operator}".` };
-      }
-    }
-  }
-  if (clauses.length === 0) {
-    return { valid: false, reason: "Selector is empty and would match all Pods." };
-  }
-  return { valid: true, selector: clauses.join(",") };
-}
-function buildServiceLabelSelector(rawSelector) {
-  if (!isRecord4(rawSelector)) {
-    return { valid: false, reason: "Service has no selector." };
-  }
-  const entries = Object.entries(rawSelector).sort(([a], [b]) => a.localeCompare(b));
-  if (entries.length === 0) {
-    return { valid: false, reason: "Service selector is empty." };
-  }
-  const clauses = [];
-  for (const [key, val] of entries) {
-    if (typeof val !== "string") {
-      return { valid: false, reason: `Service selector value for "${key}" must be a string.` };
-    }
-    if (!isValidLabelKey(key)) {
-      return { valid: false, reason: `Invalid Service selector key "${key}".` };
-    }
-    if (!isValidLabelValue(val)) {
-      return { valid: false, reason: `Invalid Service selector value for "${key}".` };
-    }
-    clauses.push(`${key}=${val}`);
-  }
-  return { valid: true, selector: clauses.join(",") };
-}
-function formatNodeFieldSelector(nodeName) {
-  return `spec.nodeName=${nodeName}`;
 }
 
 // src/worker/k8s/tree-service.ts
@@ -9767,13 +11880,14 @@ Namespace: ${effectiveNs}`,
         context: ctx.name,
         namespace: effectiveNs,
         resource: { kind: "Context", name: ctx.name, namespace: effectiveNs },
-        actions: isCurrent ? ["refresh-branch", "copy-name", "show-info"] : ["copy-name", "show-info"],
+        actions: isCurrent ? ["refresh-branch", "cluster-info", "show-events", "follow-events", "explain", "copy-name", "show-info"] : ["copy-name", "show-info"],
         children: isCurrent ? this.buildGroupNodes(ctx.name, effectiveNs) : void 0
       });
     }
     return nodes;
   }
   buildGroupNodes(contextName, namespace) {
+    const watchableGroups = /* @__PURE__ */ new Set(["namespaces", "nodes", "custom-resources"]);
     return EXPLORER_GROUP_SPECS.map((spec) => ({
       id: `${contextName}:group:${spec.key}`,
       kind: "group",
@@ -9785,7 +11899,7 @@ Namespace: ${effectiveNs}`,
       context: contextName,
       namespace,
       resource: { groupKey: spec.key, name: spec.label },
-      actions: ["refresh-branch", "show-info"]
+      actions: watchableGroups.has(spec.key) ? ["refresh-branch", "get", "add-watch", "show-info"] : ["refresh-branch", "show-info"]
     }));
   }
   getNodeInfo(snapshot, req) {
@@ -9897,7 +12011,7 @@ Namespace: ${effectiveNs}`,
       context: contextName,
       namespace,
       resource: { subgroupKey: sub.key, name: sub.label },
-      actions: ["refresh-branch", "show-info"]
+      actions: ["refresh-branch", "get", "add-watch", "show-info"]
     }));
   }
   async resolveGroup(snapshot, contextName, activeNs, groupKey, forceRefresh, signal) {
@@ -9984,7 +12098,7 @@ Namespace: ${effectiveNs}`,
           creationTimestamp: meta.creationTimestamp,
           namespaced: false
         },
-        actions: ["copy-name", "show-info"]
+        actions: ["load", "get", "describe", "show-events", "follow-events", "add-watch", "explain", "copy-name", "show-info"]
       };
     }).filter((n) => n !== null);
     return { nodes, listResourceVersion: list.metadata?.resourceVersion, fetchedAt: this.now() };
@@ -10026,7 +12140,7 @@ Namespace: ${effectiveNs}`,
           creationTimestamp: meta.creationTimestamp,
           namespaced: false
         },
-        actions: ["refresh-branch", "copy-name", "show-info"]
+        actions: ["refresh-branch", "load", "get", "describe", "show-events", "add-watch", "explain", "copy-name", "show-info"]
       };
     }).filter((n) => n !== null);
     return { nodes, listResourceVersion: list.metadata?.resourceVersion, fetchedAt: this.now() };
@@ -10042,7 +12156,8 @@ Namespace: ${effectiveNs}`,
       })).data
     );
     const items = sortByName(list.items ?? [], (item) => getMetadata(item).name ?? "");
-    const actions = cfg.expandable ? ["refresh-branch", "copy-name", "show-info"] : ["copy-name", "show-info"];
+    const supportsLogs = cfg.nodeKind === "statefulset" || cfg.nodeKind === "daemonset" || cfg.nodeKind === "job";
+    const actions = cfg.expandable ? supportsLogs ? ["refresh-branch", "load", "get", "describe", "logs", "show-events", "add-watch", "explain", "copy-name", "show-info"] : ["refresh-branch", "load", "get", "describe", "show-events", "add-watch", "explain", "copy-name", "show-info"] : ["load", "get", "describe", "show-events", "add-watch", "explain", "copy-name", "show-info"];
     const nodes = items.map((item) => {
       const meta = getMetadata(item);
       const name = meta.name;
@@ -10124,7 +12239,7 @@ Ready: ${depStatus.ready}/${depStatus.desired}`,
           selector: sel.valid ? sel.selector : void 0,
           selectorError: sel.valid ? void 0 : sel.reason
         },
-        actions: ["refresh-branch", "copy-name", "show-info"]
+        actions: ["refresh-branch", "load", "get", "describe", "logs", "show-events", "add-watch", "explain", "copy-name", "show-info"]
       };
     }).filter((n) => n !== null);
     return { nodes, listResourceVersion: list.metadata?.resourceVersion, fetchedAt: this.now() };
@@ -10183,7 +12298,7 @@ Ports: ${ports}` : ""}`,
           selector: sel.valid ? sel.selector : void 0,
           selectorError: sel.valid ? void 0 : sel.reason
         },
-        actions: ["refresh-branch", "copy-name", "show-info"]
+        actions: ["refresh-branch", "load", "get", "describe", "logs", "show-events", "add-watch", "explain", "copy-name", "show-info"]
       };
     }).filter((n) => n !== null);
     return { nodes, listResourceVersion: list.metadata?.resourceVersion, fetchedAt: this.now() };
@@ -10353,7 +12468,7 @@ Ports: ${ports}` : ""}`,
       context: contextName,
       namespace,
       resource: { kind: displayKind, name, namespace, key },
-      actions: ["copy-name", "show-info"]
+      actions: ["load-config-key", "copy-name", "show-info"]
     }));
     return { nodes, fetchedAt: this.now() };
   }
@@ -10447,12 +12562,630 @@ Updated: ${rev.updated}` : ""}`,
   }
 };
 
+// src/worker/k8s/watch-manager.ts
+import { randomUUID as randomUUID2 } from "node:crypto";
+var MAX_ACTIVE_WATCHES = 8;
+var DEFAULT_BASE_BACKOFF_MS = 500;
+var DEFAULT_MAX_BACKOFF_MS = 15e3;
+var DEFAULT_MAX_RECONNECT_ATTEMPTS = 6;
+var DEFAULT_NOTIFY_COOLDOWN_MS = 3e4;
+var MAX_WATCH_LINE_BYTES = 256 * 1024;
+var WatchStreamManager = class {
+  transport;
+  emitStream;
+  notifyWorkloadFailure;
+  isWatchEnabled;
+  isNotifyOnWorkloadFailure;
+  batchIntervalMs;
+  maxPushBatchBytes;
+  maxActiveWatches;
+  baseBackoffMs;
+  maxBackoffMs;
+  maxReconnectAttempts;
+  notifyCooldownMs;
+  now;
+  watches = /* @__PURE__ */ new Map();
+  notifiedAtByUid = /* @__PURE__ */ new Map();
+  constructor(options) {
+    this.transport = options.transport;
+    this.emitStream = options.emitStream;
+    this.notifyWorkloadFailure = options.notifyWorkloadFailure;
+    this.isWatchEnabled = options.isWatchEnabled ?? (() => true);
+    this.isNotifyOnWorkloadFailure = options.isNotifyOnWorkloadFailure ?? (() => false);
+    this.batchIntervalMs = options.batchIntervalMs ?? PUSH_BATCH_INTERVAL_MS;
+    this.maxPushBatchBytes = options.maxPushBatchBytes ?? MAX_PUSH_BATCH_BYTES;
+    this.maxActiveWatches = options.maxActiveWatches ?? MAX_ACTIVE_WATCHES;
+    this.baseBackoffMs = options.baseBackoffMs ?? DEFAULT_BASE_BACKOFF_MS;
+    this.maxBackoffMs = options.maxBackoffMs ?? DEFAULT_MAX_BACKOFF_MS;
+    this.maxReconnectAttempts = options.maxReconnectAttempts ?? DEFAULT_MAX_RECONNECT_ATTEMPTS;
+    this.notifyCooldownMs = options.notifyCooldownMs ?? DEFAULT_NOTIFY_COOLDOWN_MS;
+    this.now = options.now ?? (() => Date.now());
+  }
+  activeCount() {
+    let count = 0;
+    for (const w of this.watches.values()) {
+      if (!w.stopped) count += 1;
+    }
+    return count;
+  }
+  /**
+   * `Show Events` (`extension.vsKubernetesShowEvents`): lists namespace or object-scoped Events
+   * preserving counts, timestamps, ordering, and `listResourceVersion`.
+   */
+  async listEvents(snapshot, params, signal) {
+    const ns = params.namespace?.trim() || void 0;
+    const path4 = ns ? `/api/v1/namespaces/${encodeSeg(ns)}/events` : "/api/v1/events";
+    const query = {};
+    if (params.involvedObjectName) {
+      query.fieldSelector = `involvedObject.name=${params.involvedObjectName}`;
+    }
+    const resp = await this.transport.requestJson(snapshot, params.context, {
+      path: path4,
+      query,
+      preferPartialMetadata: false,
+      signal
+    });
+    let events = (resp.data.items ?? []).filter(isRecord2).map((item) => normalizeK8sEvent(item));
+    if (params.involvedObjectUid) {
+      events = events.filter(
+        (ev) => !ev.involvedUid || ev.involvedUid === params.involvedObjectUid
+      );
+    }
+    events = sortEventsDescending(events);
+    const result = {
+      context: params.context,
+      namespace: ns,
+      events,
+      listResourceVersion: resp.data.metadata?.resourceVersion,
+      expired: false,
+      fetchedAt: this.now()
+    };
+    return this.fitEventsToBudget(result);
+  }
+  /**
+   * `Follow Events` (`extension.vsKubernetesFollowEvents`): starts a live Watch stream on Events
+   * from a valid list `resourceVersion`.
+   */
+  async followEvents(snapshot, params, signal) {
+    const ns = params.namespace?.trim() || void 0;
+    const path4 = ns ? `/api/v1/namespaces/${encodeSeg(ns)}/events` : "/api/v1/events";
+    const targetKey = `${snapshot.identityEpoch}:${params.context}:events:${path4}`;
+    for (const existing of this.watches.values()) {
+      if (!existing.stopped && existing.targetKey === targetKey) {
+        return { watchId: existing.watchId, resourceVersion: existing.resourceVersion };
+      }
+    }
+    const watch = await this.addWatch(
+      snapshot,
+      {
+        context: params.context,
+        targetKind: "events",
+        label: ns ? `Events (${ns})` : "Events (Cluster)",
+        namespace: ns,
+        resource: { group: "", version: "v1", plural: "events", kind: "Event", namespaced: Boolean(ns), namespace: ns },
+        resourceVersion: params.resourceVersion
+      },
+      signal
+    );
+    return {
+      watchId: watch.watchId,
+      resourceVersion: watch.resourceVersion
+    };
+  }
+  /**
+   * `Add Watch` (`extension.vsKubernetesAddWatch`): starts a scoped branch, single-object,
+   * or events watch from a valid list `resourceVersion`.
+   */
+  async addWatch(snapshot, params, signal) {
+    if (!this.isWatchEnabled()) {
+      throw new K8sTransportError(
+        "FORBIDDEN",
+        "Live Watch streams are disabled in plugin settings (enableWatchStream = false)."
+      );
+    }
+    if (this.activeCount() >= this.maxActiveWatches) {
+      throw new K8sTransportError(
+        "CONFLICT",
+        `Maximum of ${this.maxActiveWatches} active watches reached. Delete an existing watch first.`
+      );
+    }
+    let watchPath;
+    let fieldSelector;
+    let resolvedNs = params.namespace;
+    if (params.targetKind === "events") {
+      watchPath = params.namespace ? `/api/v1/namespaces/${encodeSeg(params.namespace)}/events` : "/api/v1/events";
+    } else {
+      const activeNs = params.namespace ?? params.resource?.namespace ?? snapshot.activeNamespace ?? snapshot.contexts.get(params.context)?.namespace ?? "default";
+      const target = buildListPathForTarget({
+        resource: params.resource,
+        nodeKind: params.nodeKind,
+        namespace: activeNs
+      });
+      watchPath = target.path;
+      fieldSelector = params.targetKind === "object" ? target.fieldSelector : void 0;
+      resolvedNs = target.namespace;
+    }
+    const targetKey = `${snapshot.identityEpoch}:${params.context}:${params.targetKind}:${watchPath}:${fieldSelector ?? ""}`;
+    for (const existing of this.watches.values()) {
+      if (!existing.stopped && existing.targetKey === targetKey) {
+        throw new K8sTransportError(
+          "CONFLICT",
+          `A watch for "${params.label}" is already active.`
+        );
+      }
+    }
+    let startRv = params.resourceVersion?.trim() || void 0;
+    if (!startRv) {
+      startRv = await this.fetchInitialResourceVersion(
+        snapshot,
+        params.context,
+        watchPath,
+        fieldSelector,
+        signal
+      );
+    }
+    const watchId = `watch-${randomUUID2()}`;
+    const record = {
+      watchId,
+      targetKey,
+      snapshot,
+      context: params.context,
+      targetKind: params.targetKind,
+      label: params.label,
+      namespace: resolvedNs,
+      path: watchPath,
+      fieldSelector,
+      resource: params.resource,
+      resourceVersion: startRv,
+      status: "active",
+      eventCount: 0,
+      startedAt: this.now(),
+      seq: 0,
+      pending: [],
+      pendingExpired: false,
+      partialLine: "",
+      reconnectAttempts: 0,
+      stopped: false,
+      lastToneByUid: /* @__PURE__ */ new Map()
+    };
+    this.watches.set(watchId, record);
+    try {
+      await this.connectWatchStream(record, signal);
+    } catch (err) {
+      this.watches.delete(watchId);
+      throw err;
+    }
+    return this.toDto(record);
+  }
+  deleteWatch(watchId) {
+    const record = this.watches.get(watchId);
+    if (!record) return false;
+    this.teardownWatch(record, true);
+    this.watches.delete(watchId);
+    return true;
+  }
+  listWatches(context) {
+    const out = [];
+    for (const record of this.watches.values()) {
+      if (context && record.context !== context) continue;
+      out.push(this.toDto(record));
+    }
+    return out.sort((a, b) => a.startedAt - b.startedAt);
+  }
+  stopAll() {
+    for (const record of this.watches.values()) {
+      this.teardownWatch(record, false);
+    }
+    this.watches.clear();
+    this.notifiedAtByUid.clear();
+  }
+  toDto(record) {
+    return {
+      watchId: record.watchId,
+      context: record.context,
+      targetKind: record.targetKind,
+      label: record.label,
+      namespace: record.namespace,
+      path: record.path,
+      resource: record.resource,
+      resourceVersion: record.resourceVersion,
+      status: record.status,
+      eventCount: record.eventCount,
+      lastEventAt: record.lastEventAt,
+      lastError: record.lastError,
+      startedAt: record.startedAt
+    };
+  }
+  async fetchInitialResourceVersion(snapshot, contextName, path4, fieldSelector, signal) {
+    const resp = await this.transport.requestJson(snapshot, contextName, {
+      path: path4,
+      query: {
+        ...fieldSelector ? { fieldSelector } : {},
+        limit: 1
+      },
+      preferPartialMetadata: false,
+      signal
+    });
+    return resp.data.metadata?.resourceVersion;
+  }
+  async connectWatchStream(record, signal) {
+    if (record.stopped) return;
+    const query = {
+      watch: true,
+      allowWatchBookmarks: true,
+      ...record.resourceVersion ? { resourceVersion: record.resourceVersion } : {},
+      ...record.fieldSelector ? { fieldSelector: record.fieldSelector } : {}
+    };
+    const handle = await this.transport.openStream(record.snapshot, record.context, {
+      path: record.path,
+      query,
+      accept: "application/json",
+      signal
+    });
+    if (record.stopped) {
+      handle.close();
+      return;
+    }
+    record.handle = handle;
+    record.status = "active";
+    record.lastError = void 0;
+    record.reconnectAttempts = 0;
+    record.partialLine = "";
+    handle.stream.on("data", (chunk) => {
+      if (record.stopped) return;
+      this.ingestWatchChunk(record, chunk);
+    });
+    handle.stream.once("end", () => {
+      if (record.stopped) return;
+      if (record.partialLine.trim().length > 0) {
+        this.processWatchLine(record, record.partialLine);
+        record.partialLine = "";
+      }
+      record.handle = void 0;
+      if (!record.stopped && !record.reconnectTimer) {
+        this.scheduleReconnect(record, false);
+      }
+    });
+    handle.stream.once("error", (err) => {
+      if (record.stopped) return;
+      record.lastError = redactErrorMessage(err, handle.secretValues);
+      handle.close();
+      record.handle = void 0;
+      if (!record.stopped && !record.reconnectTimer) {
+        this.scheduleReconnect(record, false);
+      }
+    });
+  }
+  ingestWatchChunk(record, chunk) {
+    const text = Buffer.isBuffer(chunk) ? chunk.toString("utf8") : chunk;
+    const combined = record.partialLine + text;
+    const lines = combined.split(/\r?\n/);
+    record.partialLine = lines.pop() ?? "";
+    if (Buffer.byteLength(record.partialLine, "utf8") > MAX_WATCH_LINE_BYTES) {
+      record.partialLine = "";
+    }
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      this.processWatchLine(record, line);
+    }
+  }
+  processWatchLine(record, line) {
+    let parsed;
+    try {
+      parsed = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (!isRecord2(parsed)) return;
+    const frameType = typeof parsed.type === "string" ? parsed.type : "";
+    const rawObj = isRecord2(parsed.object) ? parsed.object : void 0;
+    if (frameType === "ERROR") {
+      const code = rawObj && typeof rawObj.code === "number" ? rawObj.code : 0;
+      const reason = rawObj && typeof rawObj.reason === "string" ? rawObj.reason : "";
+      const message = rawObj && typeof rawObj.message === "string" ? redactText(rawObj.message) : "Watch stream error";
+      if (code === 410 || reason === "Expired") {
+        record.status = "expired";
+        record.lastError = message;
+        record.pendingExpired = true;
+        this.queueDelta(record, {
+          type: "RESYNC",
+          summary: "Watch resourceVersion expired (410 Gone); resyncing...",
+          timestamp: this.now()
+        });
+        record.handle?.close();
+        record.handle = void 0;
+        this.scheduleReconnect(record, true);
+        return;
+      }
+      record.lastError = message;
+      this.queueDelta(record, {
+        type: "ERROR",
+        summary: message,
+        timestamp: this.now()
+      });
+      return;
+    }
+    if (!rawObj) return;
+    const safeObj = sanitizeKubernetesObject(rawObj);
+    const meta = getMetadata(safeObj);
+    if (meta.resourceVersion) {
+      record.resourceVersion = meta.resourceVersion;
+    }
+    if (frameType === "BOOKMARK") {
+      return;
+    }
+    if (frameType !== "ADDED" && frameType !== "MODIFIED" && frameType !== "DELETED") {
+      return;
+    }
+    const nowMs = this.now();
+    record.eventCount += 1;
+    record.lastEventAt = nowMs;
+    if (record.targetKind === "events") {
+      const ev = normalizeK8sEvent(safeObj);
+      this.queueDelta(record, {
+        type: frameType,
+        name: ev.name,
+        namespace: ev.namespace,
+        kind: "Event",
+        uid: ev.uid,
+        resourceVersion: ev.resourceVersion,
+        status: ev.type,
+        summary: `${ev.reason}: ${ev.message}`,
+        timestamp: nowMs,
+        event: ev
+      });
+      return;
+    }
+    const kind = typeof safeObj.kind === "string" && safeObj.kind ? safeObj.kind : record.resource?.kind ?? "Resource";
+    let derivedStatus;
+    let derivedTone;
+    if (kind === "Pod") {
+      const podInfo = derivePodStatus(safeObj);
+      derivedStatus = `${podInfo.status} (${podInfo.readyCount}/${podInfo.totalCount})`;
+      derivedTone = podInfo.tone;
+      this.maybeNotifyFailure(record, {
+        uid: meta.uid ?? `${meta.namespace ?? ""}/${meta.name ?? ""}`,
+        kind,
+        name: meta.name ?? "",
+        namespace: meta.namespace,
+        tone: podInfo.tone,
+        status: podInfo.status
+      });
+    } else if (kind === "Deployment") {
+      const depInfo = deriveDeploymentStatus(safeObj);
+      derivedStatus = depInfo.description;
+      derivedTone = depInfo.tone;
+      this.maybeNotifyFailure(record, {
+        uid: meta.uid ?? `${meta.namespace ?? ""}/${meta.name ?? ""}`,
+        kind,
+        name: meta.name ?? "",
+        namespace: meta.namespace,
+        tone: depInfo.tone,
+        status: depInfo.tone === "error" ? "ReplicaFailure" : depInfo.description
+      });
+    }
+    this.queueDelta(record, {
+      type: frameType,
+      name: meta.name,
+      namespace: meta.namespace ?? record.namespace,
+      kind,
+      uid: meta.uid,
+      resourceVersion: meta.resourceVersion,
+      status: derivedStatus ?? derivedTone,
+      summary: derivedStatus ? `${frameType} ${kind}/${meta.name ?? ""} (${derivedStatus})` : `${frameType} ${kind}/${meta.name ?? ""}`,
+      timestamp: nowMs
+    });
+  }
+  maybeNotifyFailure(record, info) {
+    const prevTone = record.lastToneByUid.get(info.uid);
+    record.lastToneByUid.set(info.uid, info.tone);
+    if (!this.notifyWorkloadFailure || !this.isNotifyOnWorkloadFailure()) {
+      return;
+    }
+    if (info.tone !== "error") {
+      return;
+    }
+    if (prevTone === "error") {
+      return;
+    }
+    const nowMs = this.now();
+    const lastNotified = this.notifiedAtByUid.get(info.uid);
+    if (lastNotified !== void 0 && nowMs - lastNotified < this.notifyCooldownMs) {
+      return;
+    }
+    this.notifiedAtByUid.set(info.uid, nowMs);
+    const targetLabel = info.namespace ? `${info.namespace}/${info.name}` : info.name;
+    this.notifyWorkloadFailure({
+      title: `Kubernetes ${info.kind} Failure`,
+      body: `${targetLabel} entered ${info.status}`,
+      uid: info.uid,
+      kind: info.kind,
+      name: info.name,
+      namespace: info.namespace,
+      status: info.status
+    });
+  }
+  scheduleReconnect(record, forceResync) {
+    if (record.stopped || record.reconnectTimer) return;
+    record.reconnectAttempts += 1;
+    if (record.reconnectAttempts > this.maxReconnectAttempts) {
+      record.status = "error";
+      record.lastError = record.lastError ?? `Watch stopped after ${this.maxReconnectAttempts} reconnect attempts.`;
+      this.flushNow(record, true);
+      return;
+    }
+    record.status = forceResync ? "resyncing" : "reconnecting";
+    const delayMs = forceResync ? Math.min(this.baseBackoffMs, this.maxBackoffMs) : Math.min(
+      this.maxBackoffMs,
+      this.baseBackoffMs * Math.pow(2, Math.max(0, record.reconnectAttempts - 1))
+    );
+    record.reconnectTimer = setTimeout(() => {
+      record.reconnectTimer = void 0;
+      void this.performReconnect(record, forceResync);
+    }, delayMs);
+  }
+  async performReconnect(record, forceResync) {
+    if (record.stopped) return;
+    try {
+      if (forceResync || !record.resourceVersion) {
+        const freshRv = await this.fetchInitialResourceVersion(
+          record.snapshot,
+          record.context,
+          record.path,
+          record.fieldSelector
+        );
+        if (record.stopped) return;
+        record.resourceVersion = freshRv;
+      }
+      await this.connectWatchStream(record);
+      if (!record.stopped) {
+        this.emitStatusOnly(record);
+      }
+    } catch (err) {
+      if (record.stopped) return;
+      const isGone = err instanceof K8sTransportError && err.statusCode === 410;
+      record.lastError = redactErrorMessage(err);
+      if (isGone) {
+        record.resourceVersion = void 0;
+        record.pendingExpired = true;
+      }
+      this.scheduleReconnect(record, isGone);
+    }
+  }
+  queueDelta(record, delta) {
+    record.pending.push(delta);
+    if (!record.flushTimer) {
+      record.flushTimer = setTimeout(() => {
+        record.flushTimer = void 0;
+        this.flushNow(record, false);
+      }, this.batchIntervalMs);
+    }
+  }
+  emitStatusOnly(record) {
+    record.seq += 1;
+    this.emitStream({
+      streamId: record.watchId,
+      kind: record.targetKind === "events" ? "events" : "watch",
+      seq: record.seq,
+      items: [],
+      status: record.status,
+      resourceVersion: record.resourceVersion,
+      expired: record.pendingExpired || void 0,
+      done: record.stopped || record.status === "error",
+      ...record.lastError ? { error: record.lastError } : {},
+      identityEpoch: record.snapshot.identityEpoch
+    });
+    record.pendingExpired = false;
+  }
+  flushNow(record, forceEmit) {
+    if (record.flushTimer) {
+      clearTimeout(record.flushTimer);
+      record.flushTimer = void 0;
+    }
+    if (record.pending.length === 0) {
+      if (forceEmit) {
+        this.emitStatusOnly(record);
+      }
+      return;
+    }
+    const batch = [];
+    const maxBytes = Math.max(4096, this.maxPushBatchBytes - 1024);
+    let accumulated = 0;
+    while (record.pending.length > 0 && batch.length < 200) {
+      const next = record.pending[0];
+      const cost = Buffer.byteLength(JSON.stringify(next), "utf8") + 2;
+      if (batch.length > 0 && accumulated + cost > maxBytes) {
+        break;
+      }
+      record.pending.shift();
+      batch.push(next);
+      accumulated += cost;
+    }
+    record.seq += 1;
+    const hasMore = record.pending.length > 0;
+    const expired = record.pendingExpired;
+    record.pendingExpired = false;
+    this.emitStream({
+      streamId: record.watchId,
+      kind: record.targetKind === "events" ? "events" : "watch",
+      seq: record.seq,
+      items: batch,
+      status: record.status,
+      resourceVersion: record.resourceVersion,
+      ...expired ? { expired: true } : {},
+      done: (record.stopped || record.status === "error") && !hasMore,
+      ...record.lastError && record.status === "error" ? { error: record.lastError } : {},
+      identityEpoch: record.snapshot.identityEpoch
+    });
+    if (hasMore && !record.stopped) {
+      record.flushTimer = setTimeout(() => {
+        record.flushTimer = void 0;
+        this.flushNow(record, false);
+      }, this.batchIntervalMs);
+    }
+  }
+  teardownWatch(record, emitStopped) {
+    record.stopped = true;
+    record.status = "stopped";
+    if (record.flushTimer) {
+      clearTimeout(record.flushTimer);
+      record.flushTimer = void 0;
+    }
+    if (record.reconnectTimer) {
+      clearTimeout(record.reconnectTimer);
+      record.reconnectTimer = void 0;
+    }
+    record.pending.length = 0;
+    if (record.handle) {
+      try {
+        record.handle.close();
+      } catch {
+      }
+      record.handle = void 0;
+    }
+    if (emitStopped) {
+      this.emitStatusOnly(record);
+    }
+  }
+  fitEventsToBudget(response) {
+    const measure = (candidate) => Buffer.byteLength(JSON.stringify(candidate), "utf8");
+    if (measure(response) <= MAX_RESPONSE_BYTES) {
+      return response;
+    }
+    const warning = `Events truncated to stay within the ${Math.floor(MAX_RESPONSE_BYTES / 1024)} KiB Orca IPC response budget.`;
+    let low = 0;
+    let high = response.events.length;
+    let best = 0;
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      const candidate = {
+        ...response,
+        events: response.events.slice(0, mid),
+        truncated: true,
+        warning
+      };
+      if (measure(candidate) <= MAX_RESPONSE_BYTES) {
+        best = mid;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return {
+      ...response,
+      events: response.events.slice(0, best),
+      truncated: true,
+      warning
+    };
+  }
+};
+
 // src/worker/kubeconfig/loader.ts
-var import_yaml = __toESM(require_dist(), 1);
+var import_yaml2 = __toESM(require_dist(), 1);
 import { createHmac, randomBytes } from "node:crypto";
 import { readFile as readFile2, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import path2 from "node:path";
+import path3 from "node:path";
 function isRecord5(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -10466,11 +13199,11 @@ function expandHomePath(rawPath, homeDir) {
     return homeDir;
   }
   if (rawPath.startsWith("~/") || rawPath.startsWith("~\\")) {
-    return path2.join(homeDir, rawPath.slice(2));
+    return path3.join(homeDir, rawPath.slice(2));
   }
   return rawPath;
 }
-function splitKubeconfigPaths(raw, homeDir = homedir(), delimiter = path2.delimiter) {
+function splitKubeconfigPaths(raw, homeDir = homedir(), delimiter = path3.delimiter) {
   if (!raw || typeof raw !== "string") {
     return [];
   }
@@ -10479,7 +13212,7 @@ function splitKubeconfigPaths(raw, homeDir = homedir(), delimiter = path2.delimi
   for (const part of raw.split(delimiter)) {
     const trimmed = part.trim();
     if (!trimmed) continue;
-    const expanded = path2.resolve(expandHomePath(trimmed, homeDir));
+    const expanded = path3.resolve(expandHomePath(trimmed, homeDir));
     if (!seen.has(expanded)) {
       seen.add(expanded);
       out.push(expanded);
@@ -10579,7 +13312,7 @@ var KubeconfigLoader = class {
   async discover(options = {}) {
     const env = options.env ?? process.env;
     const homeDir = options.homeDir ?? homedir();
-    const delimiter = options.delimiter ?? path2.delimiter;
+    const delimiter = options.delimiter ?? path3.delimiter;
     let discoveryMode;
     let candidatePaths;
     const settingsPathRaw = options.settingsKubeconfigPath?.trim() ?? "";
@@ -10592,7 +13325,7 @@ var KubeconfigLoader = class {
       candidatePaths = splitKubeconfigPaths(envKubeconfigRaw, homeDir, delimiter);
     } else {
       discoveryMode = "default";
-      candidatePaths = [path2.resolve(path2.join(homeDir, ".kube", "config"))];
+      candidatePaths = [path3.resolve(path3.join(homeDir, ".kube", "config"))];
     }
     const sources = [];
     const existingSources = [];
@@ -10648,7 +13381,7 @@ var KubeconfigLoader = class {
       }
       let parsed;
       try {
-        parsed = (0, import_yaml.parse)(rawContent);
+        parsed = (0, import_yaml2.parse)(rawContent);
       } catch (err) {
         warnings.push({
           code: "KUBECONFIG_PARSE_ERROR",
@@ -10665,7 +13398,7 @@ var KubeconfigLoader = class {
         });
         continue;
       }
-      const sourceDir = path2.dirname(filePath);
+      const sourceDir = path3.dirname(filePath);
       if (!currentContext) {
         const fileCurrent = asNonEmptyString(parsed["current-context"]);
         if (fileCurrent) {
@@ -10859,6 +13592,9 @@ async function reloadSnapshot(state) {
   if (prevEpoch && prevEpoch !== next.identityEpoch) {
     state.coordinator.clearAll();
     state.authResolver.clearCache();
+    state.inspectService.clearCache();
+    state.logManager.stopAll();
+    state.watchManager.stopAll();
   }
   return next;
 }
@@ -10992,7 +13728,7 @@ async function handleOperation(state, input, ctx) {
       epoch
     );
   }
-  const bypassEpochCheck = input.op === "clusters.listContexts" || input.op === "clusters.refresh" || input.op === "clusters.clearCache" || input.op === "clusters.selectContext";
+  const bypassEpochCheck = input.op === "clusters.listContexts" || input.op === "clusters.refresh" || input.op === "clusters.clearCache" || input.op === "clusters.selectContext" || input.op === "logs.stop" || input.op === "watch.delete" || input.op === "watch.list";
   if (!bypassEpochCheck && input.identityEpoch && input.identityEpoch !== epoch) {
     return errorResponse(
       "EXPIRED",
@@ -11118,7 +13854,239 @@ async function handleOperation(state, input, ctx) {
       case "clusters.clearCache": {
         const invalidated = state.coordinator.clearAll();
         state.authResolver.clearCache();
+        state.inspectService.clearCache();
         return okResponse({ invalidated }, state.snapshot.identityEpoch);
+      }
+      case "inspect.load": {
+        const context = typeof params.context === "string" && params.context || input.context || state.snapshot.activeContext || "";
+        const resource = params.resource && typeof params.resource === "object" ? params.resource : void 0;
+        if (!context || !resource) {
+          return errorResponse("INVALID_PARAMS", "inspect.load requires context and resource.", void 0, epoch);
+        }
+        const doc = await state.inspectService.loadResource(
+          state.snapshot,
+          {
+            context,
+            resource,
+            expectedUid: typeof params.expectedUid === "string" ? params.expectedUid : void 0,
+            format: params.format === "json" || params.format === "yaml" ? params.format : "yaml"
+          },
+          ctx?.signal
+        );
+        return okResponse(doc, state.snapshot.identityEpoch);
+      }
+      case "inspect.get": {
+        const context = typeof params.context === "string" && params.context || input.context || state.snapshot.activeContext || "";
+        if (!context) {
+          return errorResponse("INVALID_PARAMS", "inspect.get requires context.", void 0, epoch);
+        }
+        const summary = await state.inspectService.getResourceSummary(
+          state.snapshot,
+          {
+            context,
+            resource: params.resource && typeof params.resource === "object" ? params.resource : void 0,
+            nodeKind: typeof params.nodeKind === "string" ? params.nodeKind : void 0,
+            namespace: typeof params.namespace === "string" ? params.namespace : input.namespace
+          },
+          ctx?.signal
+        );
+        return okResponse(summary, state.snapshot.identityEpoch);
+      }
+      case "inspect.describe": {
+        const context = typeof params.context === "string" && params.context || input.context || state.snapshot.activeContext || "";
+        const resource = params.resource && typeof params.resource === "object" ? params.resource : void 0;
+        if (!context || !resource) {
+          return errorResponse("INVALID_PARAMS", "inspect.describe requires context and resource.", void 0, epoch);
+        }
+        const described = await state.inspectService.describeResource(
+          state.snapshot,
+          {
+            context,
+            resource,
+            useKubectl: params.useKubectl === true,
+            kubectlPath: state.settings.kubectlPath || void 0
+          },
+          ctx?.signal
+        );
+        return okResponse(described, state.snapshot.identityEpoch);
+      }
+      case "inspect.clusterInfo": {
+        const context = typeof params.context === "string" && params.context || input.context || state.snapshot.activeContext || "";
+        if (!context) {
+          return errorResponse("INVALID_PARAMS", "inspect.clusterInfo requires context.", void 0, epoch);
+        }
+        const info = await state.inspectService.getClusterInfo(state.snapshot, context, ctx?.signal);
+        return okResponse(info, state.snapshot.identityEpoch);
+      }
+      case "inspect.explain": {
+        const context = typeof params.context === "string" && params.context || input.context || state.snapshot.activeContext || "";
+        const fieldPath = typeof params.fieldPath === "string" ? params.fieldPath : "";
+        if (!context || !fieldPath.trim()) {
+          return errorResponse("INVALID_PARAMS", "inspect.explain requires context and fieldPath.", void 0, epoch);
+        }
+        const explained = await state.inspectService.explainResource(
+          state.snapshot,
+          {
+            context,
+            fieldPath,
+            useKubectl: params.useKubectl === true,
+            kubectlPath: state.settings.kubectlPath || void 0
+          },
+          ctx?.signal
+        );
+        return okResponse(explained, state.snapshot.identityEpoch);
+      }
+      case "inspect.loadConfigKey": {
+        const context = typeof params.context === "string" && params.context || input.context || state.snapshot.activeContext || "";
+        const kind = params.kind === "Secret" ? "Secret" : params.kind === "ConfigMap" ? "ConfigMap" : void 0;
+        const name = typeof params.name === "string" ? params.name : "";
+        const namespace = typeof params.namespace === "string" && params.namespace || input.namespace || state.snapshot.activeNamespace || "default";
+        const key = typeof params.key === "string" ? params.key : "";
+        if (!context || !kind || !name || !key) {
+          return errorResponse(
+            "INVALID_PARAMS",
+            "inspect.loadConfigKey requires context, kind (ConfigMap|Secret), name, and key.",
+            void 0,
+            epoch
+          );
+        }
+        const data = await state.inspectService.loadConfigKeyData(
+          state.snapshot,
+          {
+            context,
+            kind,
+            name,
+            namespace,
+            key,
+            expectedUid: typeof params.expectedUid === "string" ? params.expectedUid : void 0
+          },
+          ctx?.signal
+        );
+        return okResponse(data, state.snapshot.identityEpoch);
+      }
+      case "logs.targets": {
+        const context = typeof params.context === "string" && params.context || input.context || state.snapshot.activeContext || "";
+        const resource = params.resource && typeof params.resource === "object" ? params.resource : void 0;
+        if (!context || !resource) {
+          return errorResponse("INVALID_PARAMS", "logs.targets requires context and resource.", void 0, epoch);
+        }
+        const targets = await state.logManager.listLogTargets(
+          state.snapshot,
+          { context, resource },
+          ctx?.signal
+        );
+        return okResponse(targets, state.snapshot.identityEpoch);
+      }
+      case "logs.start": {
+        const context = typeof params.context === "string" && params.context || input.context || state.snapshot.activeContext || "";
+        const namespace = typeof params.namespace === "string" && params.namespace || input.namespace || state.snapshot.activeNamespace || "default";
+        const podName = typeof params.podName === "string" ? params.podName : "";
+        const container = typeof params.container === "string" ? params.container : "";
+        if (!context || !podName || !container) {
+          return errorResponse("INVALID_PARAMS", "logs.start requires context, podName, and container.", void 0, epoch);
+        }
+        const started = await state.logManager.startLogs(
+          state.snapshot,
+          {
+            context,
+            namespace,
+            podName,
+            podUid: typeof params.podUid === "string" ? params.podUid : void 0,
+            container,
+            tailLines: typeof params.tailLines === "number" ? params.tailLines : void 0,
+            sinceSeconds: typeof params.sinceSeconds === "number" ? params.sinceSeconds : void 0,
+            timestamps: params.timestamps === true,
+            previous: params.previous === true,
+            follow: params.follow === true
+          },
+          ctx?.signal
+        );
+        return okResponse(started, state.snapshot.identityEpoch);
+      }
+      case "logs.catchup": {
+        const sessionId = typeof params.sessionId === "string" ? params.sessionId : "";
+        const afterSeq = typeof params.afterSeq === "number" ? params.afterSeq : 0;
+        if (!sessionId) {
+          return errorResponse("INVALID_PARAMS", "logs.catchup requires sessionId.", void 0, epoch);
+        }
+        const data = state.logManager.catchupLogs(sessionId, afterSeq);
+        return okResponse(data, state.snapshot.identityEpoch);
+      }
+      case "logs.stop": {
+        const sessionId = typeof params.sessionId === "string" ? params.sessionId : "";
+        if (!sessionId) {
+          return errorResponse("INVALID_PARAMS", "logs.stop requires sessionId.", void 0, epoch);
+        }
+        const stopped = state.logManager.stopLogs(sessionId);
+        return okResponse({ stopped }, state.snapshot.identityEpoch);
+      }
+      case "events.list": {
+        const context = typeof params.context === "string" && params.context || input.context || state.snapshot.activeContext || "";
+        if (!context) {
+          return errorResponse("INVALID_PARAMS", "events.list requires context.", void 0, epoch);
+        }
+        const data = await state.watchManager.listEvents(
+          state.snapshot,
+          {
+            context,
+            namespace: typeof params.namespace === "string" ? params.namespace : input.namespace,
+            involvedObjectName: typeof params.involvedObjectName === "string" ? params.involvedObjectName : void 0,
+            involvedObjectUid: typeof params.involvedObjectUid === "string" ? params.involvedObjectUid : void 0
+          },
+          ctx?.signal
+        );
+        return okResponse(data, state.snapshot.identityEpoch);
+      }
+      case "events.follow": {
+        const context = typeof params.context === "string" && params.context || input.context || state.snapshot.activeContext || "";
+        if (!context) {
+          return errorResponse("INVALID_PARAMS", "events.follow requires context.", void 0, epoch);
+        }
+        const data = await state.watchManager.followEvents(
+          state.snapshot,
+          {
+            context,
+            namespace: typeof params.namespace === "string" ? params.namespace : input.namespace,
+            resourceVersion: typeof params.resourceVersion === "string" ? params.resourceVersion : void 0
+          },
+          ctx?.signal
+        );
+        return okResponse(data, state.snapshot.identityEpoch);
+      }
+      case "watch.add": {
+        const context = typeof params.context === "string" && params.context || input.context || state.snapshot.activeContext || "";
+        const targetKind = params.targetKind === "object" || params.targetKind === "events" ? params.targetKind : "branch";
+        const label = typeof params.label === "string" && params.label.trim() ? params.label.trim() : "Watch";
+        if (!context) {
+          return errorResponse("INVALID_PARAMS", "watch.add requires context.", void 0, epoch);
+        }
+        const item = await state.watchManager.addWatch(
+          state.snapshot,
+          {
+            context,
+            targetKind,
+            label,
+            namespace: typeof params.namespace === "string" ? params.namespace : input.namespace,
+            nodeKind: typeof params.nodeKind === "string" ? params.nodeKind : void 0,
+            resource: params.resource && typeof params.resource === "object" ? params.resource : void 0,
+            resourceVersion: typeof params.resourceVersion === "string" ? params.resourceVersion : void 0
+          },
+          ctx?.signal
+        );
+        return okResponse(item, state.snapshot.identityEpoch);
+      }
+      case "watch.delete": {
+        const watchId = typeof params.watchId === "string" ? params.watchId : "";
+        if (!watchId) {
+          return errorResponse("INVALID_PARAMS", "watch.delete requires watchId.", void 0, epoch);
+        }
+        const deleted = state.watchManager.deleteWatch(watchId);
+        return okResponse({ deleted }, state.snapshot.identityEpoch);
+      }
+      case "watch.list": {
+        const context = typeof params.context === "string" ? params.context : void 0;
+        const watches = state.watchManager.listWatches(context);
+        return okResponse({ watches }, state.snapshot.identityEpoch);
       }
       default: {
         return errorResponse(
@@ -11155,6 +14123,9 @@ async function handleSettingsUpdate(state, patch) {
     await state.orca.settings.set(key, normalized[key]);
   }
   state.settings = normalized;
+  if (!state.settings.enableWatchStream) {
+    state.watchManager.stopAll();
+  }
   if (kubeconfigChanged) {
     state.activeContextOverride = void 0;
     state.activeNamespaceOverride = void 0;
@@ -11171,8 +14142,8 @@ function handleDiagnostics(state) {
     uptimeMs: Math.max(0, Date.now() - state.startedAt),
     identityEpoch: state.snapshot.identityEpoch,
     readOnlyMode: state.settings.readOnlyMode,
-    activeWatches: state.activeWatches,
-    activeLogStreams: state.activeLogStreams,
+    activeWatches: state.watchManager.activeCount(),
+    activeLogStreams: state.logManager.activeCount(),
     activeTerminals: state.activeTerminals,
     activePortForwards: state.activePortForwards,
     cacheEntries: state.coordinator.size(),
@@ -11256,9 +14227,32 @@ async function activate(orca) {
   const transport = new K8sTransport({ authResolver });
   const coordinator = new QueryCoordinator();
   const treeService = new ClustersTreeService({ transport, coordinator });
+  const cliAdapter = new KubectlCliAdapter();
+  const inspectService = new InspectService({ transport, cliAdapter });
+  const logManager = new LogSessionManager({
+    transport,
+    emitStream: (payload) => orca.panels.post("k8s:stream", payload)
+  });
   const snapshot = await loader.discover({
     settingsKubeconfigPath: settings.kubeconfigPath,
     suppressWarnings: settings.suppressKubeconfigWarnings
+  });
+  let stateRef = null;
+  const watchManager = new WatchStreamManager({
+    transport,
+    emitStream: (payload) => orca.panels.post("k8s:stream", payload),
+    isWatchEnabled: () => stateRef?.settings.enableWatchStream ?? true,
+    isNotifyOnWorkloadFailure: () => stateRef?.settings.notifyOnWorkloadFailure ?? false,
+    notifyWorkloadFailure: (alert) => {
+      if (!orca.host.has("notifications.show")) return;
+      void orca.host.call("notifications.show", {
+        title: alert.title,
+        body: alert.body,
+        severity: "warning"
+      }).catch((error) => {
+        logger.warn("notifications.show failed", { error });
+      });
+    }
   });
   const state = {
     orca,
@@ -11268,6 +14262,10 @@ async function activate(orca) {
     transport,
     coordinator,
     treeService,
+    cliAdapter,
+    inspectService,
+    logManager,
+    watchManager,
     snapshot,
     startedAt: Date.now(),
     settings,
@@ -11278,8 +14276,13 @@ async function activate(orca) {
     disposables: [],
     cleanups: /* @__PURE__ */ new Set()
   };
+  stateRef = state;
   runtime = state;
   state.cleanups.add(() => {
+    state.logManager.stopAll();
+    state.watchManager.stopAll();
+    state.cliAdapter.close();
+    state.inspectService.clearCache();
     state.transport.close();
     state.coordinator.clearAll();
     state.authResolver.clearCache();
@@ -11308,6 +14311,9 @@ async function activate(orca) {
       const prevKubeconfig = state.settings.kubeconfigPath;
       const prevSuppress = state.settings.suppressKubeconfigWarnings;
       state.settings = normalizePluginSettings(nextRaw);
+      if (!state.settings.enableWatchStream) {
+        state.watchManager.stopAll();
+      }
       const finish = async () => {
         if (state.settings.kubeconfigPath !== prevKubeconfig || state.settings.suppressKubeconfigWarnings !== prevSuppress) {
           state.activeContextOverride = void 0;

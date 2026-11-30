@@ -17,6 +17,10 @@ import {
   type StatusEventPayload,
 } from '../protocol.ts';
 import type {
+  ResourceDocumentFormat,
+  WatchTargetKind,
+} from '../shared/inspect-types.ts';
+import type {
   CrdCursor,
   ExplorerNodeKind,
   ListContextsResponse,
@@ -24,9 +28,13 @@ import type {
   ResourceRef,
   TreeBranchRequest,
 } from '../shared/tree-types.ts';
+import { KubectlCliAdapter } from './k8s/cli-adapter.ts';
 import { QueryCoordinator } from './k8s/coordinator.ts';
+import { InspectService } from './k8s/inspect-service.ts';
+import { LogSessionManager } from './k8s/log-session.ts';
 import { K8sTransport, K8sTransportError } from './k8s/transport.ts';
 import { ClustersTreeService } from './k8s/tree-service.ts';
+import { WatchStreamManager } from './k8s/watch-manager.ts';
 import { AuthResolver, KubeAuthError } from './kubeconfig/auth.ts';
 import { KubeconfigLoader, type KubeconfigSnapshot } from './kubeconfig/loader.ts';
 import { createWorkerLogger, type WorkerLogger } from './security/logs.ts';
@@ -44,6 +52,10 @@ interface WorkerRuntimeState {
   transport: K8sTransport;
   coordinator: QueryCoordinator;
   treeService: ClustersTreeService;
+  cliAdapter: KubectlCliAdapter;
+  inspectService: InspectService;
+  logManager: LogSessionManager;
+  watchManager: WatchStreamManager;
   snapshot: KubeconfigSnapshot;
   startedAt: number;
   settings: PluginSettings;
@@ -94,6 +106,9 @@ async function reloadSnapshot(state: WorkerRuntimeState): Promise<KubeconfigSnap
   if (prevEpoch && prevEpoch !== next.identityEpoch) {
     state.coordinator.clearAll();
     state.authResolver.clearCache();
+    state.inspectService.clearCache();
+    state.logManager.stopAll();
+    state.watchManager.stopAll();
   }
   return next;
 }
@@ -260,7 +275,10 @@ async function handleOperation(
     input.op === 'clusters.listContexts' ||
     input.op === 'clusters.refresh' ||
     input.op === 'clusters.clearCache' ||
-    input.op === 'clusters.selectContext';
+    input.op === 'clusters.selectContext' ||
+    input.op === 'logs.stop' ||
+    input.op === 'watch.delete' ||
+    input.op === 'watch.list';
 
   if (!bypassEpochCheck && input.identityEpoch && input.identityEpoch !== epoch) {
     return errorResponse(
@@ -428,7 +446,331 @@ async function handleOperation(
       case 'clusters.clearCache': {
         const invalidated = state.coordinator.clearAll();
         state.authResolver.clearCache();
+        state.inspectService.clearCache();
         return okResponse({ invalidated }, state.snapshot.identityEpoch);
+      }
+
+      case 'inspect.load': {
+        const context =
+          (typeof params.context === 'string' && params.context) ||
+          input.context ||
+          state.snapshot.activeContext ||
+          '';
+        const resource =
+          params.resource && typeof params.resource === 'object'
+            ? (params.resource as ResourceRef)
+            : undefined;
+        if (!context || !resource) {
+          return errorResponse('INVALID_PARAMS', 'inspect.load requires context and resource.', undefined, epoch);
+        }
+        const doc = await state.inspectService.loadResource(
+          state.snapshot,
+          {
+            context,
+            resource,
+            expectedUid: typeof params.expectedUid === 'string' ? params.expectedUid : undefined,
+            format:
+              params.format === 'json' || params.format === 'yaml'
+                ? (params.format as ResourceDocumentFormat)
+                : 'yaml',
+          },
+          ctx?.signal
+        );
+        return okResponse(doc, state.snapshot.identityEpoch);
+      }
+
+      case 'inspect.get': {
+        const context =
+          (typeof params.context === 'string' && params.context) ||
+          input.context ||
+          state.snapshot.activeContext ||
+          '';
+        if (!context) {
+          return errorResponse('INVALID_PARAMS', 'inspect.get requires context.', undefined, epoch);
+        }
+        const summary = await state.inspectService.getResourceSummary(
+          state.snapshot,
+          {
+            context,
+            resource:
+              params.resource && typeof params.resource === 'object'
+                ? (params.resource as ResourceRef)
+                : undefined,
+            nodeKind: typeof params.nodeKind === 'string' ? (params.nodeKind as ExplorerNodeKind) : undefined,
+            namespace: typeof params.namespace === 'string' ? params.namespace : input.namespace,
+          },
+          ctx?.signal
+        );
+        return okResponse(summary, state.snapshot.identityEpoch);
+      }
+
+      case 'inspect.describe': {
+        const context =
+          (typeof params.context === 'string' && params.context) ||
+          input.context ||
+          state.snapshot.activeContext ||
+          '';
+        const resource =
+          params.resource && typeof params.resource === 'object'
+            ? (params.resource as ResourceRef)
+            : undefined;
+        if (!context || !resource) {
+          return errorResponse('INVALID_PARAMS', 'inspect.describe requires context and resource.', undefined, epoch);
+        }
+        const described = await state.inspectService.describeResource(
+          state.snapshot,
+          {
+            context,
+            resource,
+            useKubectl: params.useKubectl === true,
+            kubectlPath: state.settings.kubectlPath || undefined,
+          },
+          ctx?.signal
+        );
+        return okResponse(described, state.snapshot.identityEpoch);
+      }
+
+      case 'inspect.clusterInfo': {
+        const context =
+          (typeof params.context === 'string' && params.context) ||
+          input.context ||
+          state.snapshot.activeContext ||
+          '';
+        if (!context) {
+          return errorResponse('INVALID_PARAMS', 'inspect.clusterInfo requires context.', undefined, epoch);
+        }
+        const info = await state.inspectService.getClusterInfo(state.snapshot, context, ctx?.signal);
+        return okResponse(info, state.snapshot.identityEpoch);
+      }
+
+      case 'inspect.explain': {
+        const context =
+          (typeof params.context === 'string' && params.context) ||
+          input.context ||
+          state.snapshot.activeContext ||
+          '';
+        const fieldPath = typeof params.fieldPath === 'string' ? params.fieldPath : '';
+        if (!context || !fieldPath.trim()) {
+          return errorResponse('INVALID_PARAMS', 'inspect.explain requires context and fieldPath.', undefined, epoch);
+        }
+        const explained = await state.inspectService.explainResource(
+          state.snapshot,
+          {
+            context,
+            fieldPath,
+            useKubectl: params.useKubectl === true,
+            kubectlPath: state.settings.kubectlPath || undefined,
+          },
+          ctx?.signal
+        );
+        return okResponse(explained, state.snapshot.identityEpoch);
+      }
+
+      case 'inspect.loadConfigKey': {
+        const context =
+          (typeof params.context === 'string' && params.context) ||
+          input.context ||
+          state.snapshot.activeContext ||
+          '';
+        const kind = params.kind === 'Secret' ? 'Secret' : params.kind === 'ConfigMap' ? 'ConfigMap' : undefined;
+        const name = typeof params.name === 'string' ? params.name : '';
+        const namespace =
+          (typeof params.namespace === 'string' && params.namespace) ||
+          input.namespace ||
+          state.snapshot.activeNamespace ||
+          'default';
+        const key = typeof params.key === 'string' ? params.key : '';
+        if (!context || !kind || !name || !key) {
+          return errorResponse(
+            'INVALID_PARAMS',
+            'inspect.loadConfigKey requires context, kind (ConfigMap|Secret), name, and key.',
+            undefined,
+            epoch
+          );
+        }
+        const data = await state.inspectService.loadConfigKeyData(
+          state.snapshot,
+          {
+            context,
+            kind,
+            name,
+            namespace,
+            key,
+            expectedUid: typeof params.expectedUid === 'string' ? params.expectedUid : undefined,
+          },
+          ctx?.signal
+        );
+        return okResponse(data, state.snapshot.identityEpoch);
+      }
+
+      case 'logs.targets': {
+        const context =
+          (typeof params.context === 'string' && params.context) ||
+          input.context ||
+          state.snapshot.activeContext ||
+          '';
+        const resource =
+          params.resource && typeof params.resource === 'object'
+            ? (params.resource as ResourceRef)
+            : undefined;
+        if (!context || !resource) {
+          return errorResponse('INVALID_PARAMS', 'logs.targets requires context and resource.', undefined, epoch);
+        }
+        const targets = await state.logManager.listLogTargets(
+          state.snapshot,
+          { context, resource },
+          ctx?.signal
+        );
+        return okResponse(targets, state.snapshot.identityEpoch);
+      }
+
+      case 'logs.start': {
+        const context =
+          (typeof params.context === 'string' && params.context) ||
+          input.context ||
+          state.snapshot.activeContext ||
+          '';
+        const namespace =
+          (typeof params.namespace === 'string' && params.namespace) ||
+          input.namespace ||
+          state.snapshot.activeNamespace ||
+          'default';
+        const podName = typeof params.podName === 'string' ? params.podName : '';
+        const container = typeof params.container === 'string' ? params.container : '';
+        if (!context || !podName || !container) {
+          return errorResponse('INVALID_PARAMS', 'logs.start requires context, podName, and container.', undefined, epoch);
+        }
+        const started = await state.logManager.startLogs(
+          state.snapshot,
+          {
+            context,
+            namespace,
+            podName,
+            podUid: typeof params.podUid === 'string' ? params.podUid : undefined,
+            container,
+            tailLines: typeof params.tailLines === 'number' ? params.tailLines : undefined,
+            sinceSeconds: typeof params.sinceSeconds === 'number' ? params.sinceSeconds : undefined,
+            timestamps: params.timestamps === true,
+            previous: params.previous === true,
+            follow: params.follow === true,
+          },
+          ctx?.signal
+        );
+        return okResponse(started, state.snapshot.identityEpoch);
+      }
+
+      case 'logs.catchup': {
+        const sessionId = typeof params.sessionId === 'string' ? params.sessionId : '';
+        const afterSeq = typeof params.afterSeq === 'number' ? params.afterSeq : 0;
+        if (!sessionId) {
+          return errorResponse('INVALID_PARAMS', 'logs.catchup requires sessionId.', undefined, epoch);
+        }
+        const data = state.logManager.catchupLogs(sessionId, afterSeq);
+        return okResponse(data, state.snapshot.identityEpoch);
+      }
+
+      case 'logs.stop': {
+        const sessionId = typeof params.sessionId === 'string' ? params.sessionId : '';
+        if (!sessionId) {
+          return errorResponse('INVALID_PARAMS', 'logs.stop requires sessionId.', undefined, epoch);
+        }
+        const stopped = state.logManager.stopLogs(sessionId);
+        return okResponse({ stopped }, state.snapshot.identityEpoch);
+      }
+
+      case 'events.list': {
+        const context =
+          (typeof params.context === 'string' && params.context) ||
+          input.context ||
+          state.snapshot.activeContext ||
+          '';
+        if (!context) {
+          return errorResponse('INVALID_PARAMS', 'events.list requires context.', undefined, epoch);
+        }
+        const data = await state.watchManager.listEvents(
+          state.snapshot,
+          {
+            context,
+            namespace: typeof params.namespace === 'string' ? params.namespace : input.namespace,
+            involvedObjectName:
+              typeof params.involvedObjectName === 'string' ? params.involvedObjectName : undefined,
+            involvedObjectUid:
+              typeof params.involvedObjectUid === 'string' ? params.involvedObjectUid : undefined,
+          },
+          ctx?.signal
+        );
+        return okResponse(data, state.snapshot.identityEpoch);
+      }
+
+      case 'events.follow': {
+        const context =
+          (typeof params.context === 'string' && params.context) ||
+          input.context ||
+          state.snapshot.activeContext ||
+          '';
+        if (!context) {
+          return errorResponse('INVALID_PARAMS', 'events.follow requires context.', undefined, epoch);
+        }
+        const data = await state.watchManager.followEvents(
+          state.snapshot,
+          {
+            context,
+            namespace: typeof params.namespace === 'string' ? params.namespace : input.namespace,
+            resourceVersion:
+              typeof params.resourceVersion === 'string' ? params.resourceVersion : undefined,
+          },
+          ctx?.signal
+        );
+        return okResponse(data, state.snapshot.identityEpoch);
+      }
+
+      case 'watch.add': {
+        const context =
+          (typeof params.context === 'string' && params.context) ||
+          input.context ||
+          state.snapshot.activeContext ||
+          '';
+        const targetKind: WatchTargetKind =
+          params.targetKind === 'object' || params.targetKind === 'events'
+            ? params.targetKind
+            : 'branch';
+        const label = typeof params.label === 'string' && params.label.trim() ? params.label.trim() : 'Watch';
+        if (!context) {
+          return errorResponse('INVALID_PARAMS', 'watch.add requires context.', undefined, epoch);
+        }
+        const item = await state.watchManager.addWatch(
+          state.snapshot,
+          {
+            context,
+            targetKind,
+            label,
+            namespace: typeof params.namespace === 'string' ? params.namespace : input.namespace,
+            nodeKind: typeof params.nodeKind === 'string' ? (params.nodeKind as ExplorerNodeKind) : undefined,
+            resource:
+              params.resource && typeof params.resource === 'object'
+                ? (params.resource as ResourceRef)
+                : undefined,
+            resourceVersion:
+              typeof params.resourceVersion === 'string' ? params.resourceVersion : undefined,
+          },
+          ctx?.signal
+        );
+        return okResponse(item, state.snapshot.identityEpoch);
+      }
+
+      case 'watch.delete': {
+        const watchId = typeof params.watchId === 'string' ? params.watchId : '';
+        if (!watchId) {
+          return errorResponse('INVALID_PARAMS', 'watch.delete requires watchId.', undefined, epoch);
+        }
+        const deleted = state.watchManager.deleteWatch(watchId);
+        return okResponse({ deleted }, state.snapshot.identityEpoch);
+      }
+
+      case 'watch.list': {
+        const context = typeof params.context === 'string' ? params.context : undefined;
+        const watches = state.watchManager.listWatches(context);
+        return okResponse({ watches }, state.snapshot.identityEpoch);
       }
 
       default: {
@@ -477,6 +819,9 @@ async function handleSettingsUpdate(
   }
 
   state.settings = normalized;
+  if (!state.settings.enableWatchStream) {
+    state.watchManager.stopAll();
+  }
   if (kubeconfigChanged) {
     state.activeContextOverride = undefined;
     state.activeNamespaceOverride = undefined;
@@ -496,8 +841,8 @@ function handleDiagnostics(state: WorkerRuntimeState): ApiResponse<DiagnosticsSu
     uptimeMs: Math.max(0, Date.now() - state.startedAt),
     identityEpoch: state.snapshot.identityEpoch,
     readOnlyMode: state.settings.readOnlyMode,
-    activeWatches: state.activeWatches,
-    activeLogStreams: state.activeLogStreams,
+    activeWatches: state.watchManager.activeCount(),
+    activeLogStreams: state.logManager.activeCount(),
     activeTerminals: state.activeTerminals,
     activePortForwards: state.activePortForwards,
     cacheEntries: state.coordinator.size(),
@@ -592,11 +937,37 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const transport = new K8sTransport({ authResolver });
   const coordinator = new QueryCoordinator();
   const treeService = new ClustersTreeService({ transport, coordinator });
+  const cliAdapter = new KubectlCliAdapter();
+  const inspectService = new InspectService({ transport, cliAdapter });
+  const logManager = new LogSessionManager({
+    transport,
+    emitStream: (payload) => orca.panels.post('k8s:stream', payload),
+  });
 
   // Lazy discovery only: zero authentication or ExecCredential execution during activation!
   const snapshot = await loader.discover({
     settingsKubeconfigPath: settings.kubeconfigPath,
     suppressWarnings: settings.suppressKubeconfigWarnings,
+  });
+
+  let stateRef: WorkerRuntimeState | null = null;
+  const watchManager = new WatchStreamManager({
+    transport,
+    emitStream: (payload) => orca.panels.post('k8s:stream', payload),
+    isWatchEnabled: () => stateRef?.settings.enableWatchStream ?? true,
+    isNotifyOnWorkloadFailure: () => stateRef?.settings.notifyOnWorkloadFailure ?? false,
+    notifyWorkloadFailure: (alert) => {
+      if (!orca.host.has('notifications.show')) return;
+      void orca.host
+        .call('notifications.show', {
+          title: alert.title,
+          body: alert.body,
+          severity: 'warning',
+        })
+        .catch((error) => {
+          logger.warn('notifications.show failed', { error });
+        });
+    },
   });
 
   const state: WorkerRuntimeState = {
@@ -607,6 +978,10 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     transport,
     coordinator,
     treeService,
+    cliAdapter,
+    inspectService,
+    logManager,
+    watchManager,
     snapshot,
     startedAt: Date.now(),
     settings,
@@ -617,9 +992,14 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     disposables: [],
     cleanups: new Set(),
   };
+  stateRef = state;
   runtime = state;
 
   state.cleanups.add(() => {
+    state.logManager.stopAll();
+    state.watchManager.stopAll();
+    state.cliAdapter.close();
+    state.inspectService.clearCache();
     state.transport.close();
     state.coordinator.clearAll();
     state.authResolver.clearCache();
@@ -653,6 +1033,9 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       const prevKubeconfig = state.settings.kubeconfigPath;
       const prevSuppress = state.settings.suppressKubeconfigWarnings;
       state.settings = normalizePluginSettings(nextRaw);
+      if (!state.settings.enableWatchStream) {
+        state.watchManager.stopAll();
+      }
 
       const finish = async (): Promise<void> => {
         if (

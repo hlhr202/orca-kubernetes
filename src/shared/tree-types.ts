@@ -55,7 +55,21 @@ export type ExplorerIconName =
   | 'file'
   | 'more';
 
-export type ExplorerActionId = 'refresh-branch' | 'copy-name' | 'show-info' | 'load-more';
+export type ExplorerActionId =
+  | 'refresh-branch'
+  | 'copy-name'
+  | 'show-info'
+  | 'load-more'
+  | 'load'
+  | 'get'
+  | 'describe'
+  | 'load-config-key'
+  | 'logs'
+  | 'show-events'
+  | 'follow-events'
+  | 'explain'
+  | 'cluster-info'
+  | 'add-watch';
 
 export type ExplorerGroupKey =
   | 'namespaces'

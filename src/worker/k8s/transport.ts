@@ -74,6 +74,22 @@ export interface K8sJsonResponse<T> {
   isPartialMetadata: boolean;
 }
 
+export interface K8sStreamOptions {
+  path: string;
+  query?: Record<string, string | number | boolean | undefined>;
+  accept?: string;
+  connectTimeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+export interface K8sStreamHandle {
+  statusCode: number;
+  headers: http.IncomingHttpHeaders;
+  stream: NodeJS.ReadableStream;
+  secretValues: readonly string[];
+  close: () => void;
+}
+
 export interface K8sTransportConfig {
   authResolver: AuthResolver;
   defaultTimeoutMs?: number;
@@ -233,6 +249,263 @@ export class K8sTransport {
       bytesReceived: raw.bytesReceived,
       isPartialMetadata: kind === 'PartialObjectMetadataList' || kind === 'PartialObjectMetadata',
     };
+  }
+
+  /**
+   * Opens a direct HTTPS/TLS/mTLS streaming response (used by Pod Logs and Watch streams).
+   * Enforces strict 3xx refusal, 401 auth cache invalidation without replay, and deterministic
+   * request/response/decompressor teardown on close, error, or AbortSignal.
+   */
+  public async openStream(
+    snapshot: KubeconfigSnapshot,
+    contextName: string,
+    options: K8sStreamOptions
+  ): Promise<K8sStreamHandle> {
+    let auth: ResolvedClusterAuth;
+    try {
+      auth = await this.authResolver.resolveAuth(snapshot, contextName, options.signal);
+    } catch (err) {
+      if (err instanceof KubeAuthError) {
+        throw new K8sTransportError(err.code, err.message, undefined, err.details);
+      }
+      throw new K8sTransportError('UNAUTHORIZED', redactErrorMessage(err));
+    }
+
+    const url = buildTargetUrl(auth.server, options.path, options.query);
+    const connectTimeoutMs = options.connectTimeoutMs ?? this.defaultTimeoutMs;
+    const headers: Record<string, string> = {
+      Accept: options.accept ?? 'application/json',
+      'Accept-Encoding': 'gzip, deflate',
+      'User-Agent': 'orca-kubernetes/1.0.0',
+      ...auth.headers,
+    };
+
+    return new Promise<K8sStreamHandle>((resolve, reject) => {
+      if (options.signal?.aborted) {
+        reject(new K8sTransportError('CANCELLED', 'Kubernetes API stream was cancelled.'));
+        return;
+      }
+
+      let settled = false;
+      let closed = false;
+      let activeRes: IncomingMessage | undefined;
+      let activeDecompressor: ReturnType<typeof createGunzip> | ReturnType<typeof createInflate> | undefined;
+
+      const isHttps = url.protocol === 'https:';
+      const requestFn = isHttps ? https.request : http.request;
+
+      const reqOptions: https.RequestOptions = {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        port: url.port || (isHttps ? 443 : 80),
+        path: `${url.pathname}${url.search}`,
+        method: 'GET',
+        headers,
+        agent: false,
+        ...(isHttps
+          ? {
+              ca: auth.ca,
+              cert: auth.cert,
+              key: auth.key,
+              rejectUnauthorized: auth.rejectUnauthorized,
+            }
+          : {}),
+      };
+
+      const closeHandle = (): void => {
+        if (closed) return;
+        closed = true;
+        clearTimeout(connectTimer);
+        options.signal?.removeEventListener('abort', onAbort);
+        this.activeRequests.delete(req);
+
+        if (activeDecompressor) {
+          try {
+            activeRes?.unpipe(activeDecompressor);
+            activeDecompressor.destroy();
+          } catch {
+            // ignore destroy error
+          }
+          activeDecompressor = undefined;
+        }
+        if (activeRes) {
+          try {
+            activeRes.destroy();
+          } catch {
+            // ignore destroy error
+          }
+          activeRes = undefined;
+        }
+        try {
+          req.destroy();
+        } catch {
+          // ignore destroy error
+        }
+      };
+
+      const rejectOnce = (err: K8sTransportError): void => {
+        if (settled) return;
+        settled = true;
+        closeHandle();
+        reject(err);
+      };
+
+      const req = requestFn(reqOptions, (res: IncomingMessage) => {
+        clearTimeout(connectTimer);
+        activeRes = res;
+        const statusCode = res.statusCode ?? 0;
+
+        if (statusCode >= 300 && statusCode < 400) {
+          res.resume();
+          rejectOnce(
+            new K8sTransportError(
+              'REDIRECT_REFUSED',
+              `Kubernetes API server returned HTTP ${statusCode} redirect, which is refused.`,
+              statusCode,
+              { endpoint: redactUrl(url.toString()) }
+            )
+          );
+          return;
+        }
+
+        if (statusCode < 200 || statusCode >= 300) {
+          const errChunks: Buffer[] = [];
+          let errBytes = 0;
+          const MAX_ERR_BODY = 64 * 1024;
+          const encoding = String(res.headers['content-encoding'] ?? '').toLowerCase().trim();
+          let errStream: NodeJS.ReadableStream = res;
+          if (encoding === 'gzip') {
+            const gunzip = createGunzip();
+            activeDecompressor = gunzip;
+            res.on('error', () => {
+              // handled by gunzip / close
+            });
+            res.pipe(gunzip);
+            errStream = gunzip;
+          } else if (encoding === 'deflate') {
+            const inflate = createInflate();
+            activeDecompressor = inflate;
+            res.on('error', () => {
+              // handled by inflate / close
+            });
+            res.pipe(inflate);
+            errStream = inflate;
+          }
+
+          errStream.on('data', (chunk: Buffer | string) => {
+            const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            if (errBytes < MAX_ERR_BODY) {
+              const take = Math.min(buf.byteLength, MAX_ERR_BODY - errBytes);
+              errChunks.push(buf.subarray(0, take));
+              errBytes += take;
+            }
+          });
+          const finalizeHttpError = (): void => {
+            const body = Buffer.concat(errChunks, errBytes).toString('utf8');
+            if (statusCode === 401) {
+              this.authResolver.invalidate(auth.cacheKey);
+              rejectOnce(
+                new K8sTransportError(
+                  'UNAUTHORIZED',
+                  redactErrorMessage(extractK8sStatusMessage(body, statusCode), auth.secretValues),
+                  401,
+                  { endpoint: redactUrl(url.toString()) }
+                )
+              );
+              return;
+            }
+            rejectOnce(
+              new K8sTransportError(
+                mapStatusToErrorCode(statusCode),
+                redactErrorMessage(extractK8sStatusMessage(body, statusCode), auth.secretValues),
+                statusCode,
+                { endpoint: redactUrl(url.toString()) }
+              )
+            );
+          };
+          errStream.once('end', finalizeHttpError);
+          errStream.once('error', finalizeHttpError);
+          return;
+        }
+
+        const encoding = String(res.headers['content-encoding'] ?? '').toLowerCase().trim();
+        let outputStream: NodeJS.ReadableStream = res;
+        if (encoding === 'gzip') {
+          const gunzip = createGunzip();
+          activeDecompressor = gunzip;
+          res.on('error', (err: Error) => {
+            gunzip.destroy(err);
+          });
+          res.pipe(gunzip);
+          outputStream = gunzip;
+        } else if (encoding === 'deflate') {
+          const inflate = createInflate();
+          activeDecompressor = inflate;
+          res.on('error', (err: Error) => {
+            inflate.destroy(err);
+          });
+          res.pipe(inflate);
+          outputStream = inflate;
+        }
+
+        outputStream.once('close', () => {
+          this.activeRequests.delete(req);
+          options.signal?.removeEventListener('abort', onAbort);
+        });
+        outputStream.once('end', () => {
+          this.activeRequests.delete(req);
+          options.signal?.removeEventListener('abort', onAbort);
+        });
+
+        settled = true;
+        resolve({
+          statusCode,
+          headers: res.headers,
+          stream: outputStream,
+          secretValues: auth.secretValues,
+          close: closeHandle,
+        });
+      });
+
+      this.activeRequests.add(req);
+
+      const onAbort = (): void => {
+        if (!settled) {
+          rejectOnce(new K8sTransportError('CANCELLED', 'Kubernetes API stream was cancelled.'));
+        } else {
+          closeHandle();
+        }
+      };
+      options.signal?.addEventListener('abort', onAbort, { once: true });
+
+      const connectTimer = setTimeout(() => {
+        rejectOnce(
+          new K8sTransportError(
+            'TIMEOUT',
+            `Kubernetes API stream timed out connecting after ${connectTimeoutMs}ms.`
+          )
+        );
+      }, connectTimeoutMs);
+
+      req.on('error', (err: Error) => {
+        if (closed) return;
+        if (!settled) {
+          const msg = redactErrorMessage(err, auth.secretValues);
+          rejectOnce(
+            new K8sTransportError(
+              'UNAVAILABLE',
+              `Kubernetes API stream failed (${redactUrl(url.toString())}): ${msg}`
+            )
+          );
+        } else if (activeDecompressor) {
+          activeDecompressor.destroy(err);
+        } else if (activeRes) {
+          activeRes.destroy(err);
+        }
+      });
+
+      req.end();
+    });
   }
 
   private executeRequest(
