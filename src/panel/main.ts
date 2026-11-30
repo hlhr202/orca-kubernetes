@@ -4,7 +4,7 @@ import {
   DEFAULT_PLUGIN_SETTINGS,
   type PluginSettings,
 } from '../protocol.ts';
-import { isRtlLocale as sharedIsRtlLocale, t } from '../shared/i18n.ts';
+import { isRtlLocale as sharedIsRtlLocale, t, type MessageKey } from '../shared/i18n.ts';
 import { PanelBridge } from './bridge.ts';
 import { LiveAnnouncer, clear, h } from './ui/dom.ts';
 import { createIcon } from './ui/icons.ts';
@@ -54,6 +54,7 @@ export interface PanelAppHandle {
   tree: Tree;
   splitView: SplitView;
   toasts: ToastManager;
+  applyLocale: (nextLocale: string) => void;
   refresh: (forceReload?: boolean) => Promise<void>;
   dispose: () => void;
 }
@@ -66,9 +67,9 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
   const toasts = new ToastManager();
 
   let currentSettings: PluginSettings = { ...DEFAULT_PLUGIN_SETTINGS };
-  const locale = bridge.getLocale();
+  const initialLocale = bridge.getLocale();
 
-  applyLocaleDirection(locale);
+  applyLocaleDirection(initialLocale);
   if (!document.documentElement.classList.contains('light') && !document.documentElement.classList.contains('dark')) {
     const prefersLight =
       typeof window !== 'undefined' &&
@@ -77,45 +78,20 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
     applyColorScheme(prefersLight ? 'light' : 'dark');
   }
 
-  if (orca) {
-    disposables.push(
-      orca.on('theme', (event) => {
-        applyColorScheme(event.colorScheme);
-        explorerRef?.inspector.syncTheme();
-      })
-    );
-    disposables.push(
-      orca.on('editor.typography.changed', (typography) => {
-        applyEditorTypography(typography);
-        explorerRef?.inspector.syncTypography();
-      })
-    );
-    if (orca.host.has('editor.readTypography')) {
-      void orca.host
-        .call('editor.readTypography')
-        .then((typography) => {
-          if (typography) {
-            applyEditorTypography(typography);
-            explorerRef?.inspector.syncTypography();
-          }
-        })
-        .catch(() => {
-          // keep CSS defaults
-        });
-    }
-  }
+  let explorerRef: ClustersExplorer | null = null;
+  let helmReposRef: HelmReposExplorer | null = null;
 
+  const titleEl = h('h1', { className: 'k8s-title' }, t(initialLocale, 'app.title'));
+  const readOnlyLabelEl = h('span', null, t(initialLocale, 'app.readOnly'));
   const readOnlyBadge = h(
     'span',
     { className: 'k8s-badge k8s-badge-warning', hidden: true },
     createIcon('lock', '', 11),
-    t(locale, 'app.readOnly')
+    readOnlyLabelEl
   );
 
   const contextBadge = h('span', { className: 'k8s-badge k8s-mono', hidden: true }, '');
 
-  let explorerRef: ClustersExplorer | null = null;
-  let helmReposRef: HelmReposExplorer | null = null;
   const splitView = new SplitView({
     initialRatio: 0.32,
     minPrimaryPx: 180,
@@ -164,6 +140,28 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
   });
   helmReposRef = helmRepos;
 
+  const localizedToolbarButtons: Array<{ btn: HTMLButtonElement; key: MessageKey }> = [];
+  const makeToolbarButton = (
+    key: MessageKey,
+    icon: Parameters<typeof createIcon>[0],
+    onClick: () => void
+  ): HTMLButtonElement => {
+    const label = t(initialLocale, key);
+    const btn = h(
+      'button',
+      {
+        type: 'button',
+        className: 'k8s-icon-btn',
+        title: label,
+        attrs: { 'aria-label': label },
+        onClick,
+      },
+      createIcon(icon, '', 14)
+    );
+    localizedToolbarButtons.push({ btn, key });
+    return btn;
+  };
+
   const header = h(
     'header',
     { className: 'k8s-header' },
@@ -174,7 +172,7 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
         'div',
         { className: 'k8s-brand' },
         createIcon('kubernetes', 'k8s-brand-icon', 16),
-        h('h1', { className: 'k8s-title' }, t(locale, 'app.title'))
+        titleEl
       ),
       readOnlyBadge,
       contextBadge
@@ -182,102 +180,23 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
     h(
       'div',
       { className: 'k8s-header-group' },
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'k8s-icon-btn',
-          title: t(locale, 'toolbar.createResource'),
-          attrs: { 'aria-label': t(locale, 'toolbar.createResource') },
-          onClick: () => explorer.openCreateDialog(),
-        },
-        createIcon('plus', '', 14)
-      ),
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'k8s-icon-btn',
-          title: t(locale, 'toolbar.multiDoc'),
-          attrs: { 'aria-label': t(locale, 'toolbar.multiDoc') },
-          onClick: () => explorer.openMultiDocModal('apply'),
-        },
-        createIcon('upload', '', 14)
-      ),
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'k8s-icon-btn',
-          title: t(locale, 'toolbar.kubeconfig'),
-          attrs: { 'aria-label': t(locale, 'toolbar.kubeconfig') },
-          onClick: () => explorer.openKubeconfigManager(),
-        },
-        createIcon('sliders', '', 14)
-      ),
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'k8s-icon-btn',
-          title: t(locale, 'toolbar.portForwards'),
-          attrs: { 'aria-label': t(locale, 'toolbar.portForwards') },
-          onClick: () => explorer.openPortForwardSessions(),
-        },
-        createIcon('port-forward', '', 14)
-      ),
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'k8s-icon-btn',
-          title: t(locale, 'toolbar.dashboard'),
-          attrs: { 'aria-label': t(locale, 'toolbar.dashboard') },
-          onClick: () => explorer.openDashboard(),
-        },
-        createIcon('dashboard', '', 14)
-      ),
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'k8s-icon-btn',
-          title: t(locale, 'inspector.tabWatches'),
-          attrs: { 'aria-label': t(locale, 'inspector.tabWatches') },
-          onClick: () => {
-            splitView.setActivePane('secondary');
-            void explorer.inspector.openWatches();
-          },
-        },
-        createIcon('watch', '', 14)
-      ),
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'k8s-icon-btn',
-          title: t(locale, 'toolbar.refreshExplorer'),
-          attrs: { 'aria-label': t(locale, 'toolbar.refreshExplorer') },
-          onClick: () => {
-            void explorer.refreshExplorer(true);
-          },
-        },
-        createIcon('refresh', '', 14)
-      ),
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'k8s-icon-btn',
-          title: t(locale, 'toolbar.collapseAll'),
-          attrs: { 'aria-label': t(locale, 'toolbar.collapseAll') },
-          onClick: () => explorer.collapseAll(),
-        },
-        createIcon('collapse', '', 14)
-      )
+      makeToolbarButton('toolbar.createResource', 'plus', () => explorer.openCreateDialog()),
+      makeToolbarButton('toolbar.multiDoc', 'upload', () => explorer.openMultiDocModal('apply')),
+      makeToolbarButton('toolbar.kubeconfig', 'sliders', () => explorer.openKubeconfigManager()),
+      makeToolbarButton('toolbar.portForwards', 'port-forward', () => explorer.openPortForwardSessions()),
+      makeToolbarButton('toolbar.dashboard', 'dashboard', () => explorer.openDashboard()),
+      makeToolbarButton('inspector.tabWatches', 'watch', () => {
+        splitView.setActivePane('secondary');
+        void explorer.inspector.openWatches();
+      }),
+      makeToolbarButton('toolbar.refreshExplorer', 'refresh', () => {
+        void explorer.refreshExplorer(true);
+      }),
+      makeToolbarButton('toolbar.collapseAll', 'collapse', () => explorer.collapseAll())
     )
   );
 
+  const mobileBackLabelEl = h('span', null, t(initialLocale, 'app.backToClusters'));
   const mobileBackBar = h(
     'div',
     { className: 'k8s-mobile-back-bar' },
@@ -289,7 +208,7 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
         onClick: () => splitView.setActivePane('primary'),
       },
       createIcon('arrow-left', 'k8s-icon-rtl-flip', 12),
-      t(locale, 'app.backToClusters')
+      mobileBackLabelEl
     )
   );
 
@@ -311,6 +230,66 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
   root.appendChild(workspace);
   root.appendChild(toasts.element);
   root.appendChild(announcer.element);
+
+  /**
+   * Live zero-query locale switch: updates `lang`/`dir` and repaints all visible UI strings
+   * cleanly without issuing any `k8s:bootstrap` or cluster `k8s:op` requests.
+   */
+  const applyLocale = (nextLocale: string): void => {
+    bridge.setLocale(nextLocale);
+    applyLocaleDirection(nextLocale);
+    titleEl.textContent = t(nextLocale, 'app.title');
+    readOnlyLabelEl.textContent = t(nextLocale, 'app.readOnly');
+    mobileBackLabelEl.textContent = t(nextLocale, 'app.backToClusters');
+    for (const entry of localizedToolbarButtons) {
+      const label = t(nextLocale, entry.key);
+      entry.btn.title = label;
+      entry.btn.setAttribute('aria-label', label);
+    }
+    explorer.applyLocale();
+    helmRepos.applyLocale();
+  };
+
+  if (orca) {
+    disposables.push(
+      orca.on('theme', (event) => {
+        applyColorScheme(event.colorScheme);
+        explorer.inspector.syncTheme();
+      })
+    );
+    disposables.push(
+      orca.on('editor.typography.changed', (typography) => {
+        applyEditorTypography(typography);
+        explorer.inspector.syncTypography();
+      })
+    );
+    disposables.push(
+      orca.on('locale', (payload) => {
+        const nextLocale =
+          typeof payload === 'string'
+            ? payload
+            : payload && typeof payload === 'object' && 'locale' in payload && typeof (payload as { locale?: unknown }).locale === 'string'
+              ? (payload as { locale: string }).locale
+              : orca.locale;
+        if (nextLocale) {
+          applyLocale(nextLocale);
+        }
+      })
+    );
+    if (orca.host.has('editor.readTypography')) {
+      void orca.host
+        .call('editor.readTypography')
+        .then((typography) => {
+          if (typography) {
+            applyEditorTypography(typography);
+            explorer.inspector.syncTypography();
+          }
+        })
+        .catch(() => {
+          // keep CSS defaults
+        });
+    }
+  }
 
   disposables.push(
     bridge.onEvent('k8s:settings', ({ settings }) => {
@@ -362,6 +341,7 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
     tree: explorer.tree,
     splitView,
     toasts,
+    applyLocale,
     refresh,
     dispose: () => {
       explorer.dispose();

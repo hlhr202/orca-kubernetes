@@ -40,6 +40,12 @@
   color: var(--orca-foreground);
 }
 
+.k8s-terminal-tab:focus-visible,
+.k8s-terminal-tab-close:focus-visible {
+  outline: 2px solid var(--orca-ring);
+  outline-offset: 1px;
+}
+
 .k8s-terminal-tab.is-active {
   border-color: var(--orca-primary);
   background: color-mix(in oklch, var(--orca-primary) 12%, var(--orca-card));

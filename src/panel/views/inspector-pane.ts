@@ -282,6 +282,26 @@ export class InspectorPane {
     this.terminalView.syncTypography();
   }
 
+  /**
+   * Re-renders inspector UI in the active locale without issuing any worker requests.
+   */
+  public applyLocale(hasContexts = false): void {
+    if (
+      this.currentNode ||
+      this.clusterInfo ||
+      this.explainResult ||
+      this.helmState.payload ||
+      this.activeTab === 'watches' ||
+      this.activeTab === 'terminal' ||
+      this.activeTab === 'port-forwards' ||
+      this.activeTab === 'helm'
+    ) {
+      this.renderWorkspace();
+      return;
+    }
+    this.showEmpty(hasContexts);
+  }
+
   public showHelmLoading(loading: boolean, error: string | null = null): void {
     this.activeTab = 'helm';
     this.helmState = {

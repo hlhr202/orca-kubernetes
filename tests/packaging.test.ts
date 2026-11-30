@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { copyFile, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 import type { Disposable, HostApi, SettingsApi, SettingsChangeEvent, StorageApi } from 'orca/host';
 import type { CommandContext, OrcaWorkerApi, PanelHandleContext } from 'orca/worker';
 import {
@@ -148,18 +151,24 @@ function createMockWorkerApi(): MockWorkerHarness {
   };
 }
 
-async function listTsFiles(dir: string): Promise<string[]> {
+const execFileAsync = promisify(execFile);
+
+async function listFilesByExt(dir: string, ext: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
   const files: string[] = [];
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      files.push(...(await listTsFiles(full)));
-    } else if (entry.isFile() && entry.name.endsWith('.ts')) {
+      files.push(...(await listFilesByExt(full, ext)));
+    } else if (entry.isFile() && entry.name.endsWith(ext)) {
       files.push(full);
     }
   }
   return files;
+}
+
+async function listTsFiles(dir: string): Promise<string[]> {
+  return listFilesByExt(dir, '.ts');
 }
 
 describe('Packaging, Manifest v2, Rules & Built Worker Verification', () => {
@@ -194,6 +203,9 @@ describe('Packaging, Manifest v2, Rules & Built Worker Verification', () => {
     assert.equal(manifest.execution, 'trusted-worker');
     assert.equal(manifest.id, 'kubernetes');
     assert.equal(manifest.name, 'Kubernetes');
+    assert.equal((manifest as { version?: string }).version, '1.0.0');
+    const pkgJson = JSON.parse(await readFile(path.join(ROOT_DIR, 'package.json'), 'utf8')) as { version?: string };
+    assert.equal(pkgJson.version, '1.0.0');
     assert.equal(manifest.engines.orca, '>=1.4.274');
     assert.equal(manifest.main, 'dist/worker.js');
     assert.equal(manifest.contributes.panels.length, 1);
@@ -223,43 +235,41 @@ describe('Packaging, Manifest v2, Rules & Built Worker Verification', () => {
       assert.ok(info.size > 0, `${artifact} must be non-empty`);
     }
 
+    const notices = await readFile(path.join(ROOT_DIR, 'THIRD_PARTY_NOTICES.txt'), 'utf8');
+    assert.ok(notices.includes('THIRD-PARTY SOFTWARE NOTICES'), 'THIRD_PARTY_NOTICES.txt header present');
+    assert.ok(notices.includes('yaml@'), 'THIRD_PARTY_NOTICES.txt lists bundled yaml');
+    assert.ok(notices.includes('@xterm/xterm@'), 'THIRD_PARTY_NOTICES.txt lists bundled @xterm/xterm');
+
     const panelJs = await readFile(path.join(ROOT_DIR, 'dist/panel.js'), 'utf8');
     assert.equal(/\bimport\s+.*from\s+['"]/.test(panelJs), false, 'dist/panel.js must be a self-contained browser IIFE');
   });
 
-  it('enforces all 22 --orca-* tokens, zero hex colors, @container breakpoints, and RTL/LTR rules in style.css', async () => {
-    const css = await readFile(path.join(ROOT_DIR, 'src/panel/style.css'), 'utf8');
-    const sessionsCss = await readFile(path.join(ROOT_DIR, 'src/panel/styles/sessions.css'), 'utf8');
-    const helmCss = await readFile(path.join(ROOT_DIR, 'src/panel/styles/helm.css'), 'utf8');
+  it('enforces all 22 --orca-* tokens, zero hex colors across all authored CSS, @container breakpoints, and RTL/LTR rules', async () => {
+    const cssFiles = await listFilesByExt(path.join(ROOT_DIR, 'src/panel'), '.css');
+    assert.ok(cssFiles.length >= 3, 'Expected at least 3 authored CSS files under src/panel');
 
-    const hexMatches = css.match(/#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g);
-    assert.equal(hexMatches, null, `Found forbidden hardcoded hex colors in style.css: ${String(hexMatches)}`);
-    const sessionsHexMatches = sessionsCss.match(/#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g);
-    assert.equal(
-      sessionsHexMatches,
-      null,
-      `Found forbidden hardcoded hex colors in styles/sessions.css: ${String(sessionsHexMatches)}`
-    );
-    const helmHexMatches = helmCss.match(/#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g);
-    assert.equal(
-      helmHexMatches,
-      null,
-      `Found forbidden hardcoded hex colors in styles/helm.css: ${String(helmHexMatches)}`
-    );
-
-    for (const token of ALL_22_ORCA_TOKENS) {
-      assert.ok(css.includes(token), `Missing required Orca CSS token: ${token}`);
+    let combinedCss = '';
+    for (const cssFile of cssFiles) {
+      const content = await readFile(cssFile, 'utf8');
+      const rel = path.relative(ROOT_DIR, cssFile);
+      const hexMatches = content.match(/#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g);
+      assert.equal(hexMatches, null, `Found forbidden hardcoded hex colors in ${rel}: ${String(hexMatches)}`);
+      combinedCss += `\n${content}`;
     }
 
-    assert.ok(css.includes('html.light'), 'style.css must calibrate html.light');
-    assert.ok(css.includes('html.dark'), 'style.css must calibrate html.dark');
-    assert.ok(css.includes('oklch('), 'style.css must use oklch() for semantic accents');
-    assert.ok(css.includes('color-mix('), 'style.css must use color-mix() for semantic surfaces');
-    assert.ok(css.includes('@container k8s-panel (max-width: 559px)'));
-    assert.ok(css.includes('@container k8s-panel (min-width: 560px) and (max-width: 959px)'));
-    assert.ok(css.includes('@container k8s-panel (min-width: 960px)'));
-    assert.ok(css.includes('direction: ltr;'));
-    assert.ok(css.includes('unicode-bidi: plaintext;'));
+    for (const token of ALL_22_ORCA_TOKENS) {
+      assert.ok(combinedCss.includes(token), `Missing required Orca CSS token: ${token}`);
+    }
+
+    assert.ok(combinedCss.includes('html.light'), 'style.css must calibrate html.light');
+    assert.ok(combinedCss.includes('html.dark'), 'style.css must calibrate html.dark');
+    assert.ok(combinedCss.includes('oklch('), 'style.css must use oklch() for semantic accents');
+    assert.ok(combinedCss.includes('color-mix('), 'style.css must use color-mix() for semantic surfaces');
+    assert.ok(combinedCss.includes('@container k8s-panel (max-width: 559px)'));
+    assert.ok(combinedCss.includes('@container k8s-panel (min-width: 560px) and (max-width: 959px)'));
+    assert.ok(combinedCss.includes('@container k8s-panel (min-width: 960px)'));
+    assert.ok(combinedCss.includes('direction: ltr;'));
+    assert.ok(combinedCss.includes('unicode-bidi: plaintext;'));
   });
 
   it('enforces strict panel CSP & security hygiene (zero innerHTML, eval, dialogs, navigator.clipboard)', async () => {
@@ -375,5 +385,69 @@ describe('Packaging, Manifest v2, Rules & Built Worker Verification', () => {
     assert.equal(harness.panelHandlers.size, 0);
     assert.equal(harness.commandHandlers.size, 0);
     assert.ok(harness.disposedCount() >= 10);
+  });
+
+  it('executes built dist/worker.js in a clean zero-node_modules tmpdir subprocess', async () => {
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'orca-k8s-zero-nm-'));
+    try {
+      const isolatedWorkerPath = path.join(tmpDir, 'worker.js');
+      await copyFile(path.join(ROOT_DIR, 'dist/worker.js'), isolatedWorkerPath);
+
+      const smokeScript = `
+        import assert from 'node:assert/strict';
+        import { pathToFileURL } from 'node:url';
+        import path from 'node:path';
+
+        const workerMod = await import(pathToFileURL(path.resolve('./worker.js')).href);
+        assert.equal(typeof workerMod.default, 'function');
+        assert.equal(typeof workerMod.deactivate, 'function');
+
+        const handlers = new Map();
+        const noopDispose = () => ({ dispose() {} });
+        const mockOrca = {
+          api: { major: 1, minor: 10 },
+          host: { has: () => false, call: async () => undefined },
+          panels: {
+            handle: (name, fn) => { handlers.set(name, fn); return { dispose: () => handlers.delete(name) }; },
+            post: () => {},
+          },
+          commands: { register: () => noopDispose() },
+          storage: { get: async () => undefined, set: async () => {}, delete: async () => {}, keys: async () => [], onDidChange: () => noopDispose() },
+          settings: { get: async () => undefined, set: async () => {}, onDidChange: () => noopDispose() },
+          log: () => {},
+        };
+
+        await workerMod.default(mockOrca);
+        const diagFn = handlers.get('k8s:diagnostics');
+        assert.ok(diagFn, 'k8s:diagnostics handler must be registered');
+        const res = await diagFn({}, { panel: { id: 'smoke-1', panelId: 'kubernetes' }, signal: new AbortController().signal });
+        assert.equal(res.ok, true);
+        assert.equal(res.data.pluginVersion, '1.0.0');
+        await workerMod.deactivate();
+        assert.equal(handlers.size, 0);
+        console.log(JSON.stringify({ ok: true, pluginVersion: res.data.pluginVersion }));
+      `;
+
+      const { stdout } = await execFileAsync(
+        process.execPath,
+        ['--input-type=module', '-e', smokeScript],
+        {
+          cwd: tmpDir,
+          env: {
+            PATH: process.env.PATH ?? '',
+            HOME: tmpDir,
+            NODE_PATH: '',
+            KUBECONFIG: path.join(tmpDir, 'nonexistent-kubeconfig.yaml'),
+          },
+          timeout: 15_000,
+        }
+      );
+
+      const parsed = JSON.parse(stdout.trim()) as { ok: boolean; pluginVersion: string };
+      assert.equal(parsed.ok, true);
+      assert.equal(parsed.pluginVersion, '1.0.0');
+    } finally {
+      await rm(tmpDir, { recursive: true, force: true });
+    }
   });
 });

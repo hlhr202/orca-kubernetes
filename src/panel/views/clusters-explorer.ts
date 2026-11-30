@@ -77,12 +77,17 @@ export class ClustersExplorer {
   private readonly onBootstrapSynced?: (payload: BootstrapPayload) => void;
 
   private readonly warningsHost: HTMLDivElement;
+  private readonly clustersTitleSpan: HTMLSpanElement;
+  private readonly refreshHeaderBtn: HTMLButtonElement;
+  private readonly collapseHeaderBtn: HTMLButtonElement;
   private readonly dtoById = new Map<string, ExplorerNodeDto>();
   private readonly parentById = new Map<string, string | null>();
   private readonly loadedNodeIds = new Set<string>();
 
   private rootDtos: ExplorerNodeDto[] = [];
   private lastBootstrap: BootstrapPayload | null = null;
+  private lastStructuredWarnings?: KubeconfigWarning[];
+  private lastFallbackWarnings?: string[];
   private selectedNodeId: string | null = null;
   private currentInfo: NodeInfoSummary | null = null;
   private warningsDismissed = false;
@@ -123,6 +128,11 @@ export class ClustersExplorer {
     this.tree = new Tree({
       ariaLabel: t(locale, 'tree.ariaLabel'),
       emptyLabel: t(locale, 'tree.empty'),
+      loadingLabel: t(locale, 'tree.loading'),
+      failedLabel: t(locale, 'tree.failed'),
+      noItemsLabel: t(locale, 'tree.noItems'),
+      staleLabel: t(locale, 'tree.stale'),
+      failedPillLabel: t(locale, 'tree.failed'),
       onSelect: (node) => {
         this.selectedNodeId = node.id;
         const dto = this.dtoById.get(node.id);
@@ -175,6 +185,7 @@ export class ClustersExplorer {
     const clustersChevron = h('span', null, createIcon('chevron-down', '', 12));
     const clustersScroll = h('div', { className: 'k8s-pane-scroll' }, this.tree.element);
     let clustersCollapsed = false;
+    this.clustersTitleSpan = h('span', null, t(locale, 'app.clusters'));
     const clustersToggle = h(
       'button',
       {
@@ -188,11 +199,43 @@ export class ClustersExplorer {
           this.warningsHost.hidden = clustersCollapsed || this.warningsHost.childNodes.length === 0;
           clustersToggle.setAttribute('aria-expanded', clustersCollapsed ? 'false' : 'true');
           clear(clustersChevron);
-          clustersChevron.appendChild(createIcon(clustersCollapsed ? 'chevron-right' : 'chevron-down', '', 12));
+          clustersChevron.appendChild(
+            createIcon(
+              clustersCollapsed ? 'chevron-right' : 'chevron-down',
+              clustersCollapsed ? 'k8s-icon-rtl-flip' : '',
+              12
+            )
+          );
         },
       },
       clustersChevron,
-      h('span', null, t(locale, 'app.clusters'))
+      this.clustersTitleSpan
+    );
+
+    this.refreshHeaderBtn = h(
+      'button',
+      {
+        type: 'button',
+        className: 'k8s-icon-btn',
+        title: t(locale, 'toolbar.refreshExplorer'),
+        attrs: { 'aria-label': t(locale, 'toolbar.refreshExplorer') },
+        onClick: () => {
+          void this.refreshExplorer(true);
+        },
+      },
+      createIcon('refresh', '', 13)
+    );
+
+    this.collapseHeaderBtn = h(
+      'button',
+      {
+        type: 'button',
+        className: 'k8s-icon-btn',
+        title: t(locale, 'toolbar.collapseAll'),
+        attrs: { 'aria-label': t(locale, 'toolbar.collapseAll') },
+        onClick: () => this.collapseAll(),
+      },
+      createIcon('collapse', '', 13)
     );
 
     const explorerHeader = h(
@@ -202,30 +245,8 @@ export class ClustersExplorer {
       h(
         'div',
         { className: 'k8s-pane-header-actions' },
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'k8s-icon-btn',
-            title: t(locale, 'toolbar.refreshExplorer'),
-            attrs: { 'aria-label': t(locale, 'toolbar.refreshExplorer') },
-            onClick: () => {
-              void this.refreshExplorer(true);
-            },
-          },
-          createIcon('refresh', '', 13)
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'k8s-icon-btn',
-            title: t(locale, 'toolbar.collapseAll'),
-            attrs: { 'aria-label': t(locale, 'toolbar.collapseAll') },
-            onClick: () => this.collapseAll(),
-          },
-          createIcon('collapse', '', 13)
-        )
+        this.refreshHeaderBtn,
+        this.collapseHeaderBtn
       )
     );
 
@@ -282,6 +303,37 @@ export class ClustersExplorer {
     };
     clearDtoExpanded(this.rootDtos);
     this.tree.collapseAll();
+  }
+
+  /**
+   * Re-renders localized UI strings in-place without triggering any worker or cluster queries.
+   */
+  public applyLocale(): void {
+    const locale = this.getLocale();
+    this.clustersTitleSpan.textContent = t(locale, 'app.clusters');
+    const refreshLabel = t(locale, 'toolbar.refreshExplorer');
+    this.refreshHeaderBtn.title = refreshLabel;
+    this.refreshHeaderBtn.setAttribute('aria-label', refreshLabel);
+    const collapseLabel = t(locale, 'toolbar.collapseAll');
+    this.collapseHeaderBtn.title = collapseLabel;
+    this.collapseHeaderBtn.setAttribute('aria-label', collapseLabel);
+
+    this.tree.setLabels({
+      ariaLabel: t(locale, 'tree.ariaLabel'),
+      emptyLabel: t(locale, 'tree.empty'),
+      loadingLabel: t(locale, 'tree.loading'),
+      failedLabel: t(locale, 'tree.failed'),
+      noItemsLabel: t(locale, 'tree.noItems'),
+      staleLabel: t(locale, 'tree.stale'),
+      failedPillLabel: t(locale, 'tree.failed'),
+    });
+    if (this.rootDtos.length > 0) {
+      this.syncTreeFromDtos();
+    }
+    if (this.lastStructuredWarnings || this.lastFallbackWarnings) {
+      this.renderWarnings(this.lastStructuredWarnings, this.lastFallbackWarnings);
+    }
+    this.inspector.applyLocale(Boolean(this.lastBootstrap?.contexts.length));
   }
 
   public async refreshExplorer(forceReload = false): Promise<void> {
@@ -756,6 +808,8 @@ export class ClustersExplorer {
     structured?: KubeconfigWarning[],
     fallbackMessages?: string[]
   ): void {
+    this.lastStructuredWarnings = structured;
+    this.lastFallbackWarnings = fallbackMessages;
     clear(this.warningsHost);
     if (this.warningsDismissed) {
       this.warningsHost.hidden = true;

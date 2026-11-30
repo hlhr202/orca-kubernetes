@@ -59,7 +59,11 @@ export class HelmReposExplorer {
   private readonly bodyWrap: HTMLDivElement;
   private readonly warningEl: HTMLDivElement;
   private readonly chevronHost: HTMLSpanElement;
+  private readonly titleSpan: HTMLSpanElement;
   private readonly toggleBtn: HTMLButtonElement;
+  private readonly chartToolsBtn: HTMLButtonElement;
+  private readonly refreshBtn: HTMLButtonElement;
+  private readonly collapseBtn: HTMLButtonElement;
 
   private readonly dtoById = new Map<string, ExplorerNodeDto>();
   private readonly loadedIds = new Set<string>();
@@ -86,6 +90,11 @@ export class HelmReposExplorer {
     this.tree = new Tree({
       ariaLabel: t(locale, 'helm.reposTitle'),
       emptyLabel: t(locale, 'helm.reposEmpty'),
+      loadingLabel: t(locale, 'tree.loading'),
+      failedLabel: t(locale, 'tree.failed'),
+      noItemsLabel: t(locale, 'tree.noItems'),
+      staleLabel: t(locale, 'tree.stale'),
+      failedPillLabel: t(locale, 'tree.failed'),
       onSelect: (node) => {
         this.announcer.announce(node.label);
       },
@@ -109,6 +118,7 @@ export class HelmReposExplorer {
     });
 
     this.chevronHost = h('span', null, createIcon('chevron-down', '', 12));
+    this.titleSpan = h('span', null, t(locale, 'helm.reposTitle'));
     this.toggleBtn = h(
       'button',
       {
@@ -118,7 +128,45 @@ export class HelmReposExplorer {
         onClick: () => this.setSectionCollapsed(!this.collapsed),
       },
       this.chevronHost,
-      h('span', null, t(locale, 'helm.reposTitle'))
+      this.titleSpan
+    );
+
+    this.chartToolsBtn = h(
+      'button',
+      {
+        type: 'button',
+        className: 'k8s-icon-btn',
+        title: t(locale, 'helm.chartTools'),
+        attrs: { 'aria-label': t(locale, 'helm.chartTools') },
+        dataset: { action: 'helm-chart-tools' },
+        onClick: () => this.openChartTools(),
+      },
+      createIcon('helm', '', 13)
+    );
+
+    this.refreshBtn = h(
+      'button',
+      {
+        type: 'button',
+        className: 'k8s-icon-btn',
+        title: t(locale, 'helm.reposRefresh'),
+        attrs: { 'aria-label': t(locale, 'helm.reposRefresh') },
+        dataset: { action: 'helm-repos-refresh' },
+        onClick: () => void this.refreshRepos(),
+      },
+      createIcon('refresh', '', 13)
+    );
+
+    this.collapseBtn = h(
+      'button',
+      {
+        type: 'button',
+        className: 'k8s-icon-btn',
+        title: t(locale, 'toolbar.collapseAll'),
+        attrs: { 'aria-label': t(locale, 'toolbar.collapseAll') },
+        onClick: () => this.collapseAll(),
+      },
+      createIcon('collapse', '', 13)
     );
 
     const header = h(
@@ -128,41 +176,9 @@ export class HelmReposExplorer {
       h(
         'div',
         { className: 'k8s-pane-header-actions' },
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'k8s-icon-btn',
-            title: t(locale, 'helm.chartTools'),
-            attrs: { 'aria-label': t(locale, 'helm.chartTools') },
-            dataset: { action: 'helm-chart-tools' },
-            onClick: () => this.openChartTools(),
-          },
-          createIcon('helm', '', 13)
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'k8s-icon-btn',
-            title: t(locale, 'helm.reposRefresh'),
-            attrs: { 'aria-label': t(locale, 'helm.reposRefresh') },
-            dataset: { action: 'helm-repos-refresh' },
-            onClick: () => void this.refreshRepos(),
-          },
-          createIcon('refresh', '', 13)
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'k8s-icon-btn',
-            title: t(locale, 'toolbar.collapseAll'),
-            attrs: { 'aria-label': t(locale, 'toolbar.collapseAll') },
-            onClick: () => this.collapseAll(),
-          },
-          createIcon('collapse', '', 13)
-        )
+        this.chartToolsBtn,
+        this.refreshBtn,
+        this.collapseBtn
       )
     );
 
@@ -195,7 +211,41 @@ export class HelmReposExplorer {
     this.bodyWrap.hidden = collapsed;
     this.toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     clear(this.chevronHost);
-    this.chevronHost.appendChild(createIcon(collapsed ? 'chevron-right' : 'chevron-down', '', 12));
+    this.chevronHost.appendChild(
+      createIcon(collapsed ? 'chevron-right' : 'chevron-down', collapsed ? 'k8s-icon-rtl-flip' : '', 12)
+    );
+  }
+
+  /**
+   * Repaints localized labels in-place without triggering any worker or Helm repository queries.
+   */
+  public applyLocale(): void {
+    const locale = this.getLocale();
+    const title = t(locale, 'helm.reposTitle');
+    this.titleSpan.textContent = title;
+    this.element.setAttribute('aria-label', title);
+    const chartToolsLabel = t(locale, 'helm.chartTools');
+    this.chartToolsBtn.title = chartToolsLabel;
+    this.chartToolsBtn.setAttribute('aria-label', chartToolsLabel);
+    const refreshLabel = t(locale, 'helm.reposRefresh');
+    this.refreshBtn.title = refreshLabel;
+    this.refreshBtn.setAttribute('aria-label', refreshLabel);
+    const collapseLabel = t(locale, 'toolbar.collapseAll');
+    this.collapseBtn.title = collapseLabel;
+    this.collapseBtn.setAttribute('aria-label', collapseLabel);
+
+    this.tree.setLabels({
+      ariaLabel: title,
+      emptyLabel: t(locale, 'helm.reposEmpty'),
+      loadingLabel: t(locale, 'tree.loading'),
+      failedLabel: t(locale, 'tree.failed'),
+      noItemsLabel: t(locale, 'tree.noItems'),
+      staleLabel: t(locale, 'tree.stale'),
+      failedPillLabel: t(locale, 'tree.failed'),
+    });
+    if (this.rootDtos.length > 0) {
+      this.syncTree();
+    }
   }
 
   public collapseAll(): void {

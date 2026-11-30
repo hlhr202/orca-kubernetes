@@ -33,10 +33,25 @@ export interface TreeNodeData {
 export interface TreeOptions {
   ariaLabel: string;
   emptyLabel?: string;
+  loadingLabel?: string;
+  failedLabel?: string;
+  noItemsLabel?: string;
+  staleLabel?: string;
+  failedPillLabel?: string;
   onSelect?: (node: TreeNodeData) => void;
   onActivate?: (node: TreeNodeData) => void;
   onToggleExpand?: (node: TreeNodeData, expanded: boolean) => void;
   getContextActions?: (node: TreeNodeData) => TreeAction[];
+}
+
+export interface TreeLabels {
+  ariaLabel?: string;
+  emptyLabel?: string;
+  loadingLabel?: string;
+  failedLabel?: string;
+  noItemsLabel?: string;
+  staleLabel?: string;
+  failedPillLabel?: string;
 }
 
 interface FlatTreeRow {
@@ -125,6 +140,20 @@ export class Tree {
   public setNodes(nodes: TreeNodeData[]): void {
     this.nodes = nodes;
     this.syncInitialExpanded(nodes);
+    this.render();
+  }
+
+  public setLabels(labels: TreeLabels): void {
+    if (labels.ariaLabel !== undefined) {
+      this.options.ariaLabel = labels.ariaLabel;
+      this.element.setAttribute('aria-label', labels.ariaLabel);
+    }
+    if (labels.emptyLabel !== undefined) this.options.emptyLabel = labels.emptyLabel;
+    if (labels.loadingLabel !== undefined) this.options.loadingLabel = labels.loadingLabel;
+    if (labels.failedLabel !== undefined) this.options.failedLabel = labels.failedLabel;
+    if (labels.noItemsLabel !== undefined) this.options.noItemsLabel = labels.noItemsLabel;
+    if (labels.staleLabel !== undefined) this.options.staleLabel = labels.staleLabel;
+    if (labels.failedPillLabel !== undefined) this.options.failedPillLabel = labels.failedPillLabel;
     this.render();
   }
 
@@ -383,10 +412,10 @@ export class Tree {
           } else if (node.state === 'loading' || node.state === 'empty' || node.state === 'failed') {
             const placeholderLabel =
               node.state === 'loading'
-                ? node.stateMessage ?? 'Loading...'
+                ? node.stateMessage ?? this.options.loadingLabel ?? 'Loading...'
                 : node.state === 'failed'
-                  ? node.stateMessage ?? 'Failed to load'
-                  : node.stateMessage ?? 'No items';
+                  ? node.stateMessage ?? this.options.failedLabel ?? 'Failed to load'
+                  : node.stateMessage ?? this.options.noItemsLabel ?? 'No items';
             out.push({
               node: {
                 id: `${node.id}::__placeholder__`,
@@ -511,9 +540,9 @@ export class Tree {
 
       const stateTag =
         nodeState === 'stale'
-          ? h('span', { className: 'k8s-tree-state-pill k8s-tree-state-stale' }, 'stale')
+          ? h('span', { className: 'k8s-tree-state-pill k8s-tree-state-stale' }, this.options.staleLabel ?? 'stale')
           : nodeState === 'failed'
-            ? h('span', { className: 'k8s-tree-state-pill k8s-tree-state-failed' }, 'failed')
+            ? h('span', { className: 'k8s-tree-state-pill k8s-tree-state-failed' }, this.options.failedPillLabel ?? 'failed')
             : null;
 
       const rowEl = h(

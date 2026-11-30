@@ -485,4 +485,5 @@ export const EN_MESSAGES = {
 } as const;
 
 export type LocaleKey = keyof typeof EN_MESSAGES;
-export type LocaleCatalog = Record<LocaleKey, string>;
+export type MessageKey = LocaleKey;
+export type LocaleCatalog = Record<MessageKey, string>;

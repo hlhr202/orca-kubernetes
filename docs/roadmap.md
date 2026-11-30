@@ -201,13 +201,13 @@ Because Orca plugins run as isolated right-sidebar HTML panels + `trusted-worker
 
 ### Phase 6 — VS Code `1.4.1` Visual Matrix, Multi-Theme/Responsive Polish, 15-Locale i18n/RTL & Release Gates
 
-- [ ] **P6.1 VS Code Kubernetes `1.4.1` Visual & Geometry Verification (`V01`–`V14`)**:
+- [x] **P6.1 VS Code Kubernetes `1.4.1` Visual & Geometry Verification (`V01`–`V14`)**:
   - Automated in-container DOM/layout verification across synthetic presentation fixtures covering `V01` (contexts/root chevrons), `V02` (default 8 groups & order), `V03` (`* ` current namespace), `V04` (deep Node/Controller/Service → Pod alignment), `V05` (Pod status/readiness/IP), `V06` (ConfigMap/Secret keys only, zero values), `V07` (CRDs & tooltips), `V08` (Helm releases/revisions), `V09` (Helm repos/charts/versions), `V10` (hover/selection/focus/actions), `V11` (inline/context menus), `V12` (truncation, deep nesting, narrow/split/wide splitter), `V13` (`loading`/`empty`/`failed`/`stale`), and `V14` (Light/Dark contrast, i18n, ARIA).
-- [ ] **P6.2 Full 15-Locale Localization & RTL**:
+- [x] **P6.2 Full 15-Locale Localization & RTL**:
   - Expand modular locale catalogs (`en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `de`, `es`, `fr`, `pt-BR`, `nl`, `pl`, `tr`, `uk`, `ar`, `he`) with single-pass `{0}` opaque interpolation, live `orca.locale` switching (zero redundant cluster queries), English tree group names preserved, and full RTL layout mirroring (`ar`/`he`) with LTR code/YAML/logs/terminal panes.
-- [ ] **P6.3 Accessibility & Keyboard UX**:
+- [x] **P6.3 Accessibility & Keyboard UX**:
   - Verify `role="tree"` / `role="treeitem"`, roving tabindex, arrow-key expand/collapse, `Collapse All`, keyboard splitter resize, modal focus trap/Escape, high-contrast `:focus-visible` outlines, and zero runtime errors.
-- [ ] **P6.4 Packaging & Release Gate**:
+- [x] **P6.4 Packaging & Release Gate**:
   - Finalize `README.md`, `THIRD_PARTY_NOTICES.txt`, isolated bundle smoke test inside Docker (running `dist/worker.js` in a clean container without `node_modules`), full in-container `pnpm check`, and document manual user-side Orca Desktop acceptance steps (`orca plugin validate .`, `orca plugin dev load .`, `orca plugin shot .`).
 
 ---

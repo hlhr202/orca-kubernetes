@@ -131,6 +131,23 @@ body {
   outline-offset: -2px;
 }
 
+.k8s-btn:focus-visible,
+.k8s-icon-btn:focus-visible,
+.k8s-tab:focus-visible,
+.k8s-input:focus-visible,
+.k8s-select:focus-visible,
+.k8s-editor-textarea:focus-visible,
+.k8s-modal button:focus-visible,
+.k8s-tree-action-btn:focus-visible {
+  outline: 2px solid var(--orca-ring);
+  outline-offset: 1px;
+}
+
+.k8s-tree-row:focus-visible {
+  outline: 2px solid var(--orca-ring);
+  outline-offset: -2px;
+}
+
 .k8s-sr-only {
   position: absolute;
   width: 1px;
@@ -187,6 +204,13 @@ body {
 }
 
 .k8s-code-pane,
+.k8s-code-viewer,
+.k8s-diff-view,
+.k8s-diff-body,
+.k8s-log-output,
+.k8s-editor-textarea,
+.k8s-raw-pre,
+.k8s-key-value-box,
 pre,
 code {
   font-family: var(--k8s-code-font);
@@ -494,6 +518,7 @@ code {
   gap: 5px;
   height: var(--k8s-tree-row-height);
   padding-inline-end: 6px;
+  border-inline-start: 2px solid transparent;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
@@ -505,8 +530,16 @@ code {
   background: var(--k8s-hover-bg);
 }
 
+/* Unfocused selection (muted) vs focused selection (primary accent) */
 .k8s-tree-row.is-selected {
+  background: color-mix(in srgb, var(--orca-foreground) 10%, transparent);
+  border-inline-start-color: var(--orca-border);
+  color: var(--orca-foreground);
+}
+
+.k8s-tree:focus-within .k8s-tree-row.is-selected {
   background: var(--k8s-selected-bg);
+  border-inline-start-color: var(--orca-primary);
   color: var(--orca-foreground);
 }
 

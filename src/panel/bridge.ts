@@ -41,6 +41,7 @@ export function measureJsonBytes(payload: unknown): { ok: true; bytes: number } 
 
 export class PanelBridge {
   private readonly orca: OrcaFrameApi | undefined;
+  private localeOverride: string | undefined;
   private generation = 0;
   private readonly scopeGenerations = new Map<string, number>();
   private identityEpoch: string | undefined;
@@ -55,7 +56,11 @@ export class PanelBridge {
   }
 
   public getLocale(): string {
-    return this.orca?.locale ?? 'en';
+    return this.localeOverride ?? this.orca?.locale ?? 'en';
+  }
+
+  public setLocale(nextLocale: string): void {
+    this.localeOverride = nextLocale;
   }
 
   public getGeneration(): number {
