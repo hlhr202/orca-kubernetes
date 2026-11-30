@@ -171,6 +171,32 @@ async function listTsFiles(dir: string): Promise<string[]> {
   return listFilesByExt(dir, '.ts');
 }
 
+function assertStrictJsonValue(value: unknown, pathLabel = 'root'): void {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') {
+    return;
+  }
+  if (typeof value === 'number') {
+    assert.ok(Number.isFinite(value), `${pathLabel} must be a finite JSON number`);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      assertStrictJsonValue(value[i], `${pathLabel}[${i}]`);
+    }
+    return;
+  }
+  if (typeof value === 'object') {
+    const proto = Object.getPrototypeOf(value);
+    assert.ok(proto === Object.prototype || proto === null, `${pathLabel} must be a plain object`);
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      assert.notEqual(v, undefined, `${pathLabel}.${k} must not be undefined (Orca strict JSON)`);
+      assertStrictJsonValue(v, `${pathLabel}.${k}`);
+    }
+    return;
+  }
+  assert.fail(`${pathLabel} has non-JSON type ${typeof value}`);
+}
+
 describe('Packaging, Manifest v2, Rules & Built Worker Verification', () => {
   it('passes offline Manifest v2 and rules validation', async () => {
     const result = await validatePlugin(ROOT_DIR);
@@ -327,6 +353,7 @@ describe('Packaging, Manifest v2, Rules & Built Worker Verification', () => {
     const bootstrapFn = harness.panelHandlers.get('k8s:bootstrap');
     assert.ok(bootstrapFn);
     const bootRes = (await bootstrapFn({}, ctx)) as ApiResponse<BootstrapPayload>;
+    assertStrictJsonValue(bootRes, 'k8s:bootstrap');
     assert.equal(bootRes.ok, true);
     if (!bootRes.ok) throw new Error('expected ok bootstrap');
     const epoch = bootRes.data.identityEpoch;
@@ -337,14 +364,17 @@ describe('Packaging, Manifest v2, Rules & Built Worker Verification', () => {
     const opFn = harness.panelHandlers.get('k8s:op');
     assert.ok(opFn);
     const pingRes = (await opFn({ op: 'health.ping', identityEpoch: epoch }, ctx)) as ApiResponse<{ pong: boolean }>;
+    assertStrictJsonValue(pingRes, 'k8s:op(health.ping)');
     assert.equal(pingRes.ok, true);
     if (pingRes.ok) assert.equal(pingRes.data.pong, true);
 
     const staleRes = (await opFn({ op: 'health.ping', identityEpoch: 'k8s-stale' }, ctx)) as ApiResponse<unknown>;
+    assertStrictJsonValue(staleRes, 'k8s:op(stale)');
     assert.equal(staleRes.ok, false);
     if (!staleRes.ok) assert.equal(staleRes.error.code, 'EXPIRED');
 
     const unimplRes = (await opFn({ op: 'pods.list', identityEpoch: epoch }, ctx)) as ApiResponse<unknown>;
+    assertStrictJsonValue(unimplRes, 'k8s:op(unimpl)');
     assert.equal(unimplRes.ok, false);
     if (!unimplRes.ok) assert.equal(unimplRes.error.code, 'NOT_IMPLEMENTED');
 
@@ -352,10 +382,15 @@ describe('Packaging, Manifest v2, Rules & Built Worker Verification', () => {
     const settingsFn = harness.panelHandlers.get('k8s:settings.set');
     assert.ok(settingsFn);
     const setRes = (await settingsFn({ readOnlyMode: true, autoRefreshSeconds: 999 }, ctx)) as ApiResponse<PluginSettings>;
+    assertStrictJsonValue(setRes, 'k8s:settings.set');
     assert.equal(setRes.ok, true);
     if (setRes.ok) {
       assert.equal(setRes.data.readOnlyMode, true);
       assert.equal(setRes.data.autoRefreshSeconds, 300);
+    }
+
+    for (const posted of harness.postedEvents) {
+      assertStrictJsonValue(posted.payload, `panels.post(${posted.event})`);
     }
 
     const badSetRes = (await settingsFn({ unknownKey: true }, ctx)) as ApiResponse<PluginSettings>;

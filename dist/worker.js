@@ -22791,8 +22791,18 @@ async function syncStatusBar(state) {
     state.logger.warn("statusBar update failed", { error });
   }
 }
+function toStrictJson(value) {
+  const serialized = JSON.stringify(value);
+  if (serialized === void 0) {
+    return null;
+  }
+  return JSON.parse(serialized);
+}
+function postPanelEvent(orca, event, payload) {
+  orca.panels.post(event, toStrictJson(payload));
+}
 function broadcastStatus(state) {
-  state.orca.panels.post("k8s:status", buildStatusPayload(state));
+  postPanelEvent(state.orca, "k8s:status", buildStatusPayload(state));
 }
 function mapErrorToResponse(err, identityEpoch) {
   if (err instanceof K8sTransportError) {
@@ -23299,7 +23309,7 @@ async function handleSettingsUpdate(state, patch) {
     state.activeNamespaceOverride = void 0;
     await reloadSnapshot(state);
   }
-  state.orca.panels.post("k8s:settings", { settings: { ...state.settings } });
+  postPanelEvent(state.orca, "k8s:settings", { settings: { ...state.settings } });
   broadcastStatus(state);
   await syncStatusBar(state);
   return okResponse({ ...state.settings }, state.snapshot.identityEpoch);
@@ -23326,13 +23336,13 @@ function registerCommands(state) {
       state.coordinator.clearAll();
       state.authResolver.clearCache();
       await reloadSnapshot(state);
-      orca.panels.post("k8s:command", {
+      postPanelEvent(orca, "k8s:command", {
         commandId: COMMAND_IDS.refresh,
         timestamp: Date.now()
       });
       broadcastStatus(state);
       await syncStatusBar(state);
-      return { ok: true, identityEpoch: state.snapshot.identityEpoch };
+      return toStrictJson({ ok: true, identityEpoch: state.snapshot.identityEpoch });
     })
   );
   state.disposables.push(
@@ -23345,42 +23355,42 @@ function registerCommands(state) {
         broadcastStatus(state);
         await syncStatusBar(state);
       }
-      orca.panels.post("k8s:command", {
+      postPanelEvent(orca, "k8s:command", {
         commandId: COMMAND_IDS.switchContext,
         timestamp: Date.now()
       });
-      return { ok: true, activeContext: state.snapshot.activeContext };
+      return toStrictJson({ ok: true, activeContext: state.snapshot.activeContext });
     })
   );
   state.disposables.push(
     orca.commands.register(COMMAND_IDS.toggleReadOnly, async () => {
       const nextReadOnly = !state.settings.readOnlyMode;
       const result = await handleSettingsUpdate(state, { readOnlyMode: nextReadOnly });
-      orca.panels.post("k8s:command", {
+      postPanelEvent(orca, "k8s:command", {
         commandId: COMMAND_IDS.toggleReadOnly,
         timestamp: Date.now()
       });
-      return result;
+      return toStrictJson(result);
     })
   );
   state.disposables.push(
     orca.commands.register(COMMAND_IDS.clearCache, () => {
       const invalidated = state.coordinator.clearAll();
       state.authResolver.clearCache();
-      orca.panels.post("k8s:command", {
+      postPanelEvent(orca, "k8s:command", {
         commandId: COMMAND_IDS.clearCache,
         timestamp: Date.now()
       });
-      return { ok: true, invalidated, identityEpoch: state.snapshot.identityEpoch };
+      return toStrictJson({ ok: true, invalidated, identityEpoch: state.snapshot.identityEpoch });
     })
   );
   state.disposables.push(
     orca.commands.register(COMMAND_IDS.showPortForwards, () => {
-      orca.panels.post("k8s:command", {
+      postPanelEvent(orca, "k8s:command", {
         commandId: COMMAND_IDS.showPortForwards,
         timestamp: Date.now()
       });
-      return { ok: true };
+      return toStrictJson({ ok: true });
     })
   );
 }
@@ -23399,7 +23409,7 @@ async function activate(orca) {
   const inspectService = new InspectService({ transport, cliAdapter });
   const logManager = new LogSessionManager({
     transport,
-    emitStream: (payload) => orca.panels.post("k8s:stream", payload)
+    emitStream: (payload) => postPanelEvent(orca, "k8s:stream", payload)
   });
   const snapshot = await loader.discover({
     settingsKubeconfigPath: settings.kubeconfigPath,
@@ -23440,7 +23450,7 @@ async function activate(orca) {
   });
   const watchManager = new WatchStreamManager({
     transport,
-    emitStream: (payload) => orca.panels.post("k8s:stream", payload),
+    emitStream: (payload) => postPanelEvent(orca, "k8s:stream", payload),
     isWatchEnabled: () => stateRef?.settings.enableWatchStream ?? true,
     isNotifyOnWorkloadFailure: () => stateRef?.settings.notifyOnWorkloadFailure ?? false,
     notifyWorkloadFailure: (alert) => {
@@ -23462,7 +23472,7 @@ async function activate(orca) {
   const terminalManager = new TerminalSessionManager({
     transport,
     wsClient,
-    emitStream: (payload) => orca.panels.post("k8s:stream", payload),
+    emitStream: (payload) => postPanelEvent(orca, "k8s:stream", payload),
     isReadOnly: () => stateRef?.settings.readOnlyMode ?? settings.readOnlyMode,
     onSessionsChanged: notifySessionsChanged
   });
@@ -23474,7 +23484,7 @@ async function activate(orca) {
   const portForwardManager = new PortForwardManager({
     transport,
     wsClient,
-    emitStream: (payload) => orca.panels.post("k8s:stream", payload),
+    emitStream: (payload) => postPanelEvent(orca, "k8s:stream", payload),
     onSessionsChanged: notifySessionsChanged
   });
   const dashboardService = new DashboardService({ transport });
@@ -23556,16 +23566,19 @@ async function activate(orca) {
     state.authResolver.clearCache();
   });
   state.disposables.push(
-    orca.panels.handle("k8s:bootstrap", async (input) => handleBootstrap(state, input))
+    orca.panels.handle("k8s:bootstrap", async (input) => toStrictJson(await handleBootstrap(state, input)))
   );
   state.disposables.push(
-    orca.panels.handle("k8s:op", async (input, ctx) => handleOperation(state, input, ctx))
+    orca.panels.handle("k8s:op", async (input, ctx) => toStrictJson(await handleOperation(state, input, ctx)))
   );
   state.disposables.push(
-    orca.panels.handle("k8s:settings.set", async (input) => handleSettingsUpdate(state, input))
+    orca.panels.handle(
+      "k8s:settings.set",
+      async (input) => toStrictJson(await handleSettingsUpdate(state, input))
+    )
   );
   state.disposables.push(
-    orca.panels.handle("k8s:diagnostics", async () => handleDiagnostics(state))
+    orca.panels.handle("k8s:diagnostics", async () => toStrictJson(handleDiagnostics(state)))
   );
   state.disposables.push(
     orca.settings.onDidChange((event) => {
@@ -23592,7 +23605,7 @@ async function activate(orca) {
           state.activeNamespaceOverride = void 0;
           await reloadSnapshot(state);
         }
-        orca.panels.post("k8s:settings", { settings: { ...state.settings } });
+        postPanelEvent(orca, "k8s:settings", { settings: { ...state.settings } });
         broadcastStatus(state);
         await syncStatusBar(state);
       };

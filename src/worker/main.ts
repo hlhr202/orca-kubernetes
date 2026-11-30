@@ -236,8 +236,24 @@ async function syncStatusBar(state: WorkerRuntimeState): Promise<void> {
   }
 }
 
+function toStrictJson<T>(value: T): T {
+  const serialized = JSON.stringify(value);
+  if (serialized === undefined) {
+    return null as T;
+  }
+  return JSON.parse(serialized) as T;
+}
+
+function postPanelEvent<K extends keyof import('orca').PluginPanelEvents>(
+  orca: OrcaWorkerApi,
+  event: K,
+  payload: import('orca').PluginPanelEvents[K]
+): void {
+  orca.panels.post(event, toStrictJson(payload));
+}
+
 function broadcastStatus(state: WorkerRuntimeState): void {
-  state.orca.panels.post('k8s:status', buildStatusPayload(state));
+  postPanelEvent(state.orca, 'k8s:status', buildStatusPayload(state));
 }
 
 function mapErrorToResponse<T = never>(
@@ -929,7 +945,7 @@ async function handleSettingsUpdate(
     await reloadSnapshot(state);
   }
 
-  state.orca.panels.post('k8s:settings', { settings: { ...state.settings } });
+  postPanelEvent(state.orca, 'k8s:settings', { settings: { ...state.settings } });
   broadcastStatus(state);
   await syncStatusBar(state);
 
@@ -960,13 +976,13 @@ function registerCommands(state: WorkerRuntimeState): void {
       state.coordinator.clearAll();
       state.authResolver.clearCache();
       await reloadSnapshot(state);
-      orca.panels.post('k8s:command', {
+      postPanelEvent(orca, 'k8s:command', {
         commandId: COMMAND_IDS.refresh,
         timestamp: Date.now(),
       });
       broadcastStatus(state);
       await syncStatusBar(state);
-      return { ok: true, identityEpoch: state.snapshot.identityEpoch };
+      return toStrictJson({ ok: true, identityEpoch: state.snapshot.identityEpoch });
     })
   );
 
@@ -983,11 +999,11 @@ function registerCommands(state: WorkerRuntimeState): void {
         broadcastStatus(state);
         await syncStatusBar(state);
       }
-      orca.panels.post('k8s:command', {
+      postPanelEvent(orca, 'k8s:command', {
         commandId: COMMAND_IDS.switchContext,
         timestamp: Date.now(),
       });
-      return { ok: true, activeContext: state.snapshot.activeContext };
+      return toStrictJson({ ok: true, activeContext: state.snapshot.activeContext });
     })
   );
 
@@ -995,11 +1011,11 @@ function registerCommands(state: WorkerRuntimeState): void {
     orca.commands.register(COMMAND_IDS.toggleReadOnly, async () => {
       const nextReadOnly = !state.settings.readOnlyMode;
       const result = await handleSettingsUpdate(state, { readOnlyMode: nextReadOnly });
-      orca.panels.post('k8s:command', {
+      postPanelEvent(orca, 'k8s:command', {
         commandId: COMMAND_IDS.toggleReadOnly,
         timestamp: Date.now(),
       });
-      return result;
+      return toStrictJson(result);
     })
   );
 
@@ -1007,21 +1023,21 @@ function registerCommands(state: WorkerRuntimeState): void {
     orca.commands.register(COMMAND_IDS.clearCache, () => {
       const invalidated = state.coordinator.clearAll();
       state.authResolver.clearCache();
-      orca.panels.post('k8s:command', {
+      postPanelEvent(orca, 'k8s:command', {
         commandId: COMMAND_IDS.clearCache,
         timestamp: Date.now(),
       });
-      return { ok: true, invalidated, identityEpoch: state.snapshot.identityEpoch };
+      return toStrictJson({ ok: true, invalidated, identityEpoch: state.snapshot.identityEpoch });
     })
   );
 
   state.disposables.push(
     orca.commands.register(COMMAND_IDS.showPortForwards, () => {
-      orca.panels.post('k8s:command', {
+      postPanelEvent(orca, 'k8s:command', {
         commandId: COMMAND_IDS.showPortForwards,
         timestamp: Date.now(),
       });
-      return { ok: true };
+      return toStrictJson({ ok: true });
     })
   );
 }
@@ -1042,7 +1058,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const inspectService = new InspectService({ transport, cliAdapter });
   const logManager = new LogSessionManager({
     transport,
-    emitStream: (payload) => orca.panels.post('k8s:stream', payload),
+    emitStream: (payload) => postPanelEvent(orca, 'k8s:stream', payload),
   });
 
   // Lazy discovery only: zero authentication or ExecCredential execution during activation!
@@ -1087,7 +1103,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 
   const watchManager = new WatchStreamManager({
     transport,
-    emitStream: (payload) => orca.panels.post('k8s:stream', payload),
+    emitStream: (payload) => postPanelEvent(orca, 'k8s:stream', payload),
     isWatchEnabled: () => stateRef?.settings.enableWatchStream ?? true,
     isNotifyOnWorkloadFailure: () => stateRef?.settings.notifyOnWorkloadFailure ?? false,
     notifyWorkloadFailure: (alert) => {
@@ -1113,7 +1129,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const terminalManager = new TerminalSessionManager({
     transport,
     wsClient,
-    emitStream: (payload) => orca.panels.post('k8s:stream', payload),
+    emitStream: (payload) => postPanelEvent(orca, 'k8s:stream', payload),
     isReadOnly: () => stateRef?.settings.readOnlyMode ?? settings.readOnlyMode,
     onSessionsChanged: notifySessionsChanged,
   });
@@ -1125,7 +1141,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const portForwardManager = new PortForwardManager({
     transport,
     wsClient,
-    emitStream: (payload) => orca.panels.post('k8s:stream', payload),
+    emitStream: (payload) => postPanelEvent(orca, 'k8s:stream', payload),
     onSessionsChanged: notifySessionsChanged,
   });
   const dashboardService = new DashboardService({ transport });
@@ -1211,19 +1227,21 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   });
 
   state.disposables.push(
-    orca.panels.handle('k8s:bootstrap', async (input) => handleBootstrap(state, input))
+    orca.panels.handle('k8s:bootstrap', async (input) => toStrictJson(await handleBootstrap(state, input)))
   );
 
   state.disposables.push(
-    orca.panels.handle('k8s:op', async (input, ctx) => handleOperation(state, input, ctx))
+    orca.panels.handle('k8s:op', async (input, ctx) => toStrictJson(await handleOperation(state, input, ctx)))
   );
 
   state.disposables.push(
-    orca.panels.handle('k8s:settings.set', async (input) => handleSettingsUpdate(state, input))
+    orca.panels.handle('k8s:settings.set', async (input) =>
+      toStrictJson(await handleSettingsUpdate(state, input))
+    )
   );
 
   state.disposables.push(
-    orca.panels.handle('k8s:diagnostics', async () => handleDiagnostics(state))
+    orca.panels.handle('k8s:diagnostics', async () => toStrictJson(handleDiagnostics(state)))
   );
 
   state.disposables.push(
@@ -1255,7 +1273,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
           state.activeNamespaceOverride = undefined;
           await reloadSnapshot(state);
         }
-        orca.panels.post('k8s:settings', { settings: { ...state.settings } });
+        postPanelEvent(orca, 'k8s:settings', { settings: { ...state.settings } });
         broadcastStatus(state);
         await syncStatusBar(state);
       };
