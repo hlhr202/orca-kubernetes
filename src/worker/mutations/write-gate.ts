@@ -42,12 +42,14 @@ export interface WriteGateExecution<T> {
   confirmationToken?: string;
   /** Scope prefixes to invalidate on QueryCoordinator ONLY after confirmed success; `'ALL'` clears all. */
   invalidateScopes?: string[] | 'ALL';
+  /** Optional predicate controlling whether confirmed success invalidates cache (e.g. false on no-op). */
+  shouldInvalidate?: (result: T) => boolean;
   /** Extra secret strings (e.g. Secret key value, kubeconfig tokens) to scrub from all logs/errors. */
   extraSecrets?: readonly string[];
   /** Custom validator executed before in-flight acquisition; throw K8sTransportError('INVALID_PARAMS', ...) on failure. */
   validate?: () => void;
-  /** Non-retried write execution callback. */
-  run: () => Promise<T>;
+  /** Non-retried write execution callback. May register additional secrets discovered at runtime. */
+  run: (ctx: { addSecrets: (secrets: readonly string[]) => void }) => Promise<T>;
 }
 
 interface StoredConfirmationToken {
@@ -248,7 +250,14 @@ export class WriteGate {
 
   public async execute<T>(req: WriteGateExecution<T>): Promise<T> {
     const startedAt = this.now();
-    const extraSecrets = req.extraSecrets ?? [];
+    const extraSecrets: string[] = [...(req.extraSecrets ?? [])];
+    const addSecrets = (secrets: readonly string[]): void => {
+      for (const s of secrets) {
+        if (s && !extraSecrets.includes(s)) {
+          extraSecrets.push(s);
+        }
+      }
+    };
 
     // 1. Static allowlist
     if (!isWriteOperation(req.op)) {
@@ -345,14 +354,17 @@ export class WriteGate {
     this.inFlight.add(fullKey);
     try {
       // 7. Single-shot execution (ZERO automatic retries on writes!)
-      const result = await req.run();
+      const result = await req.run({ addSecrets });
 
-      // 8. Immediate scope cache invalidation on confirmed success
-      if (req.invalidateScopes === 'ALL') {
-        this.coordinator.clearAll();
-      } else if (Array.isArray(req.invalidateScopes)) {
-        for (const prefix of req.invalidateScopes) {
-          this.coordinator.invalidateScope(prefix);
+      // 8. Immediate scope cache invalidation on confirmed success (unless skipped by shouldInvalidate)
+      const doInvalidate = req.shouldInvalidate ? req.shouldInvalidate(result) : true;
+      if (doInvalidate) {
+        if (req.invalidateScopes === 'ALL') {
+          this.coordinator.clearAll();
+        } else if (Array.isArray(req.invalidateScopes)) {
+          for (const prefix of req.invalidateScopes) {
+            this.coordinator.invalidateScope(prefix);
+          }
         }
       }
 

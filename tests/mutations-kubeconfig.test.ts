@@ -1246,4 +1246,220 @@ describe('Phase 3: WriteGate, Resource/Workload Mutations, Staging & Atomic Kube
       await kcDir.cleanup();
     }
   });
+
+  it('enforces WriteGate before filePath/uploadId/YAML parsing, strips [REDACTED] on Secret Apply, rejects [REDACTED] on Secret Create, skips no-op cache invalidation & preserves primary kubeconfig on secondary non-current delete', async () => {
+    mockServer.reset();
+    const loader = new KubeconfigLoader();
+    const authResolver = new AuthResolver({ loader });
+    const transport = new K8sTransport({ authResolver });
+    const coordinator = new QueryCoordinator();
+    const logs: string[] = [];
+    const logger = createWorkerLogger((line) => logs.push(line));
+    const staging = new PayloadStagingStore();
+    const snapshot = await loader.discover({ settingsKubeconfigPath: kubeconfigPath });
+
+    let readOnly = false;
+    const writeGate = new WriteGate({
+      isReadOnly: () => readOnly,
+      getCurrentEpoch: () => snapshot.identityEpoch,
+      coordinator,
+      logger,
+    });
+    const resSvc = new ResourceMutationService({ transport, writeGate, staging });
+
+    // (1a) Stage an upload while writable, then enable readOnlyMode:
+    // - applyManifest must return 403 FORBIDDEN WITHOUT consuming uploadId
+    // - applyMultiDoc with a non-existent filePath must return 403 FORBIDDEN (NOT 404 NOT_FOUND!)
+    const cmYaml = 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: ro-preserved-cm\n  namespace: default\ndata:\n  k: v\n';
+    staging.uploadChunk({ uploadId: 'ro_keep_1', chunkIndex: 0, totalChunks: 1, chunk: cmYaml });
+
+    readOnly = true;
+    await assert.rejects(
+      () => resSvc.createManifest(snapshot, { context: 'dev-ctx', uploadId: 'ro_keep_1' }, snapshot.identityEpoch),
+      (err: unknown) => err instanceof K8sTransportError && err.code === 'FORBIDDEN' && err.statusCode === 403
+    );
+    await assert.rejects(
+      () =>
+        resSvc.executeMultiDoc(
+          snapshot,
+          'apply',
+          { context: 'dev-ctx', filePath: '/nonexistent/path/must-not-be-read.yaml', confirmed: true },
+          snapshot.identityEpoch
+        ),
+      (err: unknown) => err instanceof K8sTransportError && err.code === 'FORBIDDEN' && err.statusCode === 403
+    );
+
+    // Disable readOnlyMode -> staged uploadId is STILL present and succeeds!
+    readOnly = false;
+    const createdAfterRo = await resSvc.createManifest(
+      snapshot,
+      { context: 'dev-ctx', uploadId: 'ro_keep_1' },
+      snapshot.identityEpoch
+    );
+    assert.equal(createdAfterRo.action, 'created');
+    assert.equal(createdAfterRo.name, 'ro-preserved-cm');
+
+    // (1b) Malformed Secret YAML parse error must NEVER echo secret value in error message or logs
+    const LEAK_CANARY = 'SECRET_YAML_PARSE_CANARY_998877';
+    const malformedSecretYaml = `apiVersion: v1\nkind: Secret\nmetadata:\n  name: bad-sec\ndata:\n  pwd: "${LEAK_CANARY}\n  broken: [unterminated\n`;
+    const previewMalformed = await resSvc.previewMultiDoc(snapshot, { context: 'dev-ctx', yaml: malformedSecretYaml });
+    assert.equal(previewMalformed.invalidCount, 1);
+    assert.equal(previewMalformed.documents[0]?.error?.includes(LEAK_CANARY), false, 'Preview YAML error must never leak Secret values');
+
+    await assert.rejects(
+      () => resSvc.applyManifest(snapshot, { context: 'dev-ctx', yaml: malformedSecretYaml }, snapshot.identityEpoch),
+      (err: unknown) =>
+        err instanceof K8sTransportError &&
+        err.code === 'INVALID_PARAMS' &&
+        !err.message.includes(LEAK_CANARY)
+    );
+    assert.equal(logs.join('\n').includes(LEAK_CANARY), false, 'Audit logs must never leak malformed Secret YAML');
+
+    // (2) Masked Secret guard: Create with [REDACTED] rejected; Apply with [REDACTED] strips data and preserves live Secret values!
+    const redactedSecretCreateYaml = [
+      'apiVersion: v1',
+      'kind: Secret',
+      'metadata:',
+      '  name: new-redacted-sec',
+      '  namespace: default',
+      'data:',
+      '  token: "[REDACTED]"',
+    ].join('\n');
+    await assert.rejects(
+      () => resSvc.createManifest(snapshot, { context: 'dev-ctx', yaml: redactedSecretCreateYaml }, snapshot.identityEpoch),
+      (err: unknown) => err instanceof K8sTransportError && err.code === 'INVALID_PARAMS'
+    );
+
+    const maskedSecretEditYaml = [
+      'apiVersion: v1',
+      'kind: Secret',
+      'metadata:',
+      '  name: app-secret',
+      '  namespace: default',
+      '  labels:',
+      '    env: updated',
+      'data:',
+      '  existing: "[REDACTED]"',
+    ].join('\n');
+    const appliedMasked = await resSvc.applyManifest(
+      snapshot,
+      {
+        context: 'dev-ctx',
+        yaml: maskedSecretEditYaml,
+        expectedUid: 'sec-1',
+        expectedResourceVersion: '710',
+        mode: 'merge',
+      },
+      snapshot.identityEpoch
+    );
+    assert.equal(appliedMasked.action, 'applied');
+    const liveSecretAfter = mockServer.mutations.get('/api/v1/namespaces/default/secrets/app-secret')!;
+    assert.equal((liveSecretAfter.metadata as { labels?: Record<string, string> }).labels?.env, 'updated');
+    const liveDataAfter = liveSecretAfter.data as Record<string, string>;
+    assert.equal(
+      Buffer.from(liveDataAfter.existing!, 'base64').toString('utf8'),
+      'SIBLING_SECRET_VALUE',
+      'Applying a masked Secret draft must preserve live Secret values untouched'
+    );
+
+    // (6) addConfigKey redacts sibling live Secret values if PUT error echoes them
+    mockServer.mutations.faults.failWriteStatus = 500;
+    mockServer.mutations.faults.failWriteMessage = 'Server crash echoing SIBLING_SECRET_VALUE and NEW_KEY_SECRET_VAL';
+    await assert.rejects(
+      () =>
+        resSvc.addConfigKey(
+          snapshot,
+          {
+            context: 'dev-ctx',
+            kind: 'Secret',
+            name: 'app-secret',
+            namespace: 'default',
+            key: 'another',
+            value: 'NEW_KEY_SECRET_VAL',
+            confirmed: true,
+          },
+          snapshot.identityEpoch
+        ),
+      (err: unknown) =>
+        err instanceof K8sTransportError &&
+        !err.message.includes('SIBLING_SECRET_VALUE') &&
+        !err.message.includes('NEW_KEY_SECRET_VAL')
+    );
+    mockServer.mutations.faults.failWriteStatus = undefined;
+    mockServer.mutations.faults.failWriteMessage = undefined;
+
+    // (4 & 5) No-op useNamespace skips QueryCoordinator invalidation; deleting non-current secondary context does not rewrite primary.yaml
+    const kcDir = await createTempFixtureDir('orca-kc-reg-');
+    try {
+      const p1 = await kcDir.writeFile(
+        'primary.yaml',
+        buildSyntheticKubeconfig({
+          serverUrl: mockServer.url,
+          caPath,
+          token: 'P1_TOKEN_SECRET',
+          currentContext: 'ctx-1',
+          contextName: 'ctx-1',
+          clusterName: 'c1',
+          userName: 'u1',
+          namespace: 'default',
+        }),
+        0o600
+      );
+      const p2 = await kcDir.writeFile(
+        'secondary.yaml',
+        buildSyntheticKubeconfig({
+          serverUrl: mockServer.url,
+          caPath,
+          token: 'P2_TOKEN_SECRET',
+          currentContext: 'ctx-2',
+          contextName: 'ctx-2',
+          clusterName: 'c2',
+          userName: 'u2',
+          namespace: 'ops',
+        }),
+        0o600
+      );
+      const multiSnap = await loader.discover({ settingsKubeconfigPath: `${p1}${path.delimiter}${p2}` });
+      const kcCoord = new QueryCoordinator();
+      await kcCoord.execute({ cacheKey: 'keep:1', scopeKey: 'keep' }, async () => ({ ok: true }));
+      const kcGate = new WriteGate({
+        isReadOnly: () => false,
+        getCurrentEpoch: () => multiSnap.identityEpoch,
+        coordinator: kcCoord,
+        logger,
+      });
+      const kcSvc = new KubeconfigMutationService({
+        writeGate: kcGate,
+        staging,
+        persistKubeconfigPaths: async () => multiSnap.identityEpoch,
+        onKubeconfigMutated: async () => loader.discover({ settingsKubeconfigPath: `${p1}${path.delimiter}${p2}` }),
+      });
+
+      // No-op useNamespace MUST preserve cached QueryCoordinator entries
+      const noOpRes = await kcSvc.useNamespace(
+        multiSnap,
+        { context: 'ctx-1', namespace: 'default' },
+        multiSnap.identityEpoch
+      );
+      assert.equal(noOpRes.noOp, true);
+      assert.equal(kcCoord.size(), 1, 'No-op useNamespace must not invalidate QueryCoordinator cache');
+
+      // Deleting non-current context ctx-2 from secondary.yaml must NOT rewrite primary.yaml
+      const primaryStatBefore = await stat(p1);
+      await new Promise((r) => setTimeout(r, 15));
+      const delNonCurrent = await kcSvc.deleteContext(
+        multiSnap,
+        { contextName: 'ctx-2', confirmName: 'ctx-2' },
+        multiSnap.identityEpoch
+      );
+      assert.equal(delNonCurrent.changed, true);
+      const primaryStatAfter = await stat(p1);
+      assert.equal(primaryStatAfter.mtimeMs, primaryStatBefore.mtimeMs, 'Primary kubeconfig must not be rewritten when deleting non-current secondary context');
+      assert.equal(primaryStatAfter.ino, primaryStatBefore.ino, 'Primary kubeconfig inode must stay unchanged');
+    } finally {
+      await kcDir.cleanup();
+    }
+
+    transport.close();
+  });
 });

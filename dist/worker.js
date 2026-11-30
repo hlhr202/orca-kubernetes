@@ -14519,9 +14519,14 @@ async function resolvePayloadInput(staging, input, options = {}) {
     400
   );
 }
+function sanitizeYamlParseError(err) {
+  const raw = err?.message ?? "invalid YAML";
+  const firstLine = raw.split(/\r?\n/)[0]?.trim() || "invalid YAML";
+  return redactText(firstLine);
+}
 function parseMultiDocManifests(rawText, defaultNamespace) {
   const warnings = [];
-  const yamlDocs = (0, import_yaml3.parseAllDocuments)(rawText, { prettyErrors: true });
+  const yamlDocs = (0, import_yaml3.parseAllDocuments)(rawText, { prettyErrors: false });
   const nonEmptyDocs = yamlDocs.filter((doc) => doc.contents !== null || doc.errors.length > 0);
   if (nonEmptyDocs.length === 0) {
     throw new K8sTransportError("INVALID_PARAMS", "No Kubernetes manifest documents found in input.", 400);
@@ -14537,6 +14542,22 @@ function parseMultiDocManifests(rawText, defaultNamespace) {
   const parsedDocs = [];
   for (let i = 0; i < nonEmptyDocs.length; i += 1) {
     const doc = nonEmptyDocs[i];
+    if (doc.errors.length > 0) {
+      const range = doc.range;
+      const sliceLen = Array.isArray(range) && range.length >= 2 && typeof range[0] === "number" && typeof range[1] === "number" ? Buffer.byteLength(rawText.slice(range[0], range[1]), "utf8") : Buffer.byteLength(rawText, "utf8");
+      parsedDocs.push({
+        index: i,
+        rawText: "",
+        byteLength: sliceLen,
+        apiVersion: "",
+        kind: "",
+        name: "",
+        namespaced: true,
+        valid: false,
+        error: `YAML syntax error: ${sanitizeYamlParseError(doc.errors[0])}`
+      });
+      continue;
+    }
     const docText = String(doc);
     const byteLength = Buffer.byteLength(docText, "utf8");
     if (byteLength > MAX_SINGLE_DOC_BYTES) {
@@ -14546,20 +14567,6 @@ function parseMultiDocManifests(rawText, defaultNamespace) {
         413,
         { index: i, bytes: byteLength, limit: MAX_SINGLE_DOC_BYTES }
       );
-    }
-    if (doc.errors.length > 0) {
-      parsedDocs.push({
-        index: i,
-        rawText: docText,
-        byteLength,
-        apiVersion: "",
-        kind: "",
-        name: "",
-        namespaced: true,
-        valid: false,
-        error: `YAML syntax error: ${doc.errors[0]?.message ?? "invalid YAML"}`
-      });
-      continue;
     }
     let jsVal;
     try {
@@ -14865,7 +14872,14 @@ var WriteGate = class {
   }
   async execute(req) {
     const startedAt = this.now();
-    const extraSecrets = req.extraSecrets ?? [];
+    const extraSecrets = [...req.extraSecrets ?? []];
+    const addSecrets = (secrets) => {
+      for (const s of secrets) {
+        if (s && !extraSecrets.includes(s)) {
+          extraSecrets.push(s);
+        }
+      }
+    };
     if (!isWriteOperation(req.op)) {
       throw new K8sTransportError(
         "FORBIDDEN",
@@ -14946,12 +14960,15 @@ var WriteGate = class {
     }
     this.inFlight.add(fullKey);
     try {
-      const result = await req.run();
-      if (req.invalidateScopes === "ALL") {
-        this.coordinator.clearAll();
-      } else if (Array.isArray(req.invalidateScopes)) {
-        for (const prefix of req.invalidateScopes) {
-          this.coordinator.invalidateScope(prefix);
+      const result = await req.run({ addSecrets });
+      const doInvalidate = req.shouldInvalidate ? req.shouldInvalidate(result) : true;
+      if (doInvalidate) {
+        if (req.invalidateScopes === "ALL") {
+          this.coordinator.clearAll();
+        } else if (Array.isArray(req.invalidateScopes)) {
+          for (const prefix of req.invalidateScopes) {
+            this.coordinator.invalidateScope(prefix);
+          }
         }
       }
       const durationMs = Math.max(0, this.now() - startedAt);
@@ -15047,13 +15064,10 @@ function parseKubeconfigYamlOrThrow(rawText, label) {
   }
   let parsed;
   try {
-    parsed = (0, import_yaml4.parse)(rawText);
+    parsed = (0, import_yaml4.parse)(rawText, { prettyErrors: false });
   } catch (err) {
-    throw new K8sTransportError(
-      "INVALID_PARAMS",
-      `Failed to parse ${label}: ${redactErrorMessage(err)}`,
-      400
-    );
+    const firstLine = redactErrorMessage(err).split(/\r?\n/)[0]?.trim() || "invalid YAML";
+    throw new K8sTransportError("INVALID_PARAMS", `Failed to parse ${label}: ${firstLine}`, 400);
   }
   return validateKubeconfigObject(parsed, label);
 }
@@ -15188,6 +15202,7 @@ var KubeconfigMutationService = class {
       dedupeKey: `useNamespace:${contextName}:${namespace}`,
       targetLabel: `Use Namespace "${namespace}" on context "${contextName}"`,
       invalidateScopes: "ALL",
+      shouldInvalidate: (result) => result.changed && !result.noOp,
       validate: () => {
         if (!contextName || !namespace) {
           throw new K8sTransportError("INVALID_PARAMS", "context and namespace are required.", 400);
@@ -15378,7 +15393,7 @@ var KubeconfigMutationService = class {
           }
         });
         const primarySource = snapshot.existingSources[0];
-        if (primarySource && path5.resolve(primarySource) !== path5.resolve(plan.sourcePath)) {
+        if (plan.isCurrentContext && primarySource && path5.resolve(primarySource) !== path5.resolve(plan.sourcePath)) {
           await this.withLockedAtomicUpdate(primarySource, {
             mustExist: true,
             transform: (doc) => {
@@ -15411,12 +15426,6 @@ var KubeconfigMutationService = class {
     });
   }
   async mergeIntoKubeconfig(snapshot, req, clientEpoch) {
-    const resolvedInput = await resolvePayloadInput(this.staging, req, {
-      consumeUpload: true,
-      allowFilePath: false
-    });
-    const incomingDoc = parseKubeconfigYamlOrThrow(resolvedInput.text, "Incoming kubeconfig");
-    const extraSecrets = extractSensitiveStringsFromObject(incomingDoc);
     const rawTargetPath = req.targetPath?.trim() || snapshot.existingSources[0] || snapshot.candidatePaths[0] || "";
     return this.writeGate.execute({
       op: "kubeconfig.merge",
@@ -15426,13 +15435,22 @@ var KubeconfigMutationService = class {
       requireConfirmedFlag: true,
       confirmed: req.confirmed,
       invalidateScopes: "ALL",
-      extraSecrets,
       validate: () => {
         if (!rawTargetPath || rawTargetPath.includes("\0")) {
           throw new K8sTransportError("INVALID_PARAMS", "Target kubeconfig path could not be resolved.", 400);
         }
+        if (!req.uploadId?.trim() && !req.yaml?.trim()) {
+          throw new K8sTransportError("INVALID_PARAMS", "Provide kubeconfig YAML or uploadId.", 400);
+        }
       },
-      run: async () => {
+      run: async ({ addSecrets }) => {
+        const resolvedInput = await resolvePayloadInput(this.staging, req, {
+          consumeUpload: true,
+          allowFilePath: false
+        });
+        const incomingDoc = parseKubeconfigYamlOrThrow(resolvedInput.text, "Incoming kubeconfig");
+        const extraSecrets = extractSensitiveStringsFromObject(incomingDoc);
+        addSecrets(extraSecrets);
         const resolvedTarget = path5.resolve(expandHomePath(rawTargetPath, this.homeDir));
         const addedContexts = [];
         const addedClusters = [];
@@ -15520,12 +15538,6 @@ var KubeconfigMutationService = class {
     });
   }
   async saveKubeconfig(snapshot, req, clientEpoch) {
-    const resolvedInput = await resolvePayloadInput(this.staging, req, {
-      consumeUpload: true,
-      allowFilePath: false
-    });
-    const parsedDoc = parseKubeconfigYamlOrThrow(resolvedInput.text, "Kubeconfig");
-    const extraSecrets = extractSensitiveStringsFromObject(parsedDoc);
     const rawTarget = typeof req.targetPath === "string" ? req.targetPath.trim() : "";
     return this.writeGate.execute({
       op: "kubeconfig.save",
@@ -15535,13 +15547,22 @@ var KubeconfigMutationService = class {
       requireConfirmedFlag: true,
       confirmed: req.confirmed,
       invalidateScopes: "ALL",
-      extraSecrets,
       validate: () => {
         if (!rawTarget || rawTarget.includes("\0")) {
           throw new K8sTransportError("INVALID_PARAMS", "targetPath is required.", 400);
         }
+        if (!req.uploadId?.trim() && !req.yaml?.trim()) {
+          throw new K8sTransportError("INVALID_PARAMS", "Provide kubeconfig YAML or uploadId.", 400);
+        }
       },
-      run: async () => {
+      run: async ({ addSecrets }) => {
+        const resolvedInput = await resolvePayloadInput(this.staging, req, {
+          consumeUpload: true,
+          allowFilePath: false
+        });
+        const parsedDoc = parseKubeconfigYamlOrThrow(resolvedInput.text, "Kubeconfig");
+        const extraSecrets = extractSensitiveStringsFromObject(parsedDoc);
+        addSecrets(extraSecrets);
         const resolvedTarget = path5.resolve(expandHomePath(rawTarget, this.homeDir));
         const writeMeta = await this.withLockedAtomicUpdate(resolvedTarget, {
           mustExist: false,
@@ -15785,7 +15806,55 @@ function stripStatusForPatch(obj) {
     delete metaClone.creationTimestamp;
     delete metaClone.generation;
     delete metaClone.uid;
+    if (clone.kind === "Secret" && isRecord2(metaClone.annotations)) {
+      const annClone = { ...metaClone.annotations };
+      const lastApplied = annClone["kubectl.kubernetes.io/last-applied-configuration"];
+      if (typeof lastApplied === "string" && lastApplied.includes(REDACTED)) {
+        delete annClone["kubectl.kubernetes.io/last-applied-configuration"];
+      }
+      metaClone.annotations = annClone;
+    }
     clone.metadata = metaClone;
+  }
+  return clone;
+}
+function hasRedactedSecretEntries(obj) {
+  if (obj.kind !== "Secret") return false;
+  for (const field of ["data", "stringData"]) {
+    const map = obj[field];
+    if (!isRecord2(map)) continue;
+    for (const val of Object.values(map)) {
+      if (val === REDACTED) return true;
+    }
+  }
+  return false;
+}
+function assertNoRedactedSecretOnCreate(obj) {
+  if (hasRedactedSecretEntries(obj)) {
+    throw new K8sTransportError(
+      "INVALID_PARAMS",
+      'Refusing to create Secret with literal "[REDACTED]" placeholder values. Supply real values or use Add Key.',
+      400
+    );
+  }
+}
+function stripRedactedSecretDataForApply(obj) {
+  if (obj.kind !== "Secret") return obj;
+  const clone = { ...obj };
+  for (const field of ["data", "stringData"]) {
+    const map = clone[field];
+    if (!isRecord2(map)) continue;
+    const filtered = {};
+    for (const [k, v] of Object.entries(map)) {
+      if (v !== REDACTED) {
+        filtered[k] = v;
+      }
+    }
+    if (Object.keys(filtered).length === 0) {
+      delete clone[field];
+    } else {
+      clone[field] = filtered;
+    }
   }
   return clone;
 }
@@ -15828,78 +15897,92 @@ var ResourceMutationService = class {
   }
   async applyManifest(snapshot, req, clientEpoch, signal) {
     const defaultNs = getEffectiveNamespace(snapshot, req.context, req.resource?.namespace);
-    const resolved = await resolvePayloadInput(this.staging, req, {
-      consumeUpload: true,
-      allowFilePath: false
-    });
-    const bundle = parseMultiDocManifests(resolved.text, defaultNs);
-    if (bundle.documents.length !== 1) {
-      throw new K8sTransportError(
-        "INVALID_PARAMS",
-        `Single-resource Apply expects 1 document (received ${bundle.documents.length}). Use Apply File for multi-document YAML.`,
-        400
-      );
-    }
-    const doc = bundle.documents[0];
-    if (!doc.valid || !doc.object || !doc.gvr) {
-      throw new K8sTransportError("INVALID_PARAMS", doc.error ?? "Invalid manifest YAML.", 400);
-    }
-    const gvr = resolveGvrFromManifest(doc.apiVersion, doc.kind, req.resource);
-    const meta = getMetadata(doc.object);
-    const name = meta.name?.trim();
-    if (!name) {
-      throw new K8sTransportError("INVALID_PARAMS", "Apply requires metadata.name.", 400);
-    }
-    const namespace = gvr.namespaced ? meta.namespace?.trim() || req.resource?.namespace || defaultNs : void 0;
-    const itemPath = `${buildCollectionPath(gvr, namespace)}/${encodeSeg(name)}`;
     const mode = req.mode ?? "merge";
-    const extraSecrets = extractSensitiveStringsFromObject(doc.object);
+    const dedupeSuffix = req.resource?.name ? `${req.resource.kind ?? "res"}:${req.resource.namespace ?? defaultNs}:${req.resource.name}` : req.uploadId?.trim() || "inline";
     return this.writeGate.execute({
       op: "mutations.apply",
       clientEpoch,
-      dedupeKey: `${req.context}:${gvr.group}/${gvr.version}/${gvr.plural}:${namespace ?? "_cluster"}:${name}`,
-      targetLabel: `${gvr.kind} ${namespace ? `${namespace}/${name}` : name}`,
+      dedupeKey: `${req.context}:apply:${dedupeSuffix}`,
+      targetLabel: req.resource?.name ? `${req.resource.kind ?? "Resource"} ${req.resource.namespace ? `${req.resource.namespace}/` : ""}${req.resource.name}` : `Manifest apply (${req.context})`,
       invalidateScopes: [getContextScopePrefix(snapshot, req.context)],
-      extraSecrets,
-      run: async () => this.applySingleParsedDocument(snapshot, req.context, doc, gvr, name, namespace, itemPath, {
-        mode,
-        expectedUid: req.expectedUid,
-        expectedResourceVersion: req.expectedResourceVersion,
-        extraSecrets,
-        signal
-      })
+      validate: () => {
+        if (!req.uploadId?.trim() && !req.yaml?.trim()) {
+          throw new K8sTransportError("INVALID_PARAMS", "Provide manifest YAML or uploadId.", 400);
+        }
+      },
+      run: async ({ addSecrets }) => {
+        const resolved = await resolvePayloadInput(this.staging, req, {
+          consumeUpload: true,
+          allowFilePath: false
+        });
+        const bundle = parseMultiDocManifests(resolved.text, defaultNs);
+        if (bundle.documents.length !== 1) {
+          throw new K8sTransportError(
+            "INVALID_PARAMS",
+            `Single-resource Apply expects 1 document (received ${bundle.documents.length}). Use Apply File for multi-document YAML.`,
+            400
+          );
+        }
+        const doc = bundle.documents[0];
+        if (!doc.valid || !doc.object || !doc.gvr) {
+          throw new K8sTransportError("INVALID_PARAMS", doc.error ?? "Invalid manifest YAML.", 400);
+        }
+        const extraSecrets = extractSensitiveStringsFromObject(doc.object);
+        addSecrets(extraSecrets);
+        const gvr = resolveGvrFromManifest(doc.apiVersion, doc.kind, req.resource);
+        const meta = getMetadata(doc.object);
+        const name = meta.name?.trim();
+        if (!name) {
+          throw new K8sTransportError("INVALID_PARAMS", "Apply requires metadata.name.", 400);
+        }
+        const namespace = gvr.namespaced ? meta.namespace?.trim() || req.resource?.namespace || defaultNs : void 0;
+        const itemPath = `${buildCollectionPath(gvr, namespace)}/${encodeSeg(name)}`;
+        return this.applySingleParsedDocument(snapshot, req.context, doc, gvr, name, namespace, itemPath, {
+          mode,
+          expectedUid: req.expectedUid,
+          expectedResourceVersion: req.expectedResourceVersion,
+          extraSecrets,
+          signal
+        });
+      }
     });
   }
   async createManifest(snapshot, req, clientEpoch, signal) {
     const defaultNs = getEffectiveNamespace(snapshot, req.context, req.namespace);
-    const resolved = await resolvePayloadInput(this.staging, req, {
-      consumeUpload: true,
-      allowFilePath: false
-    });
-    const bundle = parseMultiDocManifests(resolved.text, defaultNs);
-    if (bundle.documents.length !== 1) {
-      throw new K8sTransportError(
-        "INVALID_PARAMS",
-        `Single-resource Create expects 1 document (received ${bundle.documents.length}). Use Create File for multi-document YAML.`,
-        400
-      );
-    }
-    const doc = bundle.documents[0];
-    if (!doc.valid || !doc.object || !doc.gvr) {
-      throw new K8sTransportError("INVALID_PARAMS", doc.error ?? "Invalid manifest YAML.", 400);
-    }
-    const gvr = doc.gvr;
-    const namespace = gvr.namespaced ? doc.namespace ?? defaultNs : void 0;
-    const collectionPath = buildCollectionPath(gvr, namespace);
-    const extraSecrets = extractSensitiveStringsFromObject(doc.object);
     return this.writeGate.execute({
       op: "mutations.create",
       clientEpoch,
-      dedupeKey: `${req.context}:${gvr.group}/${gvr.version}/${gvr.plural}:${namespace ?? "_cluster"}:${doc.name}`,
-      targetLabel: `${gvr.kind} ${namespace ? `${namespace}/${doc.name}` : doc.name}`,
+      dedupeKey: `${req.context}:create:${req.uploadId?.trim() || defaultNs}`,
+      targetLabel: `Manifest create (${req.context}/${defaultNs})`,
       invalidateScopes: [getContextScopePrefix(snapshot, req.context)],
-      extraSecrets,
-      run: async () => {
+      validate: () => {
+        if (!req.uploadId?.trim() && !req.yaml?.trim()) {
+          throw new K8sTransportError("INVALID_PARAMS", "Provide manifest YAML or uploadId.", 400);
+        }
+      },
+      run: async ({ addSecrets }) => {
+        const resolved = await resolvePayloadInput(this.staging, req, {
+          consumeUpload: true,
+          allowFilePath: false
+        });
+        const bundle = parseMultiDocManifests(resolved.text, defaultNs);
+        if (bundle.documents.length !== 1) {
+          throw new K8sTransportError(
+            "INVALID_PARAMS",
+            `Single-resource Create expects 1 document (received ${bundle.documents.length}). Use Create File for multi-document YAML.`,
+            400
+          );
+        }
+        const doc = bundle.documents[0];
+        if (!doc.valid || !doc.object || !doc.gvr) {
+          throw new K8sTransportError("INVALID_PARAMS", doc.error ?? "Invalid manifest YAML.", 400);
+        }
+        const extraSecrets = extractSensitiveStringsFromObject(doc.object);
+        addSecrets(extraSecrets);
+        assertNoRedactedSecretOnCreate(doc.object);
+        const gvr = doc.gvr;
+        const namespace = gvr.namespaced ? doc.namespace ?? defaultNs : void 0;
+        const collectionPath = buildCollectionPath(gvr, namespace);
         const bodyObj = this.prepareCreateBody(doc.object, namespace, gvr.namespaced);
         const res = await this.transport.requestMutate(
           snapshot,
@@ -15980,24 +16063,35 @@ var ResourceMutationService = class {
   async executeMultiDoc(snapshot, operation, req, clientEpoch, signal) {
     const opName = operation === "apply" ? "mutations.applyMultiDoc" : operation === "create" ? "mutations.createMultiDoc" : "mutations.deleteMultiDoc";
     const defaultNs = getEffectiveNamespace(snapshot, req.context);
-    const resolved = await resolvePayloadInput(this.staging, req, {
-      consumeUpload: true,
-      allowFilePath: true
-    });
-    const bundle = parseMultiDocManifests(resolved.text, defaultNs);
-    const extraSecrets = bundle.documents.flatMap(
-      (d) => d.object ? extractSensitiveStringsFromObject(d.object) : []
-    );
+    const sourceKey = req.uploadId?.trim() || req.filePath?.trim() || "inline";
     return this.writeGate.execute({
       op: opName,
       clientEpoch,
-      dedupeKey: `${req.context}:${operation}:multidoc:${resolved.source}:${resolved.filePath ?? bundle.documents.length}`,
-      targetLabel: `Multi-doc ${operation} (${bundle.documents.length} docs)`,
+      dedupeKey: `${req.context}:${operation}:multidoc:${sourceKey}`,
+      targetLabel: `Multi-doc ${operation} (${req.context})`,
       requireConfirmedFlag: true,
       confirmed: req.confirmed,
       invalidateScopes: [getContextScopePrefix(snapshot, req.context)],
-      extraSecrets,
-      run: async () => {
+      shouldInvalidate: (result) => result.succeeded > 0,
+      validate: () => {
+        if (!req.uploadId?.trim() && !req.filePath?.trim() && !req.yaml?.trim()) {
+          throw new K8sTransportError(
+            "INVALID_PARAMS",
+            "Provide manifest YAML content, a staged uploadId, or a local filePath.",
+            400
+          );
+        }
+      },
+      run: async ({ addSecrets }) => {
+        const resolved = await resolvePayloadInput(this.staging, req, {
+          consumeUpload: true,
+          allowFilePath: true
+        });
+        const bundle = parseMultiDocManifests(resolved.text, defaultNs);
+        const extraSecrets = bundle.documents.flatMap(
+          (d) => d.object ? extractSensitiveStringsFromObject(d.object) : []
+        );
+        addSecrets(extraSecrets);
         const outcomes = [];
         let succeeded = 0;
         let failed = 0;
@@ -16021,6 +16115,7 @@ var ResourceMutationService = class {
           const docSecrets = extractSensitiveStringsFromObject(doc.object);
           try {
             if (operation === "create") {
+              assertNoRedactedSecretOnCreate(doc.object);
               const collectionPath = buildCollectionPath(gvr, namespace);
               const bodyObj = this.prepareCreateBody(doc.object, namespace, gvr.namespaced);
               const res = await this.transport.requestMutate(
@@ -16472,13 +16567,16 @@ var ResourceMutationService = class {
           throw new K8sTransportError("INVALID_PARAMS", "Key value must be a string.", 400);
         }
       },
-      run: async () => {
+      run: async ({ addSecrets }) => {
         const live = await verifyLiveTargetFreshness(this.transport, snapshot, req.context, itemPath, {
           expectedUid: req.expectedUid,
           expectedResourceVersion: req.expectedResourceVersion,
           targetLabel: `${req.kind} ${ns}/${name}`,
           signal
         });
+        const liveSecrets = isSecret ? extractSensitiveStringsFromObject(live.liveObject) : [];
+        if (liveSecrets.length > 0) addSecrets(liveSecrets);
+        const allSecrets = liveSecrets.length > 0 ? [...extraSecrets, ...liveSecrets] : extraSecrets;
         const liveData = isRecord2(live.liveObject.data) ? { ...live.liveObject.data } : {};
         const liveBinaryData = isRecord2(live.liveObject.binaryData) ? { ...live.liveObject.binaryData } : void 0;
         const keyExists = Object.prototype.hasOwnProperty.call(liveData, key) || Boolean(liveBinaryData && Object.prototype.hasOwnProperty.call(liveBinaryData, key));
@@ -16510,7 +16608,7 @@ var ResourceMutationService = class {
             path: itemPath,
             body: updatedObj,
             contentType: "application/json",
-            extraSecrets,
+            extraSecrets: allSecrets,
             signal
           }
         );
@@ -16732,6 +16830,7 @@ var ResourceMutationService = class {
       }
     }
     if (!exists && options.mode !== "server-side") {
+      assertNoRedactedSecretOnCreate(doc.object);
       const collectionPath = buildCollectionPath(gvr, namespace);
       const createBody = this.prepareCreateBody(doc.object, namespace, gvr.namespaced);
       const created = await this.transport.requestMutate(
@@ -16757,7 +16856,11 @@ var ResourceMutationService = class {
         message: `Created ${gvr.kind} "${namespace ? `${namespace}/${name}` : name}".`
       };
     }
-    const patchBody = stripStatusForPatch(doc.object);
+    if (!exists && options.mode === "server-side") {
+      assertNoRedactedSecretOnCreate(doc.object);
+    }
+    const safeObj = stripRedactedSecretDataForApply(doc.object);
+    const patchBody = stripStatusForPatch(safeObj);
     if (isRecord2(patchBody.metadata)) {
       if (gvr.namespaced && namespace && !patchBody.metadata.namespace) {
         patchBody.metadata.namespace = namespace;

@@ -99,13 +99,13 @@ Deliver safe, audited, write-gated Kubernetes resource mutations and atomic kube
 - **Command**: `docker compose run --rm dev pnpm check`
 - **Typecheck (`tsgo --noEmit`)**: PASSED (0 errors)
 - **Build (`tsx scripts/build.ts`)**: PASSED
-  - `dist/worker.js` (636.7 KiB, zero non-Node externals)
-  - `dist/panel.js` (290.5 KiB, browser IIFE, zero externals)
+  - `dist/worker.js` (641.4 KiB, zero non-Node externals)
+  - `dist/panel.js` (292.7 KiB, browser IIFE, zero externals)
   - `dist/panel.css` (30.5 KiB, 22 `--orca-*` tokens, zero hardcoded hex colors)
   - `dist/panel.html` (0.4 KiB)
   - `THIRD_PARTY_NOTICES.txt` (1 bundled package: `yaml`)
-- **Offline Validation (`tsx scripts/validate-manifest.ts`)**: PASSED (82 files, 2245.3 KiB total, 58 source files checked; all authored files strictly ≤ 2,000 lines, TypeScript-only, Manifest v2 compliant)
-- **Test Suites (`node --import tsx --test tests/*.test.ts`)**: PASSED — **35 / 35 tests across 6 domain suites (0 failed, 0 skipped)**
-  - `tests/mutations-kubeconfig.test.ts`: 4 / 4 passed (WriteGate allowlist/readOnlyMode/identityEpoch/dedupe/confirm tokens/zero retries/cache invalidation, >60 KiB chunked staging + TTL + 16-doc/1 MiB caps + symlink checks + sequential multi-doc outcomes, end-to-end Apply/Create/Delete/Delete Now/Scale/Expose/Run CronJob Now/Add & Delete Key with zero Secret leakage/Delete Namespace step reporting, and atomic locked synthetic kubeconfig mutations)
-  - `tests/panel-ui.test.ts`: 9 / 9 passed (including Live vs Draft separation, `Save Draft` ≠ `Apply`, client-side LCS `DiffView`, `readOnlyMode` gating, Delete Now / Scale / Add Key overwrite dialogs, and `Use Namespace` ordered built-in branch reopening)
+- **Offline Validation (`tsx scripts/validate-manifest.ts`)**: PASSED (82 files, 2272.9 KiB total, 58 source files checked; all authored files strictly ≤ 2,000 lines, TypeScript-only, Manifest v2 compliant)
+- **Test Suites (`node --import tsx --test tests/*.test.ts`)**: PASSED — **36 / 36 tests across 6 domain suites (0 failed, 0 skipped)**
+  - `tests/mutations-kubeconfig.test.ts`: 5 / 5 passed (WriteGate allowlist/readOnlyMode/identityEpoch/dedupe/confirm tokens/zero retries/cache invalidation, >60 KiB chunked staging + TTL + 16-doc/1 MiB caps + symlink checks + sequential multi-doc outcomes, end-to-end Apply/Create/Delete/Delete Now/Scale/Expose/Run CronJob Now/Add & Delete Key with zero Secret leakage/Delete Namespace step reporting, atomic locked synthetic kubeconfig mutations, AND post-review regression suite: WriteGate-before-filePath/uploadId/YAML parsing, `prettyErrors: false` YAML parse redaction, Secret `[REDACTED]` Create rejection & Apply preservation, sibling Secret error redaction on `addConfigKey`, no-op `useNamespace` cache preservation, and secondary non-current `deleteContext` preserving primary kubeconfig untouched)
+  - `tests/panel-ui.test.ts`: 9 / 9 passed (including reactive in-place `Save Draft`/`Apply`/`Discard Draft` & dirty badge while typing, masked Secret editor notice, Live vs Draft separation, `Save Draft` ≠ `Apply`, client-side LCS `DiffView`, live inline-action `readOnlyMode` gating, Delete Now / Scale / Add Key overwrite dialogs, multi-doc re-staging retry, and `Use Namespace` ordered built-in branch reopening)
   - `tests/packaging.test.ts`, `tests/kubeconfig-auth.test.ts`, `tests/explorer-tree.test.ts`, `tests/inspect-logs-watch.test.ts`: all passed without regressions

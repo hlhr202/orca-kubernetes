@@ -143,7 +143,72 @@ export function renderManifestEditorTab(ctx: ManifestTabRenderContext): HTMLDivE
   const currentDraft = ctx.draftText ?? liveCode;
   const isDirty = ctx.draftText !== null && ctx.draftText !== liveCode;
   const hasSavedDraft = ctx.draftSavedText !== null && ctx.draftSavedText !== liveCode;
-  const hasUnsavedEdits = isDirty && ctx.draftText !== ctx.draftSavedText;
+
+  const saveDraftBtn = h(
+    'button',
+    {
+      type: 'button',
+      className: 'k8s-btn k8s-btn-xs',
+      dataset: { action: 'save-draft' },
+      disabled: !doc || !isDirty,
+      onClick: () => ctx.onSaveDraft(),
+    },
+    t(locale, 'editor.saveDraft')
+  );
+
+  const discardDraftBtn = h(
+    'button',
+    {
+      type: 'button',
+      className: 'k8s-btn k8s-btn-xs',
+      dataset: { action: 'discard-draft' },
+      hidden: !(isDirty || hasSavedDraft),
+      onClick: () => ctx.onDiscardDraft(),
+    },
+    t(locale, 'editor.discardDraft')
+  );
+
+  const applyBtn = h(
+    'button',
+    {
+      type: 'button',
+      className: 'k8s-btn k8s-btn-xs k8s-btn-primary',
+      dataset: { action: 'apply-manifest' },
+      disabled: ctx.readOnlyMode || !doc || !isDirty || ctx.applying,
+      title: ctx.readOnlyMode ? t(locale, 'editor.readOnlyNotice') : t(locale, 'editor.apply'),
+      onClick: () => ctx.onApply(),
+    },
+    createIcon('check', '', 12),
+    t(locale, 'editor.apply')
+  );
+
+  const draftBadgeEl = h('span', { className: 'k8s-badge', hidden: true });
+  const syncDraftControls = (nextText: string): void => {
+    const dirtyNow = nextText !== liveCode;
+    const savedNow = ctx.draftSavedText !== null && ctx.draftSavedText !== liveCode;
+    const unsavedNow = dirtyNow && nextText !== ctx.draftSavedText;
+
+    saveDraftBtn.disabled = !doc || !dirtyNow;
+    applyBtn.disabled = ctx.readOnlyMode || !doc || !dirtyNow || ctx.applying;
+    discardDraftBtn.hidden = !(dirtyNow || savedNow);
+
+    if (unsavedNow) {
+      draftBadgeEl.hidden = false;
+      draftBadgeEl.className = 'k8s-badge k8s-badge-warning';
+      draftBadgeEl.dataset.draftBadge = 'dirty';
+      draftBadgeEl.textContent = t(locale, 'editor.dirtyBadge');
+    } else if (savedNow) {
+      draftBadgeEl.hidden = false;
+      draftBadgeEl.className = 'k8s-badge k8s-badge-progressing';
+      draftBadgeEl.dataset.draftBadge = 'saved';
+      draftBadgeEl.textContent = t(locale, 'editor.savedDraftBadge');
+    } else {
+      draftBadgeEl.hidden = true;
+      delete draftBadgeEl.dataset.draftBadge;
+      draftBadgeEl.textContent = '';
+    }
+  };
+  syncDraftControls(currentDraft);
 
   const toolbar = h(
     'div',
@@ -216,29 +281,8 @@ export function renderManifestEditorTab(ctx: ManifestTabRenderContext): HTMLDivE
       )
     ),
     // Save Draft (explicitly distinct from Apply!)
-    h(
-      'button',
-      {
-        type: 'button',
-        className: 'k8s-btn k8s-btn-xs',
-        dataset: { action: 'save-draft' },
-        disabled: !doc || !isDirty,
-        onClick: () => ctx.onSaveDraft(),
-      },
-      t(locale, 'editor.saveDraft')
-    ),
-    isDirty || hasSavedDraft
-      ? h(
-          'button',
-          {
-            type: 'button',
-            className: 'k8s-btn k8s-btn-xs',
-            dataset: { action: 'discard-draft' },
-            onClick: () => ctx.onDiscardDraft(),
-          },
-          t(locale, 'editor.discardDraft')
-        )
-      : null,
+    saveDraftBtn,
+    discardDraftBtn,
     // Patch mode selector
     h(
       'select',
@@ -256,19 +300,7 @@ export function renderManifestEditorTab(ctx: ManifestTabRenderContext): HTMLDivE
       h('option', { value: 'server-side', selected: ctx.patchMode === 'server-side' }, t(locale, 'editor.patchServerSide'))
     ),
     // Apply button (write-gated)
-    h(
-      'button',
-      {
-        type: 'button',
-        className: 'k8s-btn k8s-btn-xs k8s-btn-primary',
-        dataset: { action: 'apply-manifest' },
-        disabled: ctx.readOnlyMode || !doc || !isDirty || ctx.applying,
-        title: ctx.readOnlyMode ? t(locale, 'editor.readOnlyNotice') : t(locale, 'editor.apply'),
-        onClick: () => ctx.onApply(),
-      },
-      createIcon('check', '', 12),
-      t(locale, 'editor.apply')
-    ),
+    applyBtn,
     // Refresh (UID-pinned)
     h(
       'button',
@@ -346,12 +378,8 @@ export function renderManifestEditorTab(ctx: ManifestTabRenderContext): HTMLDivE
           t(locale, 'inspector.export')
         )
       : null,
-    // Draft / RV badges
-    hasUnsavedEdits
-      ? h('span', { className: 'k8s-badge k8s-badge-warning', dataset: { draftBadge: 'dirty' } }, t(locale, 'editor.dirtyBadge'))
-      : hasSavedDraft
-        ? h('span', { className: 'k8s-badge k8s-badge-progressing', dataset: { draftBadge: 'saved' } }, t(locale, 'editor.savedDraftBadge'))
-        : null,
+    // Draft / RV badges (updated reactively in-place while typing)
+    draftBadgeEl,
     doc?.uid ? h('span', { className: 'k8s-badge k8s-mono' }, `rv:${doc.resourceVersion ?? '-'}`) : null
   );
 
@@ -383,7 +411,13 @@ export function renderManifestEditorTab(ctx: ManifestTabRenderContext): HTMLDivE
 
   if (doc?.maskedSecret) {
     body.appendChild(
-      h('div', { className: 'k8s-notice k8s-notice-warning' }, t(locale, 'inspector.secretMaskedNotice'))
+      h(
+        'div',
+        { className: 'k8s-notice k8s-notice-warning' },
+        ctx.viewMode === 'live'
+          ? t(locale, 'inspector.secretMaskedNotice')
+          : t(locale, 'editor.secretMaskedEditNotice')
+      )
     );
   }
 
@@ -419,7 +453,10 @@ export function renderManifestEditorTab(ctx: ManifestTabRenderContext): HTMLDivE
         spellcheck: 'false',
       },
       onInput: (event) => {
-        ctx.onDraftInput((event.target as HTMLTextAreaElement).value);
+        const nextText = (event.target as HTMLTextAreaElement).value;
+        ctx.onDraftInput(nextText);
+        // Update Save Draft / Apply / Discard buttons and dirty badge in-place preserving focus & caret
+        syncDraftControls(nextText);
       },
     });
     body.appendChild(textarea);
@@ -812,10 +849,29 @@ export function openMultiDocDialog(opts: MultiDocDialogOptions): Modal {
           let params: Record<string, unknown>;
           if (sourceMode === 'file') {
             params = { context, filePath: pathInput.value.trim(), deleteNow, confirmed: true };
-          } else if (stagedUploadId) {
-            params = { context, uploadId: stagedUploadId, deleteNow, confirmed: true };
           } else {
-            params = { context, yaml: yamlTextarea.value, deleteNow, confirmed: true };
+            let uploadIdToUse = stagedUploadId;
+            // Clear stagedUploadId immediately before execute since worker consumes it;
+            // if retrying after a prior failed execute, re-stage automatically.
+            stagedUploadId = undefined;
+            if (uploadIdToUse) {
+              params = { context, uploadId: uploadIdToUse, deleteNow, confirmed: true };
+            } else {
+              const staged = await stagePayloadIfLarge(opts.bridge, yamlTextarea.value);
+              if (!staged.ok) {
+                errorEl.textContent = staged.message;
+                errorEl.hidden = false;
+                executeBtn.disabled = opts.readOnlyMode;
+                return;
+              }
+              params = {
+                context,
+                yaml: staged.yaml,
+                uploadId: staged.uploadId,
+                deleteNow,
+                confirmed: true,
+              };
+            }
           }
 
           const res = await opts.bridge.op<MultiDocOperationResult>({

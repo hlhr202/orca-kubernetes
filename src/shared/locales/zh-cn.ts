@@ -228,6 +228,7 @@ export const ZH_CN_MESSAGES: LocaleCatalog = {
   'editor.draftSavedToast': '草稿已本地保存。点击“应用到集群”以提交变更。',
   'editor.noChanges': '草稿与实时文档一致（无变更）。',
   'editor.readOnlyNotice': '当前处于只读模式，写操作已禁用。',
+  'editor.secretMaskedEditNotice': 'Secret 值已脱敏为 [REDACTED]，Apply 时将原样保留；如需修改 Secret 键值请使用“添加键”或“删除键”。',
   'editor.applyConfirmTitle': '确认应用变更到集群？',
   'editor.applyConfirmMsg': '确定将草稿应用到 "{0}"（{1} 补丁）？',
   'editor.applySuccess': '已成功应用 "{0}"。',

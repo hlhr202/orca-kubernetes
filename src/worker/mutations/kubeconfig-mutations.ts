@@ -97,13 +97,11 @@ function parseKubeconfigYamlOrThrow(rawText: string, label: string): Record<stri
   }
   let parsed: unknown;
   try {
-    parsed = parseYaml(rawText);
+    // prettyErrors: false prevents raw kubeconfig credential/token lines from being echoed in errors
+    parsed = parseYaml(rawText, { prettyErrors: false });
   } catch (err) {
-    throw new K8sTransportError(
-      'INVALID_PARAMS',
-      `Failed to parse ${label}: ${redactErrorMessage(err)}`,
-      400
-    );
+    const firstLine = redactErrorMessage(err).split(/\r?\n/)[0]?.trim() || 'invalid YAML';
+    throw new K8sTransportError('INVALID_PARAMS', `Failed to parse ${label}: ${firstLine}`, 400);
   }
   return validateKubeconfigObject(parsed, label);
 }
@@ -262,6 +260,7 @@ export class KubeconfigMutationService {
       dedupeKey: `useNamespace:${contextName}:${namespace}`,
       targetLabel: `Use Namespace "${namespace}" on context "${contextName}"`,
       invalidateScopes: 'ALL',
+      shouldInvalidate: (result) => result.changed && !result.noOp,
       validate: () => {
         if (!contextName || !namespace) {
           throw new K8sTransportError('INVALID_PARAMS', 'context and namespace are required.', 400);
@@ -476,9 +475,13 @@ export class KubeconfigMutationService {
           },
         });
 
-        // If first existing source is a different file that still points current-context to deleted context, clear it
+        // If deleting the active current-context and the first existing source is a different file, clear current-context there too
         const primarySource = snapshot.existingSources[0];
-        if (primarySource && path.resolve(primarySource) !== path.resolve(plan.sourcePath)) {
+        if (
+          plan.isCurrentContext &&
+          primarySource &&
+          path.resolve(primarySource) !== path.resolve(plan.sourcePath)
+        ) {
           await this.withLockedAtomicUpdate(primarySource, {
             mustExist: true,
             transform: (doc) => {
@@ -517,19 +520,13 @@ export class KubeconfigMutationService {
     req: MergeKubeconfigRequest,
     clientEpoch?: string
   ): Promise<KubeconfigMutationResult> {
-    const resolvedInput = await resolvePayloadInput(this.staging, req, {
-      consumeUpload: true,
-      allowFilePath: false,
-    });
-    const incomingDoc = parseKubeconfigYamlOrThrow(resolvedInput.text, 'Incoming kubeconfig');
-    const extraSecrets = extractSensitiveStringsFromObject(incomingDoc);
-
     const rawTargetPath =
       req.targetPath?.trim() ||
       snapshot.existingSources[0] ||
       snapshot.candidatePaths[0] ||
       '';
 
+    // Enter WriteGate FIRST before consuming uploadId or parsing kubeconfig YAML
     return this.writeGate.execute({
       op: 'kubeconfig.merge',
       clientEpoch,
@@ -538,13 +535,23 @@ export class KubeconfigMutationService {
       requireConfirmedFlag: true,
       confirmed: req.confirmed,
       invalidateScopes: 'ALL',
-      extraSecrets,
       validate: () => {
         if (!rawTargetPath || rawTargetPath.includes('\0')) {
           throw new K8sTransportError('INVALID_PARAMS', 'Target kubeconfig path could not be resolved.', 400);
         }
+        if (!req.uploadId?.trim() && !req.yaml?.trim()) {
+          throw new K8sTransportError('INVALID_PARAMS', 'Provide kubeconfig YAML or uploadId.', 400);
+        }
       },
-      run: async () => {
+      run: async ({ addSecrets }) => {
+        const resolvedInput = await resolvePayloadInput(this.staging, req, {
+          consumeUpload: true,
+          allowFilePath: false,
+        });
+        const incomingDoc = parseKubeconfigYamlOrThrow(resolvedInput.text, 'Incoming kubeconfig');
+        const extraSecrets = extractSensitiveStringsFromObject(incomingDoc);
+        addSecrets(extraSecrets);
+
         const resolvedTarget = path.resolve(expandHomePath(rawTargetPath, this.homeDir));
         const addedContexts: string[] = [];
         const addedClusters: string[] = [];
@@ -655,14 +662,9 @@ export class KubeconfigMutationService {
     req: SaveKubeconfigRequest,
     clientEpoch?: string
   ): Promise<KubeconfigMutationResult> {
-    const resolvedInput = await resolvePayloadInput(this.staging, req, {
-      consumeUpload: true,
-      allowFilePath: false,
-    });
-    const parsedDoc = parseKubeconfigYamlOrThrow(resolvedInput.text, 'Kubeconfig');
-    const extraSecrets = extractSensitiveStringsFromObject(parsedDoc);
     const rawTarget = typeof req.targetPath === 'string' ? req.targetPath.trim() : '';
 
+    // Enter WriteGate FIRST before consuming uploadId or parsing kubeconfig YAML
     return this.writeGate.execute({
       op: 'kubeconfig.save',
       clientEpoch,
@@ -671,13 +673,23 @@ export class KubeconfigMutationService {
       requireConfirmedFlag: true,
       confirmed: req.confirmed,
       invalidateScopes: 'ALL',
-      extraSecrets,
       validate: () => {
         if (!rawTarget || rawTarget.includes('\0')) {
           throw new K8sTransportError('INVALID_PARAMS', 'targetPath is required.', 400);
         }
+        if (!req.uploadId?.trim() && !req.yaml?.trim()) {
+          throw new K8sTransportError('INVALID_PARAMS', 'Provide kubeconfig YAML or uploadId.', 400);
+        }
       },
-      run: async () => {
+      run: async ({ addSecrets }) => {
+        const resolvedInput = await resolvePayloadInput(this.staging, req, {
+          consumeUpload: true,
+          allowFilePath: false,
+        });
+        const parsedDoc = parseKubeconfigYamlOrThrow(resolvedInput.text, 'Kubeconfig');
+        const extraSecrets = extractSensitiveStringsFromObject(parsedDoc);
+        addSecrets(extraSecrets);
+
         const resolvedTarget = path.resolve(expandHomePath(rawTarget, this.homeDir));
         const writeMeta = await this.withLockedAtomicUpdate(resolvedTarget, {
           mustExist: false,

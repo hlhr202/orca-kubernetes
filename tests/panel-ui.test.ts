@@ -1266,7 +1266,10 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
               apiVersion: { major: 1, minor: 10 },
               identityEpoch: currentEpoch,
               settings: { ...DEFAULT_PLUGIN_SETTINGS },
-              contexts: [{ name: 'dev-ctx', namespace: currentNamespace, isCurrent: true }],
+              contexts: [
+                { name: 'dev-ctx', namespace: currentNamespace, isCurrent: true },
+                { name: 'inactive-ctx', namespace: 'default', isCurrent: false },
+              ],
               activeContext: 'dev-ctx',
               activeNamespace: currentNamespace,
               warnings: [],
@@ -1428,14 +1431,24 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     await app.inspector.openLoad(cmNode);
     const editBtn = app.inspector.element.querySelector<HTMLButtonElement>('[data-manifest-mode="draft"]')!;
     editBtn.click();
+    const saveDraftBtnInitial = app.inspector.element.querySelector<HTMLButtonElement>('[data-action="save-draft"]')!;
+    const applyBtnInitial = app.inspector.element.querySelector<HTMLButtonElement>('[data-action="apply-manifest"]')!;
+    assert.equal(saveDraftBtnInitial.disabled, true, 'Save Draft starts disabled when draft matches Live');
+    assert.equal(applyBtnInitial.disabled, true, 'Apply starts disabled when draft matches Live');
+
     const editorArea = app.inspector.element.querySelector<HTMLTextAreaElement>('textarea.k8s-editor-textarea')!;
     assert.ok(editorArea);
+    editorArea.focus();
     editorArea.value = 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: app-config\ndata:\n  mode: draft-edited\n';
     dispatchInput(editorArea);
     assert.equal(app.inspector.isDraftDirty(), true);
+    // Reactive DOM update while typing (no re-render, button enables immediately!)
+    assert.equal(saveDraftBtnInitial.disabled, false, 'Save Draft must enable immediately on textarea input');
+    assert.equal(applyBtnInitial.disabled, false, 'Apply must enable immediately on textarea input');
+    assert.ok(app.inspector.element.querySelector('[data-draft-badge="dirty"]'));
 
-    // Save Draft locally MUST NOT invoke mutations.apply
-    app.inspector.saveDraftLocally();
+    // Click Save Draft directly in DOM -> MUST NOT invoke mutations.apply
+    saveDraftBtnInitial.click();
     assert.equal(calledOps.some((c) => c.op === 'mutations.apply'), false, 'Save Draft must NOT call mutations.apply');
     assert.ok(app.inspector.element.querySelector('[data-draft-badge="saved"]'));
 
@@ -1446,11 +1459,17 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     assert.ok(app.inspector.element.textContent?.includes('mode: draft-edited'));
     assert.equal(calledOps.some((c) => c.op === 'mutations.apply'), false, 'Diff must NOT invoke write dry-runs');
 
-    // Read-Only Mode disables Apply button & renders read-only notice
+    // Read-Only Mode disables Apply button, renders read-only notice & disables rendered tree inline Use Context button live
+    const useCtxInlineBefore = appRoot.querySelector<HTMLButtonElement>('button[aria-label="Use Context"]')!;
+    assert.ok(useCtxInlineBefore);
+    assert.equal(useCtxInlineBefore.disabled, false);
+
     app.explorer.setReadOnlyMode(true);
     const applyBtnRo = app.inspector.element.querySelector<HTMLButtonElement>('[data-action="apply-manifest"]')!;
     assert.equal(applyBtnRo.disabled, true);
     assert.ok(app.inspector.element.textContent?.includes('Read-Only Mode'));
+    const useCtxInlineRo = appRoot.querySelector<HTMLButtonElement>('button[aria-label="Use Context"]')!;
+    assert.equal(useCtxInlineRo.disabled, true, 'Toggling readOnlyMode must immediately disable inline Use Context button');
 
     // Re-enable writes -> Apply opens confirmation modal and sends mutations.apply
     app.explorer.setReadOnlyMode(false);

@@ -284,6 +284,7 @@
     "editor.draftSavedToast": "Draft saved locally. Click Apply to update the cluster.",
     "editor.noChanges": "Draft matches Live document (no changes).",
     "editor.readOnlyNotice": "Read-Only Mode is active. Write actions are disabled.",
+    "editor.secretMaskedEditNotice": "Secret values are masked as [REDACTED] and preserved untouched on Apply. Use Add Key or Delete Key to modify Secret data.",
     "editor.applyConfirmTitle": "Apply Changes to Cluster?",
     "editor.applyConfirmMsg": 'Apply your draft manifest to "{0}" ({1} patch)?',
     "editor.applySuccess": 'Applied "{0}" successfully.',
@@ -572,6 +573,7 @@
     "editor.draftSavedToast": "\u8349\u7A3F\u5DF2\u672C\u5730\u4FDD\u5B58\u3002\u70B9\u51FB\u201C\u5E94\u7528\u5230\u96C6\u7FA4\u201D\u4EE5\u63D0\u4EA4\u53D8\u66F4\u3002",
     "editor.noChanges": "\u8349\u7A3F\u4E0E\u5B9E\u65F6\u6587\u6863\u4E00\u81F4\uFF08\u65E0\u53D8\u66F4\uFF09\u3002",
     "editor.readOnlyNotice": "\u5F53\u524D\u5904\u4E8E\u53EA\u8BFB\u6A21\u5F0F\uFF0C\u5199\u64CD\u4F5C\u5DF2\u7981\u7528\u3002",
+    "editor.secretMaskedEditNotice": "Secret \u503C\u5DF2\u8131\u654F\u4E3A [REDACTED]\uFF0CApply \u65F6\u5C06\u539F\u6837\u4FDD\u7559\uFF1B\u5982\u9700\u4FEE\u6539 Secret \u952E\u503C\u8BF7\u4F7F\u7528\u201C\u6DFB\u52A0\u952E\u201D\u6216\u201C\u5220\u9664\u952E\u201D\u3002",
     "editor.applyConfirmTitle": "\u786E\u8BA4\u5E94\u7528\u53D8\u66F4\u5230\u96C6\u7FA4\uFF1F",
     "editor.applyConfirmMsg": '\u786E\u5B9A\u5C06\u8349\u7A3F\u5E94\u7528\u5230 "{0}"\uFF08{1} \u8865\u4E01\uFF09\uFF1F',
     "editor.applySuccess": '\u5DF2\u6210\u529F\u5E94\u7528 "{0}"\u3002',
@@ -4344,7 +4346,66 @@
     const currentDraft = ctx.draftText ?? liveCode;
     const isDirty = ctx.draftText !== null && ctx.draftText !== liveCode;
     const hasSavedDraft = ctx.draftSavedText !== null && ctx.draftSavedText !== liveCode;
-    const hasUnsavedEdits = isDirty && ctx.draftText !== ctx.draftSavedText;
+    const saveDraftBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn k8s-btn-xs",
+        dataset: { action: "save-draft" },
+        disabled: !doc || !isDirty,
+        onClick: () => ctx.onSaveDraft()
+      },
+      t(locale, "editor.saveDraft")
+    );
+    const discardDraftBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn k8s-btn-xs",
+        dataset: { action: "discard-draft" },
+        hidden: !(isDirty || hasSavedDraft),
+        onClick: () => ctx.onDiscardDraft()
+      },
+      t(locale, "editor.discardDraft")
+    );
+    const applyBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn k8s-btn-xs k8s-btn-primary",
+        dataset: { action: "apply-manifest" },
+        disabled: ctx.readOnlyMode || !doc || !isDirty || ctx.applying,
+        title: ctx.readOnlyMode ? t(locale, "editor.readOnlyNotice") : t(locale, "editor.apply"),
+        onClick: () => ctx.onApply()
+      },
+      createIcon("check", "", 12),
+      t(locale, "editor.apply")
+    );
+    const draftBadgeEl = h("span", { className: "k8s-badge", hidden: true });
+    const syncDraftControls = (nextText) => {
+      const dirtyNow = nextText !== liveCode;
+      const savedNow = ctx.draftSavedText !== null && ctx.draftSavedText !== liveCode;
+      const unsavedNow = dirtyNow && nextText !== ctx.draftSavedText;
+      saveDraftBtn.disabled = !doc || !dirtyNow;
+      applyBtn.disabled = ctx.readOnlyMode || !doc || !dirtyNow || ctx.applying;
+      discardDraftBtn.hidden = !(dirtyNow || savedNow);
+      if (unsavedNow) {
+        draftBadgeEl.hidden = false;
+        draftBadgeEl.className = "k8s-badge k8s-badge-warning";
+        draftBadgeEl.dataset.draftBadge = "dirty";
+        draftBadgeEl.textContent = t(locale, "editor.dirtyBadge");
+      } else if (savedNow) {
+        draftBadgeEl.hidden = false;
+        draftBadgeEl.className = "k8s-badge k8s-badge-progressing";
+        draftBadgeEl.dataset.draftBadge = "saved";
+        draftBadgeEl.textContent = t(locale, "editor.savedDraftBadge");
+      } else {
+        draftBadgeEl.hidden = true;
+        delete draftBadgeEl.dataset.draftBadge;
+        draftBadgeEl.textContent = "";
+      }
+    };
+    syncDraftControls(currentDraft);
     const toolbar = h(
       "div",
       { className: "k8s-inspector-toolbar" },
@@ -4416,27 +4477,8 @@
         )
       ),
       // Save Draft (explicitly distinct from Apply!)
-      h(
-        "button",
-        {
-          type: "button",
-          className: "k8s-btn k8s-btn-xs",
-          dataset: { action: "save-draft" },
-          disabled: !doc || !isDirty,
-          onClick: () => ctx.onSaveDraft()
-        },
-        t(locale, "editor.saveDraft")
-      ),
-      isDirty || hasSavedDraft ? h(
-        "button",
-        {
-          type: "button",
-          className: "k8s-btn k8s-btn-xs",
-          dataset: { action: "discard-draft" },
-          onClick: () => ctx.onDiscardDraft()
-        },
-        t(locale, "editor.discardDraft")
-      ) : null,
+      saveDraftBtn,
+      discardDraftBtn,
       // Patch mode selector
       h(
         "select",
@@ -4454,19 +4496,7 @@
         h("option", { value: "server-side", selected: ctx.patchMode === "server-side" }, t(locale, "editor.patchServerSide"))
       ),
       // Apply button (write-gated)
-      h(
-        "button",
-        {
-          type: "button",
-          className: "k8s-btn k8s-btn-xs k8s-btn-primary",
-          dataset: { action: "apply-manifest" },
-          disabled: ctx.readOnlyMode || !doc || !isDirty || ctx.applying,
-          title: ctx.readOnlyMode ? t(locale, "editor.readOnlyNotice") : t(locale, "editor.apply"),
-          onClick: () => ctx.onApply()
-        },
-        createIcon("check", "", 12),
-        t(locale, "editor.apply")
-      ),
+      applyBtn,
       // Refresh (UID-pinned)
       h(
         "button",
@@ -4538,8 +4568,8 @@
         createIcon("download", "", 12),
         t(locale, "inspector.export")
       ) : null,
-      // Draft / RV badges
-      hasUnsavedEdits ? h("span", { className: "k8s-badge k8s-badge-warning", dataset: { draftBadge: "dirty" } }, t(locale, "editor.dirtyBadge")) : hasSavedDraft ? h("span", { className: "k8s-badge k8s-badge-progressing", dataset: { draftBadge: "saved" } }, t(locale, "editor.savedDraftBadge")) : null,
+      // Draft / RV badges (updated reactively in-place while typing)
+      draftBadgeEl,
       doc?.uid ? h("span", { className: "k8s-badge k8s-mono" }, `rv:${doc.resourceVersion ?? "-"}`) : null
     );
     const body = h("div", { className: "k8s-inspector-body" }, toolbar);
@@ -4566,7 +4596,11 @@
     }
     if (doc?.maskedSecret) {
       body.appendChild(
-        h("div", { className: "k8s-notice k8s-notice-warning" }, t(locale, "inspector.secretMaskedNotice"))
+        h(
+          "div",
+          { className: "k8s-notice k8s-notice-warning" },
+          ctx.viewMode === "live" ? t(locale, "inspector.secretMaskedNotice") : t(locale, "editor.secretMaskedEditNotice")
+        )
       );
     }
     if (doc?.truncated && doc.warning) {
@@ -4597,7 +4631,9 @@
           spellcheck: "false"
         },
         onInput: (event) => {
-          ctx.onDraftInput(event.target.value);
+          const nextText = event.target.value;
+          ctx.onDraftInput(nextText);
+          syncDraftControls(nextText);
         }
       });
       body.appendChild(textarea);
@@ -4933,10 +4969,27 @@
             let params;
             if (sourceMode === "file") {
               params = { context, filePath: pathInput.value.trim(), deleteNow, confirmed: true };
-            } else if (stagedUploadId) {
-              params = { context, uploadId: stagedUploadId, deleteNow, confirmed: true };
             } else {
-              params = { context, yaml: yamlTextarea.value, deleteNow, confirmed: true };
+              let uploadIdToUse = stagedUploadId;
+              stagedUploadId = void 0;
+              if (uploadIdToUse) {
+                params = { context, uploadId: uploadIdToUse, deleteNow, confirmed: true };
+              } else {
+                const staged = await stagePayloadIfLarge(opts.bridge, yamlTextarea.value);
+                if (!staged.ok) {
+                  errorEl.textContent = staged.message;
+                  errorEl.hidden = false;
+                  executeBtn.disabled = opts.readOnlyMode;
+                  return;
+                }
+                params = {
+                  context,
+                  yaml: staged.yaml,
+                  uploadId: staged.uploadId,
+                  deleteNow,
+                  confirmed: true
+                };
+              }
             }
             const res = await opts.bridge.op({
               op: opName,
@@ -7150,8 +7203,12 @@
       }
     }
     setReadOnlyMode(readOnly) {
+      if (this.readOnlyMode === readOnly) return;
       this.readOnlyMode = readOnly;
       this.inspector.setReadOnlyMode(readOnly);
+      if (this.rootDtos.length > 0) {
+        this.syncTreeFromDtos();
+      }
     }
     getActiveContext() {
       return this.lastBootstrap?.activeContext ?? "";

@@ -408,8 +408,12 @@ export class ClustersExplorer {
   }
 
   public setReadOnlyMode(readOnly: boolean): void {
+    if (this.readOnlyMode === readOnly) return;
     this.readOnlyMode = readOnly;
     this.inspector.setReadOnlyMode(readOnly);
+    if (this.rootDtos.length > 0) {
+      this.syncTreeFromDtos();
+    }
   }
 
   public getActiveContext(): string {

@@ -221,6 +221,7 @@ export const EN_MESSAGES = {
   'editor.draftSavedToast': 'Draft saved locally. Click Apply to update the cluster.',
   'editor.noChanges': 'Draft matches Live document (no changes).',
   'editor.readOnlyNotice': 'Read-Only Mode is active. Write actions are disabled.',
+  'editor.secretMaskedEditNotice': 'Secret values are masked as [REDACTED] and preserved untouched on Apply. Use Add Key or Delete Key to modify Secret data.',
   'editor.applyConfirmTitle': 'Apply Changes to Cluster?',
   'editor.applyConfirmMsg': 'Apply your draft manifest to "{0}" ({1} patch)?',
   'editor.applySuccess': 'Applied "{0}" successfully.',

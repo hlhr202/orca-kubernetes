@@ -11,7 +11,7 @@ import type {
 import { resolveGvrFromManifest, type BuiltinGvr } from '../k8s/resource-paths.ts';
 import { K8sTransportError } from '../k8s/transport.ts';
 import { getMetadata, isRecord } from '../k8s/tree-projection.ts';
-import { redactErrorMessage } from '../security/redact.ts';
+import { redactErrorMessage, redactText } from '../security/redact.ts';
 
 export const MAX_STAGED_TOTAL_BYTES = 16 * 1024 * 1024; // 16 MiB
 export const STAGED_UPLOAD_TTL_MS = 2 * 60 * 1000; // 2 minutes
@@ -353,12 +353,20 @@ export interface ParsedMultiDocBundle {
   warnings: string[];
 }
 
+function sanitizeYamlParseError(err: { message?: string; code?: string } | undefined): string {
+  const raw = err?.message ?? 'invalid YAML';
+  // Strip any multi-line source snippet so raw Secret/kubeconfig lines are never echoed
+  const firstLine = raw.split(/\r?\n/)[0]?.trim() || 'invalid YAML';
+  return redactText(firstLine);
+}
+
 export function parseMultiDocManifests(
   rawText: string,
   defaultNamespace?: string
 ): ParsedMultiDocBundle {
   const warnings: string[] = [];
-  const yamlDocs = parseAllDocuments(rawText, { prettyErrors: true });
+  // prettyErrors: false prevents the YAML parser from embedding raw source lines (e.g. Secret values)
+  const yamlDocs = parseAllDocuments(rawText, { prettyErrors: false });
 
   // Filter out completely empty / comment-only YAML documents
   const nonEmptyDocs = yamlDocs.filter((doc) => doc.contents !== null || doc.errors.length > 0);
@@ -378,6 +386,27 @@ export function parseMultiDocManifests(
 
   for (let i = 0; i < nonEmptyDocs.length; i += 1) {
     const doc = nonEmptyDocs[i]!;
+
+    if (doc.errors.length > 0) {
+      const range = doc.range;
+      const sliceLen =
+        Array.isArray(range) && range.length >= 2 && typeof range[0] === 'number' && typeof range[1] === 'number'
+          ? Buffer.byteLength(rawText.slice(range[0], range[1]), 'utf8')
+          : Buffer.byteLength(rawText, 'utf8');
+      parsedDocs.push({
+        index: i,
+        rawText: '',
+        byteLength: sliceLen,
+        apiVersion: '',
+        kind: '',
+        name: '',
+        namespaced: true,
+        valid: false,
+        error: `YAML syntax error: ${sanitizeYamlParseError(doc.errors[0])}`,
+      });
+      continue;
+    }
+
     const docText = String(doc);
     const byteLength = Buffer.byteLength(docText, 'utf8');
 
@@ -388,21 +417,6 @@ export function parseMultiDocManifests(
         413,
         { index: i, bytes: byteLength, limit: MAX_SINGLE_DOC_BYTES }
       );
-    }
-
-    if (doc.errors.length > 0) {
-      parsedDocs.push({
-        index: i,
-        rawText: docText,
-        byteLength,
-        apiVersion: '',
-        kind: '',
-        name: '',
-        namespaced: true,
-        valid: false,
-        error: `YAML syntax error: ${doc.errors[0]?.message ?? 'invalid YAML'}`,
-      });
-      continue;
     }
 
     let jsVal: unknown;
