@@ -1,23 +1,20 @@
 import type { OrcaFrameApi } from 'orca/frame';
 import type { Disposable, EditorTypography } from 'orca/host';
 import {
-  COMMAND_IDS,
   DEFAULT_PLUGIN_SETTINGS,
-  type BootstrapPayload,
   type PluginSettings,
 } from '../protocol.ts';
+import { isRtlLocale as sharedIsRtlLocale, t } from '../shared/i18n.ts';
 import { PanelBridge } from './bridge.ts';
-import { LiveAnnouncer, clear, copyTextSync, h } from './ui/dom.ts';
+import { LiveAnnouncer, clear, h } from './ui/dom.ts';
 import { createIcon } from './ui/icons.ts';
-import { createEmptyState, createErrorState, Tabs, ToastManager } from './ui/primitives.ts';
+import { ToastManager } from './ui/primitives.ts';
 import { SplitView } from './ui/split-view.ts';
-import { Tree, type TreeNodeData } from './ui/tree.ts';
-
-const RTL_LANGS = new Set(['ar', 'he', 'fa', 'ur']);
+import type { Tree } from './ui/tree.ts';
+import { ClustersExplorer } from './views/clusters-explorer.ts';
 
 export function isRtlLocale(locale: string): boolean {
-  const base = locale.toLowerCase().split(/[-_]/)[0] ?? '';
-  return RTL_LANGS.has(base);
+  return sharedIsRtlLocale(locale);
 }
 
 export function applyColorScheme(scheme: 'light' | 'dark'): void {
@@ -47,19 +44,9 @@ export function applyLocaleDirection(locale: string): void {
   document.documentElement.dir = isRtlLocale(locale) ? 'rtl' : 'ltr';
 }
 
-const DEFAULT_EXPLORER_GROUPS: ReadonlyArray<{ id: string; label: string; icon: TreeNodeData['icon'] }> = [
-  { id: 'group:namespaces', label: 'Namespaces', icon: 'namespace' },
-  { id: 'group:nodes', label: 'Nodes', icon: 'node' },
-  { id: 'group:workloads', label: 'Workloads', icon: 'workload' },
-  { id: 'group:network', label: 'Network', icon: 'network' },
-  { id: 'group:storage', label: 'Storage', icon: 'storage' },
-  { id: 'group:configuration', label: 'Configuration', icon: 'config' },
-  { id: 'group:crds', label: 'Custom Resources', icon: 'crd' },
-  { id: 'group:helm-releases', label: 'Helm Releases', icon: 'helm' },
-];
-
 export interface PanelAppHandle {
   bridge: PanelBridge;
+  explorer: ClustersExplorer;
   tree: Tree;
   splitView: SplitView;
   toasts: ToastManager;
@@ -75,10 +62,9 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
   const toasts = new ToastManager();
 
   let currentSettings: PluginSettings = { ...DEFAULT_PLUGIN_SETTINGS };
-  let lastBootstrap: BootstrapPayload | null = null;
-  let selectedNode: TreeNodeData | null = null;
+  const locale = bridge.getLocale();
 
-  applyLocaleDirection(bridge.getLocale());
+  applyLocaleDirection(locale);
   if (!document.documentElement.classList.contains('light') && !document.documentElement.classList.contains('dark')) {
     const prefersLight =
       typeof window !== 'undefined' &&
@@ -114,165 +100,44 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
     'span',
     { className: 'k8s-badge k8s-badge-warning', hidden: true },
     createIcon('lock', '', 11),
-    'Read-Only'
+    t(locale, 'app.readOnly')
   );
 
-  const epochBadge = h('span', { className: 'k8s-badge k8s-mono' }, 'M0');
+  const contextBadge = h('span', { className: 'k8s-badge k8s-mono', hidden: true }, '');
 
+  let explorerRef: ClustersExplorer | null = null;
   const splitView = new SplitView({
-    initialRatio: 0.3,
+    initialRatio: 0.32,
     minPrimaryPx: 180,
     minSecondaryPx: 240,
-  });
-
-  const inspectorHost = h('div', { className: 'k8s-pane-scroll' });
-
-  const renderInspector = (): void => {
-    clear(inspectorHost);
-    if (!selectedNode) {
-      inspectorHost.appendChild(
-        createEmptyState({
-          icon: 'kubernetes',
-          title: 'Kubernetes Explorer Ready',
-          description: lastBootstrap
-            ? `Connected to Orca Host API ${lastBootstrap.apiVersion.major}.${lastBootstrap.apiVersion.minor}. Select a cluster or resource group to inspect.`
-            : 'Waiting for cluster discovery (Phase 1 kubeconfig & direct HTTPS transport).',
-        })
-      );
-      return;
-    }
-
-    const tabs = new Tabs([
-      {
-        id: 'summary',
-        label: 'Summary',
-        icon: 'info',
-        render: () =>
-          h(
-            'div',
-            { className: 'k8s-inspector-body' },
-            h('div', { className: 'k8s-state-title' }, selectedNode?.label ?? ''),
-            h(
-              'p',
-              { className: 'k8s-state-desc' },
-              selectedNode?.description ??
-                'Resource inspection, Describe, Logs, Events, and Live Watch are mounted in this workspace.'
-            )
-          ),
-      },
-      {
-        id: 'yaml',
-        label: 'YAML',
-        icon: 'file',
-        render: () =>
-          h(
-            'div',
-            { className: 'k8s-inspector-body' },
-            h(
-              'pre',
-              { className: 'k8s-code-pane' },
-              `# ${selectedNode?.label ?? 'resource'}\n# Manifest inspection arrives in Phase 2.`
-            )
-          ),
-      },
-    ]);
-
-    inspectorHost.appendChild(tabs.element);
-  };
-
-  const tree = new Tree({
-    ariaLabel: 'Kubernetes Clusters Explorer',
-    emptyLabel: 'No Kubernetes contexts discovered yet.',
-    onSelect: (node) => {
-      selectedNode = node;
-      splitView.setActivePane('secondary');
-      renderInspector();
-      announcer.announce(`Selected ${node.label}`);
+    onRatioChange: (ratio) => {
+      explorerRef?.persistSplitRatio(ratio);
     },
   });
 
-  const buildShellNodes = (payload: BootstrapPayload | null): TreeNodeData[] => {
-    const contextNodes: TreeNodeData[] =
-      payload && payload.contexts.length > 0
-        ? payload.contexts.map((ctx) => ({
-            id: `context:${ctx.name}`,
-            label: ctx.name,
-            description: ctx.namespace ? `ns: ${ctx.namespace}` : undefined,
-            icon: 'cluster',
-            tone: ctx.isCurrent ? 'ready' : 'muted',
-            expandable: ctx.isCurrent,
-            expanded: ctx.isCurrent,
-            inlineActions: [
-              {
-                id: 'copy-name',
-                label: 'Copy Name',
-                icon: 'copy',
-                onSelect: (n) => {
-                  const ok = copyTextSync(n.label);
-                  toasts.show({
-                    message: ok ? `Copied "${n.label}"` : 'Copy failed',
-                    tone: ok ? 'success' : 'warning',
-                  });
-                },
-              },
-            ],
-            children: ctx.isCurrent
-              ? DEFAULT_EXPLORER_GROUPS.map((g) => ({
-                  id: `${ctx.name}:${g.id}`,
-                  label: g.label,
-                  icon: g.icon,
-                  expandable: true,
-                  state: 'empty',
-                }))
-              : undefined,
-          }))
-        : [
-            {
-              id: 'context:pending',
-              label: 'Clusters',
-              description: 'awaiting kubeconfig',
-              icon: 'cluster',
-              tone: 'muted',
-              expandable: true,
-              expanded: true,
-              children: DEFAULT_EXPLORER_GROUPS.map((g) => ({
-                id: g.id,
-                label: g.label,
-                icon: g.icon,
-                expandable: true,
-                state: 'empty',
-              })),
-            },
-          ];
-
-    return contextNodes;
-  };
-
-  const refresh = async (forceReload = false): Promise<void> => {
-    const result = await bridge.bootstrap({ forceReload });
-    if (result.stale) return;
-    if (result.response.ok) {
-      lastBootstrap = result.response.data;
-      currentSettings = result.response.data.settings;
-      readOnlyBadge.hidden = !currentSettings.readOnlyMode;
-      epochBadge.textContent = result.response.data.identityEpoch.slice(0, 10);
-      tree.setNodes(buildShellNodes(lastBootstrap));
-      renderInspector();
-    } else {
-      tree.setNodes(buildShellNodes(null));
-      clear(inspectorHost);
-      inspectorHost.appendChild(
-        createErrorState({
-          title: 'Worker Bootstrap Unavailable',
-          description: result.response.error.message,
-          actionLabel: 'Retry',
-          onAction: () => {
-            void refresh(true);
-          },
-        })
-      );
-    }
-  };
+  const explorer = new ClustersExplorer({
+    bridge,
+    orca,
+    splitView,
+    toasts,
+    announcer,
+    getLocale: () => bridge.getLocale(),
+    onSettingsSynced: (settings) => {
+      currentSettings = settings;
+      readOnlyBadge.hidden = !settings.readOnlyMode;
+    },
+    onBootstrapSynced: (payload) => {
+      if (payload.activeContext) {
+        contextBadge.hidden = false;
+        contextBadge.textContent = payload.activeNamespace
+          ? `${payload.activeContext} (${payload.activeNamespace})`
+          : payload.activeContext;
+      } else {
+        contextBadge.hidden = true;
+      }
+    },
+  });
+  explorerRef = explorer;
 
   const header = h(
     'header',
@@ -284,10 +149,10 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
         'div',
         { className: 'k8s-brand' },
         createIcon('kubernetes', 'k8s-brand-icon', 16),
-        h('h1', { className: 'k8s-title' }, 'Kubernetes')
+        h('h1', { className: 'k8s-title' }, t(locale, 'app.title'))
       ),
       readOnlyBadge,
-      epochBadge
+      contextBadge
     ),
     h(
       'div',
@@ -297,10 +162,10 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
         {
           type: 'button',
           className: 'k8s-icon-btn',
-          title: 'Refresh Explorer',
-          attrs: { 'aria-label': 'Refresh Explorer' },
+          title: t(locale, 'toolbar.refreshExplorer'),
+          attrs: { 'aria-label': t(locale, 'toolbar.refreshExplorer') },
           onClick: () => {
-            void refresh(true);
+            void explorer.refreshExplorer(true);
           },
         },
         createIcon('refresh', '', 14)
@@ -310,32 +175,11 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
         {
           type: 'button',
           className: 'k8s-icon-btn',
-          title: 'Collapse All',
-          attrs: { 'aria-label': 'Collapse All' },
-          onClick: () => tree.collapseAll(),
+          title: t(locale, 'toolbar.collapseAll'),
+          attrs: { 'aria-label': t(locale, 'toolbar.collapseAll') },
+          onClick: () => explorer.collapseAll(),
         },
         createIcon('collapse', '', 14)
-      )
-    )
-  );
-
-  const explorerHeader = h(
-    'div',
-    { className: 'k8s-pane-header' },
-    h('span', null, 'Clusters'),
-    h(
-      'div',
-      { className: 'k8s-pane-header-actions' },
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'k8s-icon-btn',
-          title: 'Collapse All',
-          attrs: { 'aria-label': 'Collapse All' },
-          onClick: () => tree.collapseAll(),
-        },
-        createIcon('collapse', '', 13)
       )
     )
   );
@@ -351,14 +195,13 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
         onClick: () => splitView.setActivePane('primary'),
       },
       createIcon('arrow-left', 'k8s-icon-rtl-flip', 12),
-      'Clusters'
+      t(locale, 'app.backToClusters')
     )
   );
 
-  splitView.primaryPane.appendChild(explorerHeader);
-  splitView.primaryPane.appendChild(h('div', { className: 'k8s-pane-scroll' }, tree.element));
+  splitView.primaryPane.appendChild(explorer.primaryContainer);
   splitView.secondaryPane.appendChild(mobileBackBar);
-  splitView.secondaryPane.appendChild(inspectorHost);
+  splitView.secondaryPane.appendChild(explorer.inspectorHost);
 
   const workspace = h('main', { className: 'k8s-workspace' }, splitView.element);
 
@@ -376,32 +219,39 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
   );
 
   disposables.push(
-    bridge.onEvent('k8s:command', ({ commandId }) => {
-      if (commandId === COMMAND_IDS.refresh || commandId === COMMAND_IDS.clearCache) {
-        void refresh(true);
-      } else if (commandId === COMMAND_IDS.toggleReadOnly) {
-        toasts.show({
-          message: currentSettings.readOnlyMode ? 'Read-Only Mode enabled' : 'Read-Only Mode disabled',
-          tone: 'info',
-        });
+    bridge.onEvent('k8s:status', (status) => {
+      readOnlyBadge.hidden = !status.readOnlyMode;
+      if (status.activeContext) {
+        contextBadge.hidden = false;
+        contextBadge.textContent = status.activeNamespace
+          ? `${status.activeContext} (${status.activeNamespace})`
+          : status.activeContext;
+      } else {
+        contextBadge.hidden = true;
       }
     })
   );
 
-  tree.setNodes(buildShellNodes(null));
-  renderInspector();
+  disposables.push(
+    bridge.onEvent('k8s:command', ({ commandId }) => {
+      explorer.handleCommandEvent(commandId, currentSettings.readOnlyMode);
+    })
+  );
+
+  const refresh = (forceReload = false): Promise<void> => explorer.refreshExplorer(forceReload);
   if (bridge.isConnectedToHost()) {
     void refresh(false);
   }
 
   return {
     bridge,
-    tree,
+    explorer,
+    tree: explorer.tree,
     splitView,
     toasts,
     refresh,
     dispose: () => {
-      tree.dispose();
+      explorer.dispose();
       splitView.dispose();
       toasts.clearAll();
       announcer.dispose();

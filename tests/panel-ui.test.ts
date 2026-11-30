@@ -8,7 +8,10 @@ import {
   MAX_REQUEST_BYTES,
   okResponse,
   type BootstrapPayload,
+  type OperationRequestInput,
 } from '../src/protocol.ts';
+import { interpolateMessage, resolveLocale, t } from '../src/shared/i18n.ts';
+import type { NodeInfoSummary, TreeBranchResponse } from '../src/shared/tree-types.ts';
 import { PanelBridge } from '../src/panel/bridge.ts';
 import {
   applyColorScheme,
@@ -578,6 +581,256 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
       'Custom Resources',
       'Helm Releases',
     ]);
+
+    handle.dispose();
+  });
+
+  it('supports ClustersExplorer lazy expansion, Refresh Branch, Collapse All, Copy Name, Show Info, Load more, storage ratio, and zh-CN i18n preserving English group names', async () => {
+    // 1. i18n single-pass opaque interpolation & locale resolution
+    assert.equal(resolveLocale('zh-CN'), 'zh-CN');
+    assert.equal(resolveLocale('zh-Hans'), 'zh-CN');
+    assert.equal(resolveLocale('en-US'), 'en');
+    assert.equal(
+      interpolateMessage('Copied "{0}" with {1}', ['{1}', 'safe']),
+      'Copied "{1}" with safe',
+      'Interpolation must be strictly single-pass opaque'
+    );
+    assert.equal(t('zh-CN', 'toolbar.refreshExplorer'), '刷新浏览器');
+    assert.equal(t('en-US', 'toolbar.refreshExplorer'), 'Refresh Explorer');
+
+    // Mock execCommand('copy') to capture copied raw text
+    let copiedText = '';
+    (document as unknown as { execCommand: (cmd: string) => boolean }).execCommand = (cmd: string) => {
+      if (cmd === 'copy') {
+        const active = document.activeElement as HTMLTextAreaElement | null;
+        copiedText = active?.value ?? '';
+        return true;
+      }
+      return false;
+    };
+
+    const storageMap = new Map<string, unknown>([['ui.splitRatio', 0.42]]);
+    let nsFetchCount = 0;
+
+    const mockBootstrap: BootstrapPayload = {
+      pluginVersion: '1.0.0',
+      apiVersion: { major: 1, minor: 10 },
+      identityEpoch: 'k8s-p1-ui-01',
+      settings: { ...DEFAULT_PLUGIN_SETTINGS },
+      contexts: [
+        { name: 'dev-ctx', namespace: 'default', isCurrent: true, server: 'https://127.0.0.1:6443' },
+        { name: 'inactive-ctx', namespace: 'prod', isCurrent: false, server: 'https://127.0.0.1:6444' },
+      ],
+      activeContext: 'dev-ctx',
+      activeNamespace: 'default',
+      warnings: [],
+      kubeconfigWarnings: [{ code: 'KUBECONFIG_MISSING', message: 'Optional config missing' }],
+      capabilities: { statusBar: true, notifications: true },
+    };
+
+    const mockOrca = {
+      api: { major: 1, minor: 10 },
+      locale: 'zh-CN',
+      host: { has: () => false, call: async () => undefined },
+      plugin: {
+        request: async (name: string, input: unknown) => {
+          if (name === 'k8s:bootstrap') {
+            return okResponse(mockBootstrap, mockBootstrap.identityEpoch);
+          }
+          if (name === 'k8s:op') {
+            const req = input as OperationRequestInput;
+            if (req.op === 'clusters.getChildren') {
+              const p = req.params ?? {};
+              if (p.nodeKind === 'group' && (p.resource as { groupKey?: string })?.groupKey === 'namespaces') {
+                nsFetchCount += 1;
+                const branch: TreeBranchResponse = {
+                  nodes: [
+                    {
+                      id: 'dev-ctx:namespace:default',
+                      kind: 'namespace',
+                      label: '* default',
+                      copyValue: 'default',
+                      icon: 'namespace',
+                      tone: 'ready',
+                      expandable: false,
+                      context: 'dev-ctx',
+                      namespace: 'default',
+                      resource: { kind: 'Namespace', name: 'default' },
+                      actions: ['copy-name', 'show-info'],
+                    },
+                  ],
+                  fetchedAt: Date.now(),
+                };
+                return okResponse(branch, mockBootstrap.identityEpoch);
+              }
+              if (p.nodeKind === 'group' && (p.resource as { groupKey?: string })?.groupKey === 'custom-resources') {
+                const branch: TreeBranchResponse = {
+                  nodes: [
+                    {
+                      id: 'dev-ctx:crd-inst:w-1',
+                      kind: 'crd-instance',
+                      label: 'w-1',
+                      copyValue: 'w-1',
+                      icon: 'crd',
+                      expandable: false,
+                      context: 'dev-ctx',
+                      actions: ['copy-name', 'show-info'],
+                    },
+                    {
+                      id: 'dev-ctx:load-more:widgets',
+                      kind: 'load-more',
+                      label: 'Load more...',
+                      copyValue: '',
+                      icon: 'more',
+                      expandable: false,
+                      context: 'dev-ctx',
+                      cursor: {
+                        token: 'p2',
+                        group: 'alpha.example.io',
+                        version: 'v1',
+                        plural: 'widgets',
+                        crdName: 'widgets.alpha.example.io',
+                        namespaced: true,
+                        namespace: 'default',
+                        crdUid: 'u1',
+                        crdResourceVersion: '100',
+                        listResourceVersion: '900',
+                        queryKey: 'q1',
+                        expiresAt: Date.now() + 60_000,
+                      },
+                      actions: ['load-more'],
+                    },
+                  ],
+                  fetchedAt: Date.now(),
+                };
+                return okResponse(branch, mockBootstrap.identityEpoch);
+              }
+              if (p.nodeKind === 'load-more') {
+                const branch: TreeBranchResponse = {
+                  nodes: [
+                    {
+                      id: 'dev-ctx:crd-inst:w-2',
+                      kind: 'crd-instance',
+                      label: 'w-2',
+                      copyValue: 'w-2',
+                      icon: 'crd',
+                      expandable: false,
+                      context: 'dev-ctx',
+                      actions: ['copy-name', 'show-info'],
+                    },
+                  ],
+                  fetchedAt: Date.now(),
+                };
+                return okResponse(branch, mockBootstrap.identityEpoch);
+              }
+            }
+            if (req.op === 'clusters.getNodeInfo') {
+              const info: NodeInfoSummary = {
+                nodeId: String(req.params?.nodeId ?? ''),
+                nodeKind: 'namespace',
+                title: 'default',
+                subtitle: 'Namespace',
+                fields: [
+                  { label: 'Context', value: 'dev-ctx', mono: true },
+                  { label: 'Name', value: 'default', mono: true },
+                ],
+              };
+              return okResponse(info, mockBootstrap.identityEpoch);
+            }
+          }
+          return okResponse({}, mockBootstrap.identityEpoch);
+        },
+        on: (): Disposable => ({ dispose: () => {} }),
+      },
+      storage: {
+        get: async <T>(k: string) => storageMap.get(k) as T | undefined,
+        set: async (k: string, v: unknown) => {
+          storageMap.set(k, v);
+        },
+        delete: async (k: string) => {
+          storageMap.delete(k);
+        },
+        keys: async () => [...storageMap.keys()],
+        onDidChange: (): Disposable => ({ dispose: () => {} }),
+      },
+      settings: {} as OrcaFrameApi['settings'],
+      on: (): Disposable => ({ dispose: () => {} }),
+    } as unknown as OrcaFrameApi;
+
+    const appRoot = h('div', { id: 'app', className: 'k8s-root' });
+    document.body.appendChild(appRoot);
+
+    const handle = mountPanelApp(appRoot, mockOrca);
+    await handle.refresh(false);
+    await new Promise((r) => setTimeout(r, 10));
+
+    // SplitView restored persisted ratio from storage:own and persists updates
+    assert.equal(handle.splitView.getRatio(), 0.42);
+    handle.splitView.setRatio(0.36);
+    assert.equal(storageMap.get('ui.splitRatio'), 0.36);
+
+    // zh-CN chrome localized, while all 8 Clusters group names remain exact English
+    const refreshBtn = appRoot.querySelector<HTMLButtonElement>('.k8s-header button[aria-label="刷新浏览器"]');
+    assert.ok(refreshBtn, 'Header toolbar should be localized in zh-CN');
+    const labels = Array.from(appRoot.querySelectorAll<HTMLElement>('[role="treeitem"] .k8s-tree-label')).map(
+      (el) => el.textContent
+    );
+    assert.deepEqual(labels, [
+      'dev-ctx',
+      'Namespaces',
+      'Nodes',
+      'Workloads',
+      'Network',
+      'Storage',
+      'Configuration',
+      'Custom Resources',
+      'Helm Releases',
+      'inactive-ctx',
+    ]);
+
+    // Inactive context has no Refresh Branch action
+    const inactiveRow = appRoot.querySelector<HTMLElement>('[data-node-id="context:inactive-ctx"]')!;
+    assert.equal(inactiveRow.getAttribute('aria-expanded'), null);
+    assert.equal(inactiveRow.querySelector('button[aria-label="刷新分支"]'), null);
+
+    // Lazy expand Namespaces -> '* default', Copy Name copies raw 'default' (not '* default')
+    handle.tree.setExpanded('dev-ctx:group:namespaces', true);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(nsFetchCount, 1);
+
+    const nsRow = appRoot.querySelector<HTMLElement>('[data-node-id="dev-ctx:namespace:default"]')!;
+    assert.ok(nsRow);
+    assert.equal(nsRow.querySelector('.k8s-tree-label')?.textContent, '* default');
+    assert.equal(nsRow.querySelector('button[aria-label="刷新分支"]'), null, 'Leaf node must not show Refresh Branch');
+
+    const copyBtn = nsRow.querySelector<HTMLButtonElement>('button[aria-label="复制名称"]')!;
+    assert.ok(copyBtn);
+    copyBtn.click();
+    assert.equal(copiedText, 'default');
+
+    // Show Info renders structured info grid in secondary pane
+    const infoBtn = nsRow.querySelector<HTMLButtonElement>('button[aria-label="显示信息"]')!;
+    assert.ok(infoBtn);
+    infoBtn.click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.ok(appRoot.querySelector('.k8s-info-grid')?.textContent?.includes('dev-ctx'));
+
+    // Refresh Branch forces fresh worker fetch
+    await handle.explorer.refreshBranch('dev-ctx:group:namespaces');
+    assert.equal(nsFetchCount, 2);
+
+    // Load more replaces continuation node in place with next page
+    handle.tree.setExpanded('dev-ctx:group:custom-resources', true);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.ok(appRoot.querySelector('[data-node-id="dev-ctx:load-more:widgets"]'));
+    handle.tree.selectNode('dev-ctx:load-more:widgets');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(appRoot.querySelector('[data-node-id="dev-ctx:load-more:widgets"]'), null);
+    assert.ok(appRoot.querySelector('[data-node-id="dev-ctx:crd-inst:w-2"]'));
+
+    // Collapse All collapses all expanded branches
+    handle.explorer.collapseAll();
+    assert.equal(handle.tree.isExpanded('context:dev-ctx'), false);
 
     handle.dispose();
   });

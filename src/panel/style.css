@@ -1067,6 +1067,135 @@ code {
   gap: var(--k8s-space-3);
 }
 
+/* Explorer Pane, Warnings & Show Info Grid */
+.k8s-explorer-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.k8s-warning-host {
+  padding: 6px 8px;
+  border-block-end: 1px solid var(--k8s-hairline);
+  background: var(--k8s-badge-warning-bg);
+}
+
+.k8s-warning-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--orca-foreground);
+}
+
+.k8s-warning-banner-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.k8s-warning-banner-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--k8s-status-warning);
+}
+
+.k8s-warning-list {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--orca-muted-foreground);
+}
+
+.k8s-info-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.k8s-info-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.k8s-info-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.k8s-info-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(110px, 140px) minmax(0, 1fr);
+  gap: 6px 12px;
+  padding: 10px 12px;
+  border-radius: var(--orca-radius, 6px);
+  border: 1px solid var(--k8s-hairline);
+  background: var(--orca-card);
+}
+
+.k8s-info-key {
+  color: var(--orca-muted-foreground);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.k8s-info-val {
+  margin: 0;
+  color: var(--orca-card-foreground);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.k8s-info-warnings {
+  padding: 8px 10px;
+  border-radius: var(--orca-radius, 6px);
+  background: var(--k8s-badge-warning-bg);
+  color: var(--k8s-status-warning);
+  font-size: 11.5px;
+}
+
+.k8s-info-warnings-title {
+  font-weight: 600;
+  margin-block-end: 4px;
+}
+
+.k8s-info-warning-item {
+  margin: 0;
+}
+
+.k8s-context-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.k8s-context-choice {
+  justify-content: flex-start;
+  width: 100%;
+  height: 32px;
+  padding-inline: 10px;
+}
+
+.k8s-context-choice-name {
+  flex: 1 1 auto;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Responsive @container Breakpoints (<560px, 560-959px, >=960px) */
 @container k8s-panel (max-width: 559px) {
   .k8s-split-view {

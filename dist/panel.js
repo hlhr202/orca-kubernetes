@@ -38,6 +38,201 @@
     return identityEpoch ? { ok: false, error, identityEpoch } : { ok: false, error };
   }
 
+  // src/shared/locales/en.ts
+  var EN_MESSAGES = {
+    "app.title": "Kubernetes",
+    "app.clusters": "Clusters",
+    "app.readOnly": "Read-Only",
+    "app.readOnlyEnabled": "Read-Only Mode enabled",
+    "app.readOnlyDisabled": "Read-Only Mode disabled",
+    "app.readyTitle": "Kubernetes Explorer Ready",
+    "app.readyDesc": "Select a context, group, or resource in the Clusters tree to inspect.",
+    "app.noContextsTitle": "No Kubernetes Contexts Found",
+    "app.noContextsDesc": "Configure kubeconfigPath in Settings or set KUBECONFIG to browse clusters.",
+    "app.bootstrapUnavailable": "Worker Bootstrap Unavailable",
+    "app.retry": "Retry",
+    "app.dismiss": "Dismiss",
+    "app.backToClusters": "Clusters",
+    "app.cacheCleared": "Cleared {0} cached entries.",
+    "app.refreshed": "Explorer refreshed.",
+    "app.switchContextPrompt": "Switch active Kubernetes context",
+    "app.contextSwitched": 'Active context switched to "{0}".',
+    "app.noOtherContexts": "No other contexts available to switch.",
+    "toolbar.refreshExplorer": "Refresh Explorer",
+    "toolbar.collapseAll": "Collapse All",
+    "action.refreshBranch": "Refresh Branch",
+    "action.copyName": "Copy Name",
+    "action.showInfo": "Show Info",
+    "action.loadMore": "Load more",
+    "toast.copied": 'Copied "{0}"',
+    "toast.copyFailed": "Copy failed",
+    "toast.loadFailed": "Failed to load {0}: {1}",
+    "toast.branchTruncated": "Result truncated to stay within Orca IPC response budget.",
+    "tree.ariaLabel": "Kubernetes Clusters Explorer",
+    "tree.empty": "No Kubernetes contexts discovered.",
+    "tree.loading": "Loading...",
+    "tree.noItems": "No items",
+    "tree.failed": "Failed to load",
+    "tree.stale": "stale",
+    "tree.activeBadge": "active",
+    "tree.loadMore": "Load more...",
+    "tree.invalidSelector": "No matching Pods (invalid or empty selector)",
+    "info.tabSummary": "Info",
+    "info.loading": "Loading resource details...",
+    "info.loadFailed": "Failed to load resource info",
+    "info.fieldContext": "Context",
+    "info.fieldCluster": "Cluster",
+    "info.fieldServer": "API Server",
+    "info.fieldNamespace": "Namespace",
+    "info.fieldKind": "Kind",
+    "info.fieldName": "Name",
+    "info.fieldApiVersion": "API Version",
+    "info.fieldUid": "UID",
+    "info.fieldResourceVersion": "Resource Version",
+    "info.fieldStatus": "Status",
+    "info.fieldCreated": "Created",
+    "info.fieldScope": "Scope",
+    "info.fieldNode": "Node",
+    "info.fieldPodIp": "Pod IP",
+    "info.fieldReady": "Ready",
+    "info.fieldReplicas": "Replicas",
+    "info.fieldServiceType": "Type",
+    "info.fieldClusterIp": "Cluster IP",
+    "info.fieldPorts": "Ports",
+    "info.fieldChart": "Chart",
+    "info.fieldAppVersion": "App Version",
+    "info.fieldRevision": "Revision",
+    "info.fieldUpdated": "Updated",
+    "info.fieldKey": "Key",
+    "info.fieldSource": "Kubeconfig Source",
+    "info.warningsTitle": "Warnings",
+    "info.secretValuesHidden": "Secret values are never exposed in tree listings.",
+    "warning.bannerTitle": "Kubeconfig Warnings ({0})",
+    "statusBar.noContext": "Kubernetes",
+    "statusBar.tooltipContext": "Context: {0}",
+    "statusBar.tooltipNamespace": "Namespace: {0}",
+    "statusBar.tooltipMode": "Mode: {0}",
+    "statusBar.modeReadOnly": "Read-Only",
+    "statusBar.modeReadWrite": "Read/Write"
+  };
+
+  // src/shared/locales/zh-cn.ts
+  var ZH_CN_MESSAGES = {
+    "app.title": "Kubernetes",
+    "app.clusters": "Clusters",
+    "app.readOnly": "\u53EA\u8BFB",
+    "app.readOnlyEnabled": "\u5DF2\u542F\u7528\u53EA\u8BFB\u6A21\u5F0F",
+    "app.readOnlyDisabled": "\u5DF2\u5173\u95ED\u53EA\u8BFB\u6A21\u5F0F",
+    "app.readyTitle": "Kubernetes \u6D4F\u89C8\u5668\u5DF2\u5C31\u7EEA",
+    "app.readyDesc": "\u5728 Clusters \u6811\u4E2D\u9009\u62E9\u4E0A\u4E0B\u6587\u3001\u5206\u7EC4\u6216\u8D44\u6E90\u4EE5\u67E5\u770B\u8BE6\u60C5\u3002",
+    "app.noContextsTitle": "\u672A\u53D1\u73B0 Kubernetes \u4E0A\u4E0B\u6587",
+    "app.noContextsDesc": "\u8BF7\u5728\u8BBE\u7F6E\u4E2D\u914D\u7F6E kubeconfigPath \u6216\u8BBE\u7F6E KUBECONFIG \u73AF\u5883\u53D8\u91CF\u4EE5\u6D4F\u89C8\u96C6\u7FA4\u3002",
+    "app.bootstrapUnavailable": "Worker \u521D\u59CB\u5316\u4E0D\u53EF\u7528",
+    "app.retry": "\u91CD\u8BD5",
+    "app.dismiss": "\u5173\u95ED",
+    "app.backToClusters": "Clusters",
+    "app.cacheCleared": "\u5DF2\u6E05\u9664 {0} \u6761\u7F13\u5B58\u8BB0\u5F55\u3002",
+    "app.refreshed": "\u5DF2\u5237\u65B0\u6D4F\u89C8\u5668\u3002",
+    "app.switchContextPrompt": "\u5207\u6362\u5F53\u524D Kubernetes \u4E0A\u4E0B\u6587",
+    "app.contextSwitched": '\u5F53\u524D\u4E0A\u4E0B\u6587\u5DF2\u5207\u6362\u4E3A "{0}"\u3002',
+    "app.noOtherContexts": "\u6CA1\u6709\u53EF\u5207\u6362\u7684\u5176\u4ED6\u4E0A\u4E0B\u6587\u3002",
+    "toolbar.refreshExplorer": "\u5237\u65B0\u6D4F\u89C8\u5668",
+    "toolbar.collapseAll": "\u5168\u90E8\u6298\u53E0",
+    "action.refreshBranch": "\u5237\u65B0\u5206\u652F",
+    "action.copyName": "\u590D\u5236\u540D\u79F0",
+    "action.showInfo": "\u663E\u793A\u4FE1\u606F",
+    "action.loadMore": "\u52A0\u8F7D\u66F4\u591A",
+    "toast.copied": '\u5DF2\u590D\u5236 "{0}"',
+    "toast.copyFailed": "\u590D\u5236\u5931\u8D25",
+    "toast.loadFailed": "\u52A0\u8F7D {0} \u5931\u8D25\uFF1A{1}",
+    "toast.branchTruncated": "\u7ED3\u679C\u5DF2\u622A\u65AD\u4EE5\u6EE1\u8DB3 Orca IPC \u54CD\u5E94\u5927\u5C0F\u9650\u5236\u3002",
+    "tree.ariaLabel": "Kubernetes Clusters \u6D4F\u89C8\u5668",
+    "tree.empty": "\u672A\u53D1\u73B0 Kubernetes \u4E0A\u4E0B\u6587\u3002",
+    "tree.loading": "\u52A0\u8F7D\u4E2D...",
+    "tree.noItems": "\u6682\u65E0\u9879\u76EE",
+    "tree.failed": "\u52A0\u8F7D\u5931\u8D25",
+    "tree.stale": "\u5DF2\u8FC7\u671F",
+    "tree.activeBadge": "\u5F53\u524D",
+    "tree.loadMore": "\u52A0\u8F7D\u66F4\u591A...",
+    "tree.invalidSelector": "\u65E0\u5339\u914D Pod\uFF08\u9009\u62E9\u5668\u65E0\u6548\u6216\u4E3A\u7A7A\uFF09",
+    "info.tabSummary": "\u4FE1\u606F",
+    "info.loading": "\u6B63\u5728\u52A0\u8F7D\u8D44\u6E90\u8BE6\u60C5...",
+    "info.loadFailed": "\u52A0\u8F7D\u8D44\u6E90\u4FE1\u606F\u5931\u8D25",
+    "info.fieldContext": "\u4E0A\u4E0B\u6587",
+    "info.fieldCluster": "\u96C6\u7FA4",
+    "info.fieldServer": "API \u670D\u52A1\u5668",
+    "info.fieldNamespace": "\u547D\u540D\u7A7A\u95F4",
+    "info.fieldKind": "\u7C7B\u578B",
+    "info.fieldName": "\u540D\u79F0",
+    "info.fieldApiVersion": "API \u7248\u672C",
+    "info.fieldUid": "UID",
+    "info.fieldResourceVersion": "\u8D44\u6E90\u7248\u672C",
+    "info.fieldStatus": "\u72B6\u6001",
+    "info.fieldCreated": "\u521B\u5EFA\u65F6\u95F4",
+    "info.fieldScope": "\u4F5C\u7528\u57DF",
+    "info.fieldNode": "\u8282\u70B9",
+    "info.fieldPodIp": "Pod IP",
+    "info.fieldReady": "\u5C31\u7EEA",
+    "info.fieldReplicas": "\u526F\u672C",
+    "info.fieldServiceType": "\u670D\u52A1\u7C7B\u578B",
+    "info.fieldClusterIp": "Cluster IP",
+    "info.fieldPorts": "\u7AEF\u53E3",
+    "info.fieldChart": "Chart",
+    "info.fieldAppVersion": "\u5E94\u7528\u7248\u672C",
+    "info.fieldRevision": "\u4FEE\u8BA2\u7248\u672C",
+    "info.fieldUpdated": "\u66F4\u65B0\u65F6\u95F4",
+    "info.fieldKey": "\u952E\u540D",
+    "info.fieldSource": "Kubeconfig \u6765\u6E90",
+    "info.warningsTitle": "\u8B66\u544A",
+    "info.secretValuesHidden": "\u6811\u5217\u8868\u7EDD\u4E0D\u5C55\u793A Secret \u7684\u503C\u3002",
+    "warning.bannerTitle": "Kubeconfig \u8B66\u544A ({0})",
+    "statusBar.noContext": "Kubernetes",
+    "statusBar.tooltipContext": "\u4E0A\u4E0B\u6587\uFF1A{0}",
+    "statusBar.tooltipNamespace": "\u547D\u540D\u7A7A\u95F4\uFF1A{0}",
+    "statusBar.tooltipMode": "\u6A21\u5F0F\uFF1A{0}",
+    "statusBar.modeReadOnly": "\u53EA\u8BFB",
+    "statusBar.modeReadWrite": "\u8BFB\u5199"
+  };
+
+  // src/shared/i18n.ts
+  var CATALOGS = {
+    en: EN_MESSAGES,
+    "zh-CN": ZH_CN_MESSAGES
+  };
+  var RTL_LANGS = /* @__PURE__ */ new Set(["ar", "he", "fa", "ur"]);
+  function isRtlLocale(locale) {
+    const base = locale.trim().toLowerCase().split(/[-_]/)[0] ?? "";
+    return RTL_LANGS.has(base);
+  }
+  function resolveLocale(tag) {
+    if (!tag || typeof tag !== "string") {
+      return "en";
+    }
+    const normalized = tag.trim().toLowerCase().replace(/_/g, "-");
+    if (normalized === "zh" || normalized === "zh-cn" || normalized === "zh-hans" || normalized.startsWith("zh-hans-") || normalized === "zh-sg") {
+      return "zh-CN";
+    }
+    return "en";
+  }
+  function interpolateMessage(template, args) {
+    if (args.length === 0) {
+      return template;
+    }
+    return template.replace(/\{(\d+)\}/g, (match, indexStr) => {
+      const idx = Number(indexStr);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= args.length) {
+        return match;
+      }
+      return String(args[idx]);
+    });
+  }
+  function t(locale, key, ...args) {
+    const resolved = resolveLocale(locale);
+    const catalog = CATALOGS[resolved] ?? EN_MESSAGES;
+    const template = catalog[key] ?? EN_MESSAGES[key] ?? key;
+    return interpolateMessage(template, args);
+  }
+
   // src/panel/bridge.ts
   var encoder = new TextEncoder();
   function measureJsonBytes(payload) {
@@ -550,14 +745,14 @@
     setTabs(tabs, activeTabId) {
       this.tabs = tabs;
       const candidate = activeTabId ?? this.activeId;
-      this.activeId = candidate && tabs.some((t) => t.id === candidate) ? candidate : tabs[0]?.id ?? null;
+      this.activeId = candidate && tabs.some((t2) => t2.id === candidate) ? candidate : tabs[0]?.id ?? null;
       this.render();
     }
     getActiveId() {
       return this.activeId;
     }
     select(tabId, focus = false) {
-      if (!this.tabs.some((t) => t.id === tabId) || this.activeId === tabId) return;
+      if (!this.tabs.some((t2) => t2.id === tabId) || this.activeId === tabId) return;
       this.activeId = tabId;
       this.render();
       if (focus) {
@@ -615,7 +810,7 @@
         buttons.push(btn);
         this.tabList.appendChild(btn);
       }
-      const active = this.tabs.find((t) => t.id === this.activeId);
+      const active = this.tabs.find((t2) => t2.id === this.activeId);
       if (active) {
         const panel = h(
           "div",
@@ -869,6 +1064,145 @@
       } else if (event.key === "End") {
         event.preventDefault();
         this.setRatio(this.maxRatio);
+      }
+    }
+  };
+
+  // src/shared/tree-types.ts
+  var EXPLORER_GROUP_SPECS = Object.freeze([
+    { key: "namespaces", label: "Namespaces", icon: "namespace" },
+    { key: "nodes", label: "Nodes", icon: "node" },
+    { key: "workloads", label: "Workloads", icon: "workload" },
+    { key: "network", label: "Network", icon: "network" },
+    { key: "storage", label: "Storage", icon: "storage" },
+    { key: "configuration", label: "Configuration", icon: "config" },
+    { key: "custom-resources", label: "Custom Resources", icon: "crd" },
+    { key: "helm-releases", label: "Helm Releases", icon: "helm" }
+  ]);
+
+  // src/panel/ui/dialog.ts
+  var dialogIdCounter = 0;
+  function getFocusableElements(container) {
+    const selector = [
+      "button:not([disabled])",
+      "input:not([disabled])",
+      "textarea:not([disabled])",
+      "select:not([disabled])",
+      "a[href]",
+      '[tabindex]:not([tabindex="-1"])'
+    ].join(", ");
+    return Array.from(container.querySelectorAll(selector)).filter(
+      (el) => !el.hidden && el.getAttribute("aria-hidden") !== "true"
+    );
+  }
+  var Modal = class {
+    backdrop;
+    dialog;
+    onClose;
+    previousFocus;
+    closed = false;
+    constructor(options) {
+      this.onClose = options.onClose;
+      this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialogIdCounter += 1;
+      const titleId = `k8s-dialog-title-${dialogIdCounter}`;
+      const closeBtn = h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-icon-btn",
+          title: "Close",
+          attrs: { "aria-label": "Close dialog" },
+          onClick: () => this.close()
+        },
+        createIcon("close", "", 14)
+      );
+      const header = h(
+        "div",
+        { className: "k8s-modal-header" },
+        h("h2", { id: titleId, className: "k8s-modal-title" }, options.title),
+        closeBtn
+      );
+      const bodyNodes = Array.isArray(options.body) ? options.body : [options.body];
+      const bodyEl = h("div", { className: "k8s-modal-body" }, ...bodyNodes);
+      const footerEl = options.footer && options.footer.length > 0 ? h("div", { className: "k8s-modal-footer" }, ...options.footer) : null;
+      this.dialog = h(
+        "div",
+        {
+          className: `k8s-modal k8s-modal-${options.width ?? "md"}`,
+          role: "dialog",
+          tabIndex: -1,
+          attrs: {
+            "aria-modal": "true",
+            "aria-labelledby": titleId
+          },
+          onKeyDown: (event) => this.handleKeyDown(event)
+        },
+        header,
+        bodyEl,
+        footerEl
+      );
+      this.backdrop = h(
+        "div",
+        {
+          className: "k8s-modal-backdrop",
+          onClick: (event) => {
+            if (options.closeOnBackdrop !== false && event.target === this.backdrop) {
+              this.close();
+            }
+          }
+        },
+        this.dialog
+      );
+    }
+    open(parent = document.body) {
+      if (this.closed) return;
+      parent.appendChild(this.backdrop);
+      const focusables = getFocusableElements(this.dialog);
+      const initialTarget = focusables.find((el) => el.tagName === "INPUT" || el.tagName === "TEXTAREA") ?? focusables[0];
+      if (initialTarget) {
+        initialTarget.focus();
+      } else {
+        this.dialog.focus();
+      }
+    }
+    close() {
+      if (this.closed) return;
+      this.closed = true;
+      this.backdrop.remove();
+      if (this.previousFocus && this.previousFocus.isConnected) {
+        this.previousFocus.focus();
+      }
+      this.onClose?.();
+    }
+    isOpen() {
+      return !this.closed && this.backdrop.isConnected;
+    }
+    handleKeyDown(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        this.close();
+        return;
+      }
+      if (event.key === "Tab") {
+        const focusables = getFocusableElements(this.dialog);
+        if (focusables.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (event.shiftKey) {
+          if (active === first || !this.dialog.contains(active)) {
+            event.preventDefault();
+            last?.focus();
+          }
+        } else if (active === last || !this.dialog.contains(active)) {
+          event.preventDefault();
+          first?.focus();
+        }
       }
     }
   };
@@ -1431,11 +1765,712 @@
     }
   };
 
+  // src/panel/views/clusters-explorer.ts
+  var SPLIT_RATIO_STORAGE_KEY = "ui.splitRatio";
+  function mapDtoIcon(icon) {
+    return icon;
+  }
+  var ClustersExplorer = class {
+    tree;
+    primaryContainer;
+    inspectorHost;
+    bridge;
+    orca;
+    splitView;
+    toasts;
+    announcer;
+    getLocale;
+    onSettingsSynced;
+    onBootstrapSynced;
+    warningsHost;
+    dtoById = /* @__PURE__ */ new Map();
+    parentById = /* @__PURE__ */ new Map();
+    loadedNodeIds = /* @__PURE__ */ new Set();
+    rootDtos = [];
+    lastBootstrap = null;
+    selectedNodeId = null;
+    currentInfo = null;
+    warningsDismissed = false;
+    switchModal = null;
+    constructor(options) {
+      this.bridge = options.bridge;
+      this.orca = options.orca;
+      this.splitView = options.splitView;
+      this.toasts = options.toasts;
+      this.announcer = options.announcer;
+      this.getLocale = options.getLocale;
+      this.onSettingsSynced = options.onSettingsSynced;
+      this.onBootstrapSynced = options.onBootstrapSynced;
+      this.warningsHost = h("div", { className: "k8s-warning-host", hidden: true });
+      this.inspectorHost = h("div", { className: "k8s-pane-scroll" });
+      const locale = this.getLocale();
+      this.tree = new Tree({
+        ariaLabel: t(locale, "tree.ariaLabel"),
+        emptyLabel: t(locale, "tree.empty"),
+        onSelect: (node) => {
+          this.selectedNodeId = node.id;
+          const dto = this.dtoById.get(node.id);
+          this.announcer.announce(node.label);
+          if (dto?.kind === "load-more") {
+            void this.handleLoadMore(dto);
+            return;
+          }
+          if (dto) {
+            this.splitView.setActivePane("secondary");
+            void this.showNodeInfo(dto);
+          }
+        },
+        onActivate: (node) => {
+          const dto = this.dtoById.get(node.id);
+          if (dto?.kind === "load-more") {
+            void this.handleLoadMore(dto);
+          } else if (dto) {
+            void this.showNodeInfo(dto);
+          }
+        },
+        onToggleExpand: (node, expanded) => {
+          const dto = this.dtoById.get(node.id);
+          if (dto) {
+            dto.expanded = expanded;
+          }
+          if (!expanded) return;
+          if (!dto || !dto.expandable) return;
+          if (this.loadedNodeIds.has(dto.id)) return;
+          if (dto.children && dto.children.length > 0) {
+            this.loadedNodeIds.add(dto.id);
+            return;
+          }
+          void this.loadBranch(dto, false);
+        },
+        getContextActions: (node) => {
+          const dto = this.dtoById.get(node.id);
+          return dto ? this.buildActions(dto, "context") : [];
+        }
+      });
+      const explorerHeader = h(
+        "div",
+        { className: "k8s-pane-header" },
+        h("span", null, t(locale, "app.clusters")),
+        h(
+          "div",
+          { className: "k8s-pane-header-actions" },
+          h(
+            "button",
+            {
+              type: "button",
+              className: "k8s-icon-btn",
+              title: t(locale, "toolbar.refreshExplorer"),
+              attrs: { "aria-label": t(locale, "toolbar.refreshExplorer") },
+              onClick: () => {
+                void this.refreshExplorer(true);
+              }
+            },
+            createIcon("refresh", "", 13)
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "k8s-icon-btn",
+              title: t(locale, "toolbar.collapseAll"),
+              attrs: { "aria-label": t(locale, "toolbar.collapseAll") },
+              onClick: () => this.collapseAll()
+            },
+            createIcon("collapse", "", 13)
+          )
+        )
+      );
+      this.primaryContainer = h(
+        "div",
+        { className: "k8s-explorer-pane" },
+        explorerHeader,
+        this.warningsHost,
+        h("div", { className: "k8s-pane-scroll" }, this.tree.element)
+      );
+      this.renderEmptyInspector();
+      void this.restoreSplitRatio();
+    }
+    async restoreSplitRatio() {
+      if (!this.orca?.storage?.get) return;
+      try {
+        const saved = await this.orca.storage.get(SPLIT_RATIO_STORAGE_KEY);
+        if (typeof saved === "number" && Number.isFinite(saved) && saved >= 0.18 && saved <= 0.72) {
+          this.splitView.setRatio(saved);
+        }
+      } catch {
+      }
+    }
+    persistSplitRatio(ratio) {
+      if (!this.orca?.storage?.set) return;
+      void this.orca.storage.set(SPLIT_RATIO_STORAGE_KEY, ratio).catch(() => {
+      });
+    }
+    collapseAll() {
+      const clearDtoExpanded = (list) => {
+        for (const item of list) {
+          item.expanded = false;
+          if (item.children) clearDtoExpanded(item.children);
+        }
+      };
+      clearDtoExpanded(this.rootDtos);
+      this.tree.collapseAll();
+    }
+    async refreshExplorer(forceReload = false) {
+      const locale = this.getLocale();
+      if (forceReload) {
+        this.loadedNodeIds.clear();
+        this.warningsDismissed = false;
+      }
+      const result = await this.bridge.bootstrap({ forceReload });
+      if (result.stale) return;
+      if (!result.response.ok) {
+        this.rootDtos = [];
+        this.syncTreeFromDtos();
+        clear(this.inspectorHost);
+        this.inspectorHost.appendChild(
+          createErrorState({
+            title: t(locale, "app.bootstrapUnavailable"),
+            description: result.response.error.message,
+            actionLabel: t(locale, "app.retry"),
+            onAction: () => {
+              void this.refreshExplorer(true);
+            }
+          })
+        );
+        return;
+      }
+      const payload = result.response.data;
+      this.lastBootstrap = payload;
+      this.onSettingsSynced?.(payload.settings);
+      this.onBootstrapSynced?.(payload);
+      this.renderWarnings(payload.kubeconfigWarnings, payload.warnings);
+      this.rootDtos = this.deriveRootDtos(payload);
+      this.syncTreeFromDtos();
+      if (forceReload) {
+        this.toasts.show({ message: t(locale, "app.refreshed"), tone: "info", durationMs: 2200 });
+      }
+      if (this.selectedNodeId && this.dtoById.has(this.selectedNodeId)) {
+        const selectedDto = this.dtoById.get(this.selectedNodeId);
+        if (selectedDto) {
+          void this.showNodeInfo(selectedDto);
+          return;
+        }
+      }
+      this.renderEmptyInspector();
+    }
+    async refreshBranch(nodeId) {
+      const dto = this.dtoById.get(nodeId);
+      if (!dto || !dto.expandable) return;
+      this.tree.setExpanded(dto.id, true, false);
+      await this.loadBranch(dto, true);
+    }
+    async clearCache() {
+      const locale = this.getLocale();
+      const res = await this.bridge.op({
+        op: "clusters.clearCache"
+      });
+      if (!res.stale && res.response.ok) {
+        this.toasts.show({
+          message: t(locale, "app.cacheCleared", res.response.data.invalidated),
+          tone: "info"
+        });
+      }
+      await this.refreshExplorer(true);
+    }
+    openSwitchContextModal() {
+      const locale = this.getLocale();
+      const contexts = this.lastBootstrap?.contexts ?? [];
+      if (contexts.length === 0) {
+        this.toasts.show({ message: t(locale, "app.noOtherContexts"), tone: "warning" });
+        return;
+      }
+      this.switchModal?.close();
+      const listEl = h(
+        "div",
+        { className: "k8s-context-list" },
+        ...contexts.map(
+          (ctx) => h(
+            "button",
+            {
+              type: "button",
+              className: ctx.isCurrent ? "k8s-btn is-active k8s-context-choice" : "k8s-btn k8s-context-choice",
+              onClick: () => {
+                this.switchModal?.close();
+                void this.selectContext(ctx.name);
+              }
+            },
+            createIcon("cluster", ctx.isCurrent ? "k8s-tone-ready" : "k8s-tone-muted", 14),
+            h("span", { className: "k8s-context-choice-name" }, ctx.name),
+            ctx.isCurrent ? h("span", { className: "k8s-badge k8s-badge-ready" }, t(locale, "tree.activeBadge")) : null
+          )
+        )
+      );
+      const modal = new Modal({
+        title: t(locale, "app.switchContextPrompt"),
+        width: "sm",
+        body: listEl,
+        footer: [
+          h(
+            "button",
+            {
+              type: "button",
+              className: "k8s-btn",
+              onClick: () => modal.close()
+            },
+            t(locale, "app.dismiss")
+          )
+        ]
+      });
+      this.switchModal = modal;
+      modal.open();
+    }
+    async selectContext(contextName) {
+      const locale = this.getLocale();
+      const res = await this.bridge.op(
+        {
+          op: "clusters.selectContext",
+          params: { context: contextName }
+        },
+        { scope: "selectContext", bindEpoch: false }
+      );
+      if (res.stale) return;
+      if (!res.response.ok) {
+        this.toasts.show({
+          message: res.response.error.message,
+          tone: "error"
+        });
+        return;
+      }
+      this.loadedNodeIds.clear();
+      if (res.response.identityEpoch) {
+        this.bridge.resetBoundary(res.response.identityEpoch);
+      }
+      this.toasts.show({
+        message: t(locale, "app.contextSwitched", contextName),
+        tone: "success"
+      });
+      await this.refreshExplorer(false);
+    }
+    handleCommandEvent(commandId, readOnlyMode) {
+      const locale = this.getLocale();
+      if (commandId === COMMAND_IDS.refresh || commandId === COMMAND_IDS.clearCache) {
+        void this.refreshExplorer(true);
+      } else if (commandId === COMMAND_IDS.switchContext) {
+        this.openSwitchContextModal();
+      } else if (commandId === COMMAND_IDS.toggleReadOnly) {
+        this.toasts.show({
+          message: readOnlyMode ? t(locale, "app.readOnlyEnabled") : t(locale, "app.readOnlyDisabled"),
+          tone: "info"
+        });
+      }
+    }
+    dispose() {
+      this.switchModal?.close();
+      this.switchModal = null;
+      this.tree.dispose();
+    }
+    deriveRootDtos(payload) {
+      if (payload.rootNodes && payload.rootNodes.length > 0) {
+        return structuredClone(payload.rootNodes);
+      }
+      if (payload.contexts.length === 0) {
+        return [];
+      }
+      return payload.contexts.map((ctx) => {
+        const effectiveNs = ctx.namespace ?? "default";
+        return {
+          id: `context:${ctx.name}`,
+          kind: "context",
+          label: ctx.name,
+          copyValue: ctx.name,
+          description: ctx.isCurrent ? effectiveNs : void 0,
+          tooltip: ctx.server ? `${ctx.name}
+${ctx.server}` : ctx.name,
+          icon: "cluster",
+          tone: ctx.isCurrent ? "ready" : "muted",
+          expandable: ctx.isCurrent,
+          expanded: ctx.isCurrent,
+          context: ctx.name,
+          namespace: effectiveNs,
+          resource: { kind: "Context", name: ctx.name, namespace: effectiveNs },
+          actions: ctx.isCurrent ? ["refresh-branch", "copy-name", "show-info"] : ["copy-name", "show-info"],
+          children: ctx.isCurrent ? EXPLORER_GROUP_SPECS.map((g) => ({
+            id: `${ctx.name}:group:${g.key}`,
+            kind: "group",
+            label: g.label,
+            copyValue: g.label,
+            icon: g.icon,
+            expandable: true,
+            expanded: false,
+            context: ctx.name,
+            namespace: effectiveNs,
+            resource: { groupKey: g.key, name: g.label },
+            actions: ["refresh-branch", "show-info"]
+          })) : void 0
+        };
+      });
+    }
+    renderWarnings(structured, fallbackMessages) {
+      clear(this.warningsHost);
+      if (this.warningsDismissed) {
+        this.warningsHost.hidden = true;
+        return;
+      }
+      const messages = structured && structured.length > 0 ? structured.map((w) => w.message) : fallbackMessages ?? [];
+      if (messages.length === 0) {
+        this.warningsHost.hidden = true;
+        return;
+      }
+      const locale = this.getLocale();
+      this.warningsHost.hidden = false;
+      this.warningsHost.appendChild(
+        h(
+          "div",
+          { className: "k8s-warning-banner", role: "status" },
+          h(
+            "div",
+            { className: "k8s-warning-banner-header" },
+            h(
+              "span",
+              { className: "k8s-warning-banner-title" },
+              createIcon("status-warning", "k8s-tone-warning", 13),
+              t(locale, "warning.bannerTitle", messages.length)
+            ),
+            h(
+              "button",
+              {
+                type: "button",
+                className: "k8s-icon-btn",
+                title: t(locale, "app.dismiss"),
+                attrs: { "aria-label": t(locale, "app.dismiss") },
+                onClick: () => {
+                  this.warningsDismissed = true;
+                  this.warningsHost.hidden = true;
+                }
+              },
+              createIcon("close", "", 12)
+            )
+          ),
+          h(
+            "ul",
+            { className: "k8s-warning-list" },
+            ...messages.slice(0, 3).map((msg) => h("li", null, msg))
+          )
+        )
+      );
+    }
+    async loadBranch(dto, forceRefresh) {
+      const locale = this.getLocale();
+      dto.state = "loading";
+      dto.stateMessage = t(locale, "tree.loading");
+      this.syncTreeFromDtos();
+      const result = await this.bridge.op(
+        {
+          op: "clusters.getChildren",
+          context: dto.context,
+          namespace: dto.namespace,
+          params: {
+            nodeId: dto.id,
+            nodeKind: dto.kind,
+            context: dto.context,
+            namespace: dto.namespace,
+            resource: dto.resource,
+            forceRefresh
+          }
+        },
+        { scope: `branch:${dto.id}` }
+      );
+      if (result.stale) {
+        return;
+      }
+      if (!result.response.ok) {
+        dto.state = "failed";
+        dto.stateMessage = result.response.error.message;
+        dto.children = [];
+        this.syncTreeFromDtos();
+        this.toasts.show({
+          message: t(locale, "toast.loadFailed", dto.label, result.response.error.message),
+          tone: "error"
+        });
+        return;
+      }
+      const branch = result.response.data;
+      dto.children = branch.nodes;
+      dto.expanded = true;
+      this.loadedNodeIds.add(dto.id);
+      if (branch.nodes.length === 0) {
+        dto.state = "empty";
+        dto.stateMessage = branch.warning ?? t(locale, "tree.noItems");
+      } else if (branch.stale) {
+        dto.state = "stale";
+        dto.stateMessage = branch.warning;
+      } else {
+        dto.state = "idle";
+        dto.stateMessage = void 0;
+      }
+      if (branch.truncated) {
+        this.toasts.show({
+          message: branch.warning ?? t(locale, "toast.branchTruncated"),
+          tone: "warning"
+        });
+      }
+      this.syncTreeFromDtos();
+    }
+    async handleLoadMore(loadMoreDto) {
+      const locale = this.getLocale();
+      const parentId = this.parentById.get(loadMoreDto.id);
+      const parentDto = parentId ? this.dtoById.get(parentId) : void 0;
+      if (!parentDto || !loadMoreDto.cursor) {
+        return;
+      }
+      loadMoreDto.state = "loading";
+      this.syncTreeFromDtos();
+      const result = await this.bridge.op(
+        {
+          op: "clusters.getChildren",
+          context: loadMoreDto.context,
+          namespace: loadMoreDto.namespace,
+          params: {
+            nodeId: loadMoreDto.id,
+            nodeKind: "load-more",
+            context: loadMoreDto.context,
+            namespace: loadMoreDto.namespace,
+            resource: loadMoreDto.resource,
+            cursor: loadMoreDto.cursor,
+            forceRefresh: true
+          }
+        },
+        { scope: `load-more:${parentDto.id}` }
+      );
+      if (result.stale) return;
+      if (!result.response.ok) {
+        loadMoreDto.state = "failed";
+        loadMoreDto.stateMessage = result.response.error.message;
+        this.syncTreeFromDtos();
+        this.toasts.show({
+          message: t(locale, "toast.loadFailed", parentDto.label, result.response.error.message),
+          tone: "error"
+        });
+        return;
+      }
+      const existing = (parentDto.children ?? []).filter((child) => child.id !== loadMoreDto.id);
+      const seenIds = new Set(existing.map((c) => c.id));
+      const appended = result.response.data.nodes.filter((n) => !seenIds.has(n.id));
+      parentDto.children = [...existing, ...appended];
+      this.syncTreeFromDtos();
+    }
+    async showNodeInfo(dto) {
+      const locale = this.getLocale();
+      const result = await this.bridge.op(
+        {
+          op: "clusters.getNodeInfo",
+          context: dto.context,
+          namespace: dto.namespace,
+          params: {
+            nodeId: dto.id,
+            nodeKind: dto.kind,
+            context: dto.context,
+            namespace: dto.namespace,
+            resource: dto.resource
+          }
+        },
+        { scope: "node-info" }
+      );
+      if (result.stale) return;
+      if (result.response.ok) {
+        this.currentInfo = result.response.data;
+        this.renderNodeInfo(this.currentInfo, dto);
+      } else {
+        this.renderNodeInfo(
+          {
+            nodeId: dto.id,
+            nodeKind: dto.kind,
+            title: dto.label,
+            subtitle: dto.kind,
+            fields: [
+              { label: t(locale, "info.fieldContext"), value: dto.context, mono: true },
+              ...dto.namespace ? [{ label: t(locale, "info.fieldNamespace"), value: dto.namespace, mono: true }] : []
+            ],
+            warnings: [result.response.error.message]
+          },
+          dto
+        );
+      }
+    }
+    renderEmptyInspector() {
+      const locale = this.getLocale();
+      clear(this.inspectorHost);
+      const hasContexts = (this.lastBootstrap?.contexts.length ?? 0) > 0;
+      this.inspectorHost.appendChild(
+        createEmptyState({
+          icon: "kubernetes",
+          title: hasContexts ? t(locale, "app.readyTitle") : t(locale, "app.noContextsTitle"),
+          description: hasContexts ? t(locale, "app.readyDesc") : t(locale, "app.noContextsDesc")
+        })
+      );
+    }
+    renderNodeInfo(info, dto) {
+      const locale = this.getLocale();
+      clear(this.inspectorHost);
+      const tabs = new Tabs([
+        {
+          id: "info",
+          label: t(locale, "info.tabSummary"),
+          icon: "info",
+          render: () => {
+            const actionRow = h(
+              "div",
+              { className: "k8s-info-actions" },
+              dto.copyValue ? h(
+                "button",
+                {
+                  type: "button",
+                  className: "k8s-btn k8s-btn-xs",
+                  onClick: () => this.copyNodeName(dto)
+                },
+                createIcon("copy", "", 12),
+                t(locale, "action.copyName")
+              ) : null,
+              dto.expandable ? h(
+                "button",
+                {
+                  type: "button",
+                  className: "k8s-btn k8s-btn-xs",
+                  onClick: () => {
+                    void this.refreshBranch(dto.id);
+                  }
+                },
+                createIcon("refresh", "", 12),
+                t(locale, "action.refreshBranch")
+              ) : null
+            );
+            const grid = h(
+              "dl",
+              { className: "k8s-info-grid" },
+              ...info.fields.flatMap((field) => [
+                h("dt", { className: "k8s-info-key" }, field.label),
+                h(
+                  "dd",
+                  { className: field.mono ? "k8s-info-val k8s-mono" : "k8s-info-val" },
+                  field.value
+                )
+              ])
+            );
+            const warningsBlock = info.warnings && info.warnings.length > 0 ? h(
+              "div",
+              { className: "k8s-info-warnings" },
+              h("div", { className: "k8s-info-warnings-title" }, t(locale, "info.warningsTitle")),
+              ...info.warnings.map((w) => h("p", { className: "k8s-info-warning-item" }, w))
+            ) : null;
+            return h(
+              "div",
+              { className: "k8s-inspector-body" },
+              h(
+                "div",
+                { className: "k8s-info-header" },
+                h(
+                  "div",
+                  { className: "k8s-info-heading" },
+                  h("div", { className: "k8s-state-title" }, info.title),
+                  info.subtitle ? h("div", { className: "k8s-muted-text" }, info.subtitle) : null
+                ),
+                actionRow
+              ),
+              grid,
+              warningsBlock
+            );
+          }
+        }
+      ]);
+      this.inspectorHost.appendChild(tabs.element);
+    }
+    copyNodeName(dto) {
+      const locale = this.getLocale();
+      const target = dto.copyValue || dto.label;
+      const ok = copyTextSync(target);
+      this.toasts.show({
+        message: ok ? t(locale, "toast.copied", target) : t(locale, "toast.copyFailed"),
+        tone: ok ? "success" : "warning"
+      });
+    }
+    buildActions(dto, surface) {
+      const locale = this.getLocale();
+      const out = [];
+      for (const actionId of dto.actions) {
+        if (actionId === "refresh-branch") {
+          if (!dto.expandable) continue;
+          out.push({
+            id: "refresh-branch",
+            label: t(locale, "action.refreshBranch"),
+            icon: "refresh",
+            onSelect: () => {
+              void this.refreshBranch(dto.id);
+            }
+          });
+        } else if (actionId === "copy-name") {
+          if (!dto.copyValue) continue;
+          out.push({
+            id: "copy-name",
+            label: t(locale, "action.copyName"),
+            icon: "copy",
+            onSelect: () => this.copyNodeName(dto)
+          });
+        } else if (actionId === "show-info") {
+          if (surface === "inline" && dto.actions.includes("refresh-branch") && dto.actions.includes("copy-name")) {
+            continue;
+          }
+          out.push({
+            id: "show-info",
+            label: t(locale, "action.showInfo"),
+            icon: "info",
+            onSelect: () => {
+              this.splitView.setActivePane("secondary");
+              void this.showNodeInfo(dto);
+            }
+          });
+        } else if (actionId === "load-more") {
+          out.push({
+            id: "load-more",
+            label: t(locale, "action.loadMore"),
+            icon: "more",
+            onSelect: () => {
+              void this.handleLoadMore(dto);
+            }
+          });
+        }
+      }
+      return out;
+    }
+    syncTreeFromDtos() {
+      this.dtoById.clear();
+      this.parentById.clear();
+      const convert = (dto, parentId) => {
+        this.dtoById.set(dto.id, dto);
+        this.parentById.set(dto.id, parentId);
+        const isCurrentlyExpanded = this.tree.isExpanded(dto.id) || Boolean(dto.expanded);
+        return {
+          id: dto.id,
+          label: dto.kind === "load-more" ? t(this.getLocale(), "tree.loadMore") : dto.label,
+          description: dto.description,
+          tooltip: dto.tooltip,
+          icon: mapDtoIcon(dto.icon),
+          tone: dto.tone,
+          expandable: dto.expandable,
+          expanded: dto.expandable ? isCurrentlyExpanded : false,
+          state: dto.state,
+          stateMessage: dto.stateMessage,
+          inlineActions: this.buildActions(dto, "inline"),
+          children: dto.children ? dto.children.map((child) => convert(child, dto.id)) : void 0
+        };
+      };
+      const treeNodes = this.rootDtos.map((dto) => convert(dto, null));
+      this.tree.setNodes(treeNodes);
+    }
+  };
+
   // src/panel/main.ts
-  var RTL_LANGS = /* @__PURE__ */ new Set(["ar", "he", "fa", "ur"]);
-  function isRtlLocale(locale) {
-    const base = locale.toLowerCase().split(/[-_]/)[0] ?? "";
-    return RTL_LANGS.has(base);
+  function isRtlLocale2(locale) {
+    return isRtlLocale(locale);
   }
   function applyColorScheme(scheme) {
     const root = document.documentElement;
@@ -1459,18 +2494,8 @@
   }
   function applyLocaleDirection(locale) {
     document.documentElement.lang = locale || "en";
-    document.documentElement.dir = isRtlLocale(locale) ? "rtl" : "ltr";
+    document.documentElement.dir = isRtlLocale2(locale) ? "rtl" : "ltr";
   }
-  var DEFAULT_EXPLORER_GROUPS = [
-    { id: "group:namespaces", label: "Namespaces", icon: "namespace" },
-    { id: "group:nodes", label: "Nodes", icon: "node" },
-    { id: "group:workloads", label: "Workloads", icon: "workload" },
-    { id: "group:network", label: "Network", icon: "network" },
-    { id: "group:storage", label: "Storage", icon: "storage" },
-    { id: "group:configuration", label: "Configuration", icon: "config" },
-    { id: "group:crds", label: "Custom Resources", icon: "crd" },
-    { id: "group:helm-releases", label: "Helm Releases", icon: "helm" }
-  ];
   function mountPanelApp(root, orcaApi) {
     const orca = orcaApi ?? (typeof window !== "undefined" ? window.orca : void 0);
     const bridge = new PanelBridge(orca);
@@ -1478,9 +2503,8 @@
     const announcer = new LiveAnnouncer("polite");
     const toasts = new ToastManager();
     let currentSettings = { ...DEFAULT_PLUGIN_SETTINGS };
-    let lastBootstrap = null;
-    let selectedNode = null;
-    applyLocaleDirection(bridge.getLocale());
+    const locale = bridge.getLocale();
+    applyLocaleDirection(locale);
     if (!document.documentElement.classList.contains("light") && !document.documentElement.classList.contains("dark")) {
       const prefersLight = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: light)").matches;
       applyColorScheme(prefersLight ? "light" : "dark");
@@ -1507,146 +2531,39 @@
       "span",
       { className: "k8s-badge k8s-badge-warning", hidden: true },
       createIcon("lock", "", 11),
-      "Read-Only"
+      t(locale, "app.readOnly")
     );
-    const epochBadge = h("span", { className: "k8s-badge k8s-mono" }, "M0");
+    const contextBadge = h("span", { className: "k8s-badge k8s-mono", hidden: true }, "");
+    let explorerRef = null;
     const splitView = new SplitView({
-      initialRatio: 0.3,
+      initialRatio: 0.32,
       minPrimaryPx: 180,
-      minSecondaryPx: 240
-    });
-    const inspectorHost = h("div", { className: "k8s-pane-scroll" });
-    const renderInspector = () => {
-      clear(inspectorHost);
-      if (!selectedNode) {
-        inspectorHost.appendChild(
-          createEmptyState({
-            icon: "kubernetes",
-            title: "Kubernetes Explorer Ready",
-            description: lastBootstrap ? `Connected to Orca Host API ${lastBootstrap.apiVersion.major}.${lastBootstrap.apiVersion.minor}. Select a cluster or resource group to inspect.` : "Waiting for cluster discovery (Phase 1 kubeconfig & direct HTTPS transport)."
-          })
-        );
-        return;
-      }
-      const tabs = new Tabs([
-        {
-          id: "summary",
-          label: "Summary",
-          icon: "info",
-          render: () => h(
-            "div",
-            { className: "k8s-inspector-body" },
-            h("div", { className: "k8s-state-title" }, selectedNode?.label ?? ""),
-            h(
-              "p",
-              { className: "k8s-state-desc" },
-              selectedNode?.description ?? "Resource inspection, Describe, Logs, Events, and Live Watch are mounted in this workspace."
-            )
-          )
-        },
-        {
-          id: "yaml",
-          label: "YAML",
-          icon: "file",
-          render: () => h(
-            "div",
-            { className: "k8s-inspector-body" },
-            h(
-              "pre",
-              { className: "k8s-code-pane" },
-              `# ${selectedNode?.label ?? "resource"}
-# Manifest inspection arrives in Phase 2.`
-            )
-          )
-        }
-      ]);
-      inspectorHost.appendChild(tabs.element);
-    };
-    const tree = new Tree({
-      ariaLabel: "Kubernetes Clusters Explorer",
-      emptyLabel: "No Kubernetes contexts discovered yet.",
-      onSelect: (node) => {
-        selectedNode = node;
-        splitView.setActivePane("secondary");
-        renderInspector();
-        announcer.announce(`Selected ${node.label}`);
+      minSecondaryPx: 240,
+      onRatioChange: (ratio) => {
+        explorerRef?.persistSplitRatio(ratio);
       }
     });
-    const buildShellNodes = (payload) => {
-      const contextNodes = payload && payload.contexts.length > 0 ? payload.contexts.map((ctx) => ({
-        id: `context:${ctx.name}`,
-        label: ctx.name,
-        description: ctx.namespace ? `ns: ${ctx.namespace}` : void 0,
-        icon: "cluster",
-        tone: ctx.isCurrent ? "ready" : "muted",
-        expandable: ctx.isCurrent,
-        expanded: ctx.isCurrent,
-        inlineActions: [
-          {
-            id: "copy-name",
-            label: "Copy Name",
-            icon: "copy",
-            onSelect: (n) => {
-              const ok = copyTextSync(n.label);
-              toasts.show({
-                message: ok ? `Copied "${n.label}"` : "Copy failed",
-                tone: ok ? "success" : "warning"
-              });
-            }
-          }
-        ],
-        children: ctx.isCurrent ? DEFAULT_EXPLORER_GROUPS.map((g) => ({
-          id: `${ctx.name}:${g.id}`,
-          label: g.label,
-          icon: g.icon,
-          expandable: true,
-          state: "empty"
-        })) : void 0
-      })) : [
-        {
-          id: "context:pending",
-          label: "Clusters",
-          description: "awaiting kubeconfig",
-          icon: "cluster",
-          tone: "muted",
-          expandable: true,
-          expanded: true,
-          children: DEFAULT_EXPLORER_GROUPS.map((g) => ({
-            id: g.id,
-            label: g.label,
-            icon: g.icon,
-            expandable: true,
-            state: "empty"
-          }))
+    const explorer = new ClustersExplorer({
+      bridge,
+      orca,
+      splitView,
+      toasts,
+      announcer,
+      getLocale: () => bridge.getLocale(),
+      onSettingsSynced: (settings) => {
+        currentSettings = settings;
+        readOnlyBadge.hidden = !settings.readOnlyMode;
+      },
+      onBootstrapSynced: (payload) => {
+        if (payload.activeContext) {
+          contextBadge.hidden = false;
+          contextBadge.textContent = payload.activeNamespace ? `${payload.activeContext} (${payload.activeNamespace})` : payload.activeContext;
+        } else {
+          contextBadge.hidden = true;
         }
-      ];
-      return contextNodes;
-    };
-    const refresh = async (forceReload = false) => {
-      const result = await bridge.bootstrap({ forceReload });
-      if (result.stale) return;
-      if (result.response.ok) {
-        lastBootstrap = result.response.data;
-        currentSettings = result.response.data.settings;
-        readOnlyBadge.hidden = !currentSettings.readOnlyMode;
-        epochBadge.textContent = result.response.data.identityEpoch.slice(0, 10);
-        tree.setNodes(buildShellNodes(lastBootstrap));
-        renderInspector();
-      } else {
-        tree.setNodes(buildShellNodes(null));
-        clear(inspectorHost);
-        inspectorHost.appendChild(
-          createErrorState({
-            title: "Worker Bootstrap Unavailable",
-            description: result.response.error.message,
-            actionLabel: "Retry",
-            onAction: () => {
-              void refresh(true);
-            }
-          })
-        );
       }
-    };
+    });
+    explorerRef = explorer;
     const header = h(
       "header",
       { className: "k8s-header" },
@@ -1657,10 +2574,10 @@
           "div",
           { className: "k8s-brand" },
           createIcon("kubernetes", "k8s-brand-icon", 16),
-          h("h1", { className: "k8s-title" }, "Kubernetes")
+          h("h1", { className: "k8s-title" }, t(locale, "app.title"))
         ),
         readOnlyBadge,
-        epochBadge
+        contextBadge
       ),
       h(
         "div",
@@ -1670,10 +2587,10 @@
           {
             type: "button",
             className: "k8s-icon-btn",
-            title: "Refresh Explorer",
-            attrs: { "aria-label": "Refresh Explorer" },
+            title: t(locale, "toolbar.refreshExplorer"),
+            attrs: { "aria-label": t(locale, "toolbar.refreshExplorer") },
             onClick: () => {
-              void refresh(true);
+              void explorer.refreshExplorer(true);
             }
           },
           createIcon("refresh", "", 14)
@@ -1683,31 +2600,11 @@
           {
             type: "button",
             className: "k8s-icon-btn",
-            title: "Collapse All",
-            attrs: { "aria-label": "Collapse All" },
-            onClick: () => tree.collapseAll()
+            title: t(locale, "toolbar.collapseAll"),
+            attrs: { "aria-label": t(locale, "toolbar.collapseAll") },
+            onClick: () => explorer.collapseAll()
           },
           createIcon("collapse", "", 14)
-        )
-      )
-    );
-    const explorerHeader = h(
-      "div",
-      { className: "k8s-pane-header" },
-      h("span", null, "Clusters"),
-      h(
-        "div",
-        { className: "k8s-pane-header-actions" },
-        h(
-          "button",
-          {
-            type: "button",
-            className: "k8s-icon-btn",
-            title: "Collapse All",
-            attrs: { "aria-label": "Collapse All" },
-            onClick: () => tree.collapseAll()
-          },
-          createIcon("collapse", "", 13)
         )
       )
     );
@@ -1722,13 +2619,12 @@
           onClick: () => splitView.setActivePane("primary")
         },
         createIcon("arrow-left", "k8s-icon-rtl-flip", 12),
-        "Clusters"
+        t(locale, "app.backToClusters")
       )
     );
-    splitView.primaryPane.appendChild(explorerHeader);
-    splitView.primaryPane.appendChild(h("div", { className: "k8s-pane-scroll" }, tree.element));
+    splitView.primaryPane.appendChild(explorer.primaryContainer);
     splitView.secondaryPane.appendChild(mobileBackBar);
-    splitView.secondaryPane.appendChild(inspectorHost);
+    splitView.secondaryPane.appendChild(explorer.inspectorHost);
     const workspace = h("main", { className: "k8s-workspace" }, splitView.element);
     clear(root);
     root.appendChild(header);
@@ -1742,30 +2638,34 @@
       })
     );
     disposables.push(
-      bridge.onEvent("k8s:command", ({ commandId }) => {
-        if (commandId === COMMAND_IDS.refresh || commandId === COMMAND_IDS.clearCache) {
-          void refresh(true);
-        } else if (commandId === COMMAND_IDS.toggleReadOnly) {
-          toasts.show({
-            message: currentSettings.readOnlyMode ? "Read-Only Mode enabled" : "Read-Only Mode disabled",
-            tone: "info"
-          });
+      bridge.onEvent("k8s:status", (status) => {
+        readOnlyBadge.hidden = !status.readOnlyMode;
+        if (status.activeContext) {
+          contextBadge.hidden = false;
+          contextBadge.textContent = status.activeNamespace ? `${status.activeContext} (${status.activeNamespace})` : status.activeContext;
+        } else {
+          contextBadge.hidden = true;
         }
       })
     );
-    tree.setNodes(buildShellNodes(null));
-    renderInspector();
+    disposables.push(
+      bridge.onEvent("k8s:command", ({ commandId }) => {
+        explorer.handleCommandEvent(commandId, currentSettings.readOnlyMode);
+      })
+    );
+    const refresh = (forceReload = false) => explorer.refreshExplorer(forceReload);
     if (bridge.isConnectedToHost()) {
       void refresh(false);
     }
     return {
       bridge,
-      tree,
+      explorer,
+      tree: explorer.tree,
       splitView,
       toasts,
       refresh,
       dispose: () => {
-        tree.dispose();
+        explorer.dispose();
         splitView.dispose();
         toasts.clearAll();
         announcer.dispose();

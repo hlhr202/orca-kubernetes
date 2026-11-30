@@ -1,7 +1,7365 @@
 import { createRequire as __orcaCreateRequire } from 'node:module'; const require = __orcaCreateRequire(import.meta.url);
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require : typeof Proxy !== "undefined" ? new Proxy(x, {
+  get: (a, b) => (typeof require !== "undefined" ? require : a)[b]
+}) : x)(function(x) {
+  if (typeof require !== "undefined") return require.apply(this, arguments);
+  throw Error('Dynamic require of "' + x + '" is not supported');
+});
+var __commonJS = (cb, mod) => function __require2() {
+  return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
 
-// src/worker/main.ts
-import { randomBytes } from "node:crypto";
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/identity.js
+var require_identity = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/identity.js"(exports) {
+    "use strict";
+    var ALIAS = Symbol.for("yaml.alias");
+    var DOC = Symbol.for("yaml.document");
+    var MAP = Symbol.for("yaml.map");
+    var PAIR = Symbol.for("yaml.pair");
+    var SCALAR = Symbol.for("yaml.scalar");
+    var SEQ = Symbol.for("yaml.seq");
+    var NODE_TYPE = Symbol.for("yaml.node.type");
+    var isAlias = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === ALIAS;
+    var isDocument = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === DOC;
+    var isMap = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === MAP;
+    var isPair = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === PAIR;
+    var isScalar = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SCALAR;
+    var isSeq = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SEQ;
+    function isCollection(node) {
+      if (node && typeof node === "object")
+        switch (node[NODE_TYPE]) {
+          case MAP:
+          case SEQ:
+            return true;
+        }
+      return false;
+    }
+    function isNode(node) {
+      if (node && typeof node === "object")
+        switch (node[NODE_TYPE]) {
+          case ALIAS:
+          case MAP:
+          case SCALAR:
+          case SEQ:
+            return true;
+        }
+      return false;
+    }
+    var hasAnchor = (node) => (isScalar(node) || isCollection(node)) && !!node.anchor;
+    exports.ALIAS = ALIAS;
+    exports.DOC = DOC;
+    exports.MAP = MAP;
+    exports.NODE_TYPE = NODE_TYPE;
+    exports.PAIR = PAIR;
+    exports.SCALAR = SCALAR;
+    exports.SEQ = SEQ;
+    exports.hasAnchor = hasAnchor;
+    exports.isAlias = isAlias;
+    exports.isCollection = isCollection;
+    exports.isDocument = isDocument;
+    exports.isMap = isMap;
+    exports.isNode = isNode;
+    exports.isPair = isPair;
+    exports.isScalar = isScalar;
+    exports.isSeq = isSeq;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/visit.js
+var require_visit = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/visit.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var BREAK = Symbol("break visit");
+    var SKIP = Symbol("skip children");
+    var REMOVE = Symbol("remove node");
+    function visit(node, visitor) {
+      const visitor_ = initVisitor(visitor);
+      if (identity.isDocument(node)) {
+        const cd = visit_(null, node.contents, visitor_, Object.freeze([node]));
+        if (cd === REMOVE)
+          node.contents = null;
+      } else
+        visit_(null, node, visitor_, Object.freeze([]));
+    }
+    visit.BREAK = BREAK;
+    visit.SKIP = SKIP;
+    visit.REMOVE = REMOVE;
+    function visit_(key, node, visitor, path3) {
+      const ctrl = callVisitor(key, node, visitor, path3);
+      if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
+        replaceNode(key, path3, ctrl);
+        return visit_(key, ctrl, visitor, path3);
+      }
+      if (typeof ctrl !== "symbol") {
+        if (identity.isCollection(node)) {
+          path3 = Object.freeze(path3.concat(node));
+          for (let i = 0; i < node.items.length; ++i) {
+            const ci = visit_(i, node.items[i], visitor, path3);
+            if (typeof ci === "number")
+              i = ci - 1;
+            else if (ci === BREAK)
+              return BREAK;
+            else if (ci === REMOVE) {
+              node.items.splice(i, 1);
+              i -= 1;
+            }
+          }
+        } else if (identity.isPair(node)) {
+          path3 = Object.freeze(path3.concat(node));
+          const ck = visit_("key", node.key, visitor, path3);
+          if (ck === BREAK)
+            return BREAK;
+          else if (ck === REMOVE)
+            node.key = null;
+          const cv = visit_("value", node.value, visitor, path3);
+          if (cv === BREAK)
+            return BREAK;
+          else if (cv === REMOVE)
+            node.value = null;
+        }
+      }
+      return ctrl;
+    }
+    async function visitAsync(node, visitor) {
+      const visitor_ = initVisitor(visitor);
+      if (identity.isDocument(node)) {
+        const cd = await visitAsync_(null, node.contents, visitor_, Object.freeze([node]));
+        if (cd === REMOVE)
+          node.contents = null;
+      } else
+        await visitAsync_(null, node, visitor_, Object.freeze([]));
+    }
+    visitAsync.BREAK = BREAK;
+    visitAsync.SKIP = SKIP;
+    visitAsync.REMOVE = REMOVE;
+    async function visitAsync_(key, node, visitor, path3) {
+      const ctrl = await callVisitor(key, node, visitor, path3);
+      if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
+        replaceNode(key, path3, ctrl);
+        return visitAsync_(key, ctrl, visitor, path3);
+      }
+      if (typeof ctrl !== "symbol") {
+        if (identity.isCollection(node)) {
+          path3 = Object.freeze(path3.concat(node));
+          for (let i = 0; i < node.items.length; ++i) {
+            const ci = await visitAsync_(i, node.items[i], visitor, path3);
+            if (typeof ci === "number")
+              i = ci - 1;
+            else if (ci === BREAK)
+              return BREAK;
+            else if (ci === REMOVE) {
+              node.items.splice(i, 1);
+              i -= 1;
+            }
+          }
+        } else if (identity.isPair(node)) {
+          path3 = Object.freeze(path3.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path3);
+          if (ck === BREAK)
+            return BREAK;
+          else if (ck === REMOVE)
+            node.key = null;
+          const cv = await visitAsync_("value", node.value, visitor, path3);
+          if (cv === BREAK)
+            return BREAK;
+          else if (cv === REMOVE)
+            node.value = null;
+        }
+      }
+      return ctrl;
+    }
+    function initVisitor(visitor) {
+      if (typeof visitor === "object" && (visitor.Collection || visitor.Node || visitor.Value)) {
+        return Object.assign({
+          Alias: visitor.Node,
+          Map: visitor.Node,
+          Scalar: visitor.Node,
+          Seq: visitor.Node
+        }, visitor.Value && {
+          Map: visitor.Value,
+          Scalar: visitor.Value,
+          Seq: visitor.Value
+        }, visitor.Collection && {
+          Map: visitor.Collection,
+          Seq: visitor.Collection
+        }, visitor);
+      }
+      return visitor;
+    }
+    function callVisitor(key, node, visitor, path3) {
+      if (typeof visitor === "function")
+        return visitor(key, node, path3);
+      if (identity.isMap(node))
+        return visitor.Map?.(key, node, path3);
+      if (identity.isSeq(node))
+        return visitor.Seq?.(key, node, path3);
+      if (identity.isPair(node))
+        return visitor.Pair?.(key, node, path3);
+      if (identity.isScalar(node))
+        return visitor.Scalar?.(key, node, path3);
+      if (identity.isAlias(node))
+        return visitor.Alias?.(key, node, path3);
+      return void 0;
+    }
+    function replaceNode(key, path3, node) {
+      const parent = path3[path3.length - 1];
+      if (identity.isCollection(parent)) {
+        parent.items[key] = node;
+      } else if (identity.isPair(parent)) {
+        if (key === "key")
+          parent.key = node;
+        else
+          parent.value = node;
+      } else if (identity.isDocument(parent)) {
+        parent.contents = node;
+      } else {
+        const pt = identity.isAlias(parent) ? "alias" : "scalar";
+        throw new Error(`Cannot replace node with ${pt} parent`);
+      }
+    }
+    exports.visit = visit;
+    exports.visitAsync = visitAsync;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/doc/directives.js
+var require_directives = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/doc/directives.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var visit = require_visit();
+    var escapeChars = {
+      "!": "%21",
+      ",": "%2C",
+      "[": "%5B",
+      "]": "%5D",
+      "{": "%7B",
+      "}": "%7D"
+    };
+    var escapeTagName = (tn) => tn.replace(/[!,[\]{}]/g, (ch) => escapeChars[ch]);
+    var Directives = class _Directives {
+      constructor(yaml, tags) {
+        this.docStart = null;
+        this.docEnd = false;
+        this.yaml = Object.assign({}, _Directives.defaultYaml, yaml);
+        this.tags = Object.assign({}, _Directives.defaultTags, tags);
+      }
+      clone() {
+        const copy = new _Directives(this.yaml, this.tags);
+        copy.docStart = this.docStart;
+        return copy;
+      }
+      /**
+       * During parsing, get a Directives instance for the current document and
+       * update the stream state according to the current version's spec.
+       */
+      atDocument() {
+        const res = new _Directives(this.yaml, this.tags);
+        switch (this.yaml.version) {
+          case "1.1":
+            this.atNextDocument = true;
+            break;
+          case "1.2":
+            this.atNextDocument = false;
+            this.yaml = {
+              explicit: _Directives.defaultYaml.explicit,
+              version: "1.2"
+            };
+            this.tags = Object.assign({}, _Directives.defaultTags);
+            break;
+        }
+        return res;
+      }
+      /**
+       * @param onError - May be called even if the action was successful
+       * @returns `true` on success
+       */
+      add(line, onError) {
+        if (this.atNextDocument) {
+          this.yaml = { explicit: _Directives.defaultYaml.explicit, version: "1.1" };
+          this.tags = Object.assign({}, _Directives.defaultTags);
+          this.atNextDocument = false;
+        }
+        const parts = line.trim().split(/[ \t]+/);
+        const name = parts.shift();
+        switch (name) {
+          case "%TAG": {
+            if (parts.length !== 2) {
+              onError(0, "%TAG directive should contain exactly two parts");
+              if (parts.length < 2)
+                return false;
+            }
+            const [handle, prefix] = parts;
+            this.tags[handle] = prefix;
+            return true;
+          }
+          case "%YAML": {
+            this.yaml.explicit = true;
+            if (parts.length !== 1) {
+              onError(0, "%YAML directive should contain exactly one part");
+              return false;
+            }
+            const [version] = parts;
+            if (version === "1.1" || version === "1.2") {
+              this.yaml.version = version;
+              return true;
+            } else {
+              const isValid = /^\d+\.\d+$/.test(version);
+              onError(6, `Unsupported YAML version ${version}`, isValid);
+              return false;
+            }
+          }
+          default:
+            onError(0, `Unknown directive ${name}`, true);
+            return false;
+        }
+      }
+      /**
+       * Resolves a tag, matching handles to those defined in %TAG directives.
+       *
+       * @returns Resolved tag, which may also be the non-specific tag `'!'` or a
+       *   `'!local'` tag, or `null` if unresolvable.
+       */
+      tagName(source, onError) {
+        if (source === "!")
+          return "!";
+        if (source[0] !== "!") {
+          onError(`Not a valid tag: ${source}`);
+          return null;
+        }
+        if (source[1] === "<") {
+          const verbatim = source.slice(2, -1);
+          if (verbatim === "!" || verbatim === "!!") {
+            onError(`Verbatim tags aren't resolved, so ${source} is invalid.`);
+            return null;
+          }
+          if (source[source.length - 1] !== ">")
+            onError("Verbatim tags must end with a >");
+          return verbatim;
+        }
+        const [, handle, suffix] = source.match(/^(.*!)([^!]*)$/s);
+        if (!suffix)
+          onError(`The ${source} tag has no suffix`);
+        const prefix = this.tags[handle];
+        if (prefix) {
+          try {
+            return prefix + decodeURIComponent(suffix);
+          } catch (error) {
+            onError(String(error));
+            return null;
+          }
+        }
+        if (handle === "!")
+          return source;
+        onError(`Could not resolve tag: ${source}`);
+        return null;
+      }
+      /**
+       * Given a fully resolved tag, returns its printable string form,
+       * taking into account current tag prefixes and defaults.
+       */
+      tagString(tag) {
+        for (const [handle, prefix] of Object.entries(this.tags)) {
+          if (tag.startsWith(prefix))
+            return handle + escapeTagName(tag.substring(prefix.length));
+        }
+        return tag[0] === "!" ? tag : `!<${tag}>`;
+      }
+      toString(doc) {
+        const lines = this.yaml.explicit ? [`%YAML ${this.yaml.version || "1.2"}`] : [];
+        const tagEntries = Object.entries(this.tags);
+        let tagNames;
+        if (doc && tagEntries.length > 0 && identity.isNode(doc.contents)) {
+          const tags = {};
+          visit.visit(doc.contents, (_key, node) => {
+            if (identity.isNode(node) && node.tag)
+              tags[node.tag] = true;
+          });
+          tagNames = Object.keys(tags);
+        } else
+          tagNames = [];
+        for (const [handle, prefix] of tagEntries) {
+          if (handle === "!!" && prefix === "tag:yaml.org,2002:")
+            continue;
+          if (!doc || tagNames.some((tn) => tn.startsWith(prefix)))
+            lines.push(`%TAG ${handle} ${prefix}`);
+        }
+        return lines.join("\n");
+      }
+    };
+    Directives.defaultYaml = { explicit: false, version: "1.2" };
+    Directives.defaultTags = { "!!": "tag:yaml.org,2002:" };
+    exports.Directives = Directives;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/doc/anchors.js
+var require_anchors = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/doc/anchors.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var visit = require_visit();
+    function anchorIsValid(anchor) {
+      if (/[\x00-\x19\s,[\]{}]/.test(anchor)) {
+        const sa = JSON.stringify(anchor);
+        const msg = `Anchor must not contain whitespace or control characters: ${sa}`;
+        throw new Error(msg);
+      }
+      return true;
+    }
+    function anchorNames(root) {
+      const anchors = /* @__PURE__ */ new Set();
+      visit.visit(root, {
+        Value(_key, node) {
+          if (node.anchor)
+            anchors.add(node.anchor);
+        }
+      });
+      return anchors;
+    }
+    function findNewAnchor(prefix, exclude) {
+      for (let i = 1; true; ++i) {
+        const name = `${prefix}${i}`;
+        if (!exclude.has(name))
+          return name;
+      }
+    }
+    function createNodeAnchors(doc, prefix) {
+      const aliasObjects = [];
+      const sourceObjects = /* @__PURE__ */ new Map();
+      let prevAnchors = null;
+      return {
+        onAnchor: (source) => {
+          aliasObjects.push(source);
+          prevAnchors ?? (prevAnchors = anchorNames(doc));
+          const anchor = findNewAnchor(prefix, prevAnchors);
+          prevAnchors.add(anchor);
+          return anchor;
+        },
+        /**
+         * With circular references, the source node is only resolved after all
+         * of its child nodes are. This is why anchors are set only after all of
+         * the nodes have been created.
+         */
+        setAnchors: () => {
+          for (const source of aliasObjects) {
+            const ref = sourceObjects.get(source);
+            if (typeof ref === "object" && ref.anchor && (identity.isScalar(ref.node) || identity.isCollection(ref.node))) {
+              ref.node.anchor = ref.anchor;
+            } else {
+              const error = new Error("Failed to resolve repeated object (this should not happen)");
+              error.source = source;
+              throw error;
+            }
+          }
+        },
+        sourceObjects
+      };
+    }
+    exports.anchorIsValid = anchorIsValid;
+    exports.anchorNames = anchorNames;
+    exports.createNodeAnchors = createNodeAnchors;
+    exports.findNewAnchor = findNewAnchor;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/doc/applyReviver.js
+var require_applyReviver = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/doc/applyReviver.js"(exports) {
+    "use strict";
+    function applyReviver(reviver, obj, key, val) {
+      if (val && typeof val === "object") {
+        if (Array.isArray(val)) {
+          for (let i = 0, len = val.length; i < len; ++i) {
+            const v0 = val[i];
+            const v1 = applyReviver(reviver, val, String(i), v0);
+            if (v1 === void 0)
+              delete val[i];
+            else if (v1 !== v0)
+              val[i] = v1;
+          }
+        } else if (val instanceof Map) {
+          for (const k of Array.from(val.keys())) {
+            const v0 = val.get(k);
+            const v1 = applyReviver(reviver, val, k, v0);
+            if (v1 === void 0)
+              val.delete(k);
+            else if (v1 !== v0)
+              val.set(k, v1);
+          }
+        } else if (val instanceof Set) {
+          for (const v0 of Array.from(val)) {
+            const v1 = applyReviver(reviver, val, v0, v0);
+            if (v1 === void 0)
+              val.delete(v0);
+            else if (v1 !== v0) {
+              val.delete(v0);
+              val.add(v1);
+            }
+          }
+        } else {
+          for (const [k, v0] of Object.entries(val)) {
+            const v1 = applyReviver(reviver, val, k, v0);
+            if (v1 === void 0)
+              delete val[k];
+            else if (v1 !== v0)
+              val[k] = v1;
+          }
+        }
+      }
+      return reviver.call(obj, key, val);
+    }
+    exports.applyReviver = applyReviver;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/toJS.js
+var require_toJS = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/toJS.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    function toJS(value, arg, ctx) {
+      if (Array.isArray(value))
+        return value.map((v, i) => toJS(v, String(i), ctx));
+      if (value && typeof value.toJSON === "function") {
+        if (!ctx || !identity.hasAnchor(value))
+          return value.toJSON(arg, ctx);
+        const data = { aliasCount: 0, count: 1, res: void 0 };
+        ctx.anchors.set(value, data);
+        ctx.onCreate = (res2) => {
+          data.res = res2;
+          delete ctx.onCreate;
+        };
+        const res = value.toJSON(arg, ctx);
+        if (ctx.onCreate)
+          ctx.onCreate(res);
+        return res;
+      }
+      if (typeof value === "bigint" && !ctx?.keep)
+        return Number(value);
+      return value;
+    }
+    exports.toJS = toJS;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/Node.js
+var require_Node = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/Node.js"(exports) {
+    "use strict";
+    var applyReviver = require_applyReviver();
+    var identity = require_identity();
+    var toJS = require_toJS();
+    var NodeBase = class {
+      constructor(type) {
+        Object.defineProperty(this, identity.NODE_TYPE, { value: type });
+      }
+      /** Create a copy of this node.  */
+      clone() {
+        const copy = Object.create(Object.getPrototypeOf(this), Object.getOwnPropertyDescriptors(this));
+        if (this.range)
+          copy.range = this.range.slice();
+        return copy;
+      }
+      /** A plain JavaScript representation of this node. */
+      toJS(doc, { mapAsMap, maxAliasCount, onAnchor, reviver } = {}) {
+        if (!identity.isDocument(doc))
+          throw new TypeError("A document argument is required");
+        const ctx = {
+          anchors: /* @__PURE__ */ new Map(),
+          doc,
+          keep: true,
+          mapAsMap: mapAsMap === true,
+          mapKeyWarned: false,
+          maxAliasCount: typeof maxAliasCount === "number" ? maxAliasCount : 100
+        };
+        const res = toJS.toJS(this, "", ctx);
+        if (typeof onAnchor === "function")
+          for (const { count, res: res2 } of ctx.anchors.values())
+            onAnchor(res2, count);
+        return typeof reviver === "function" ? applyReviver.applyReviver(reviver, { "": res }, "", res) : res;
+      }
+    };
+    exports.NodeBase = NodeBase;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/Alias.js
+var require_Alias = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/Alias.js"(exports) {
+    "use strict";
+    var anchors = require_anchors();
+    var visit = require_visit();
+    var identity = require_identity();
+    var Node = require_Node();
+    var toJS = require_toJS();
+    var Alias = class extends Node.NodeBase {
+      constructor(source) {
+        super(identity.ALIAS);
+        this.source = source;
+        Object.defineProperty(this, "tag", {
+          set() {
+            throw new Error("Alias nodes cannot have tags");
+          }
+        });
+      }
+      /**
+       * Resolve the value of this alias within `doc`, finding the last
+       * instance of the `source` anchor before this node.
+       */
+      resolve(doc, ctx) {
+        if (ctx?.maxAliasCount === 0)
+          throw new ReferenceError("Alias resolution is disabled");
+        let nodes;
+        if (ctx?.aliasResolveCache) {
+          nodes = ctx.aliasResolveCache;
+        } else {
+          nodes = [];
+          visit.visit(doc, {
+            Node: (_key, node) => {
+              if (identity.isAlias(node) || identity.hasAnchor(node))
+                nodes.push(node);
+            }
+          });
+          if (ctx)
+            ctx.aliasResolveCache = nodes;
+        }
+        let found = void 0;
+        for (const node of nodes) {
+          if (node === this)
+            break;
+          if (node.anchor === this.source)
+            found = node;
+        }
+        if (found && ctx) {
+          const { anchors: anchors2, doc: doc2, maxAliasCount } = ctx;
+          let data = anchors2.get(found);
+          if (!data) {
+            toJS.toJS(found, null, ctx);
+            data = anchors2.get(found);
+          }
+          if (data?.res === void 0) {
+            const msg = "This should not happen: Alias anchor was not resolved?";
+            throw new ReferenceError(msg);
+          }
+          if (maxAliasCount >= 0) {
+            data.count += 1;
+            if (data.aliasCount === 0)
+              data.aliasCount = getAliasCount(doc2, found, anchors2);
+            if (data.count * data.aliasCount > maxAliasCount) {
+              const msg = "Excessive alias count indicates a resource exhaustion attack";
+              throw new ReferenceError(msg);
+            }
+          }
+        }
+        return found;
+      }
+      toJSON(_arg, ctx) {
+        if (!ctx)
+          return { source: this.source };
+        const source = this.resolve(ctx.doc, ctx);
+        if (!source) {
+          const msg = `Unresolved alias (the anchor must be set before the alias): ${this.source}`;
+          throw new ReferenceError(msg);
+        }
+        return ctx.anchors.get(source).res;
+      }
+      toString(ctx, _onComment, _onChompKeep) {
+        const src = `*${this.source}`;
+        if (ctx) {
+          anchors.anchorIsValid(this.source);
+          if (ctx.options.verifyAliasOrder && !ctx.anchors.has(this.source)) {
+            const msg = `Unresolved alias (the anchor must be set before the alias): ${this.source}`;
+            throw new Error(msg);
+          }
+          if (ctx.implicitKey)
+            return `${src} `;
+        }
+        return src;
+      }
+    };
+    function getAliasCount(doc, node, anchors2) {
+      if (identity.isAlias(node)) {
+        const source = node.resolve(doc);
+        const anchor = anchors2 && source && anchors2.get(source);
+        return anchor ? anchor.count * anchor.aliasCount : 0;
+      } else if (identity.isCollection(node)) {
+        let count = 0;
+        for (const item of node.items) {
+          const c = getAliasCount(doc, item, anchors2);
+          if (c > count)
+            count = c;
+        }
+        return count;
+      } else if (identity.isPair(node)) {
+        const kc = getAliasCount(doc, node.key, anchors2);
+        const vc = getAliasCount(doc, node.value, anchors2);
+        return Math.max(kc, vc);
+      }
+      return 1;
+    }
+    exports.Alias = Alias;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/Scalar.js
+var require_Scalar = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/Scalar.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var Node = require_Node();
+    var toJS = require_toJS();
+    var isScalarValue = (value) => !value || typeof value !== "function" && typeof value !== "object";
+    var Scalar = class extends Node.NodeBase {
+      constructor(value) {
+        super(identity.SCALAR);
+        this.value = value;
+      }
+      toJSON(arg, ctx) {
+        return ctx?.keep ? this.value : toJS.toJS(this.value, arg, ctx);
+      }
+      toString() {
+        return String(this.value);
+      }
+    };
+    Scalar.BLOCK_FOLDED = "BLOCK_FOLDED";
+    Scalar.BLOCK_LITERAL = "BLOCK_LITERAL";
+    Scalar.PLAIN = "PLAIN";
+    Scalar.QUOTE_DOUBLE = "QUOTE_DOUBLE";
+    Scalar.QUOTE_SINGLE = "QUOTE_SINGLE";
+    exports.Scalar = Scalar;
+    exports.isScalarValue = isScalarValue;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/doc/createNode.js
+var require_createNode = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/doc/createNode.js"(exports) {
+    "use strict";
+    var Alias = require_Alias();
+    var identity = require_identity();
+    var Scalar = require_Scalar();
+    var defaultTagPrefix = "tag:yaml.org,2002:";
+    function findTagObject(value, tagName, tags) {
+      if (tagName) {
+        const match = tags.filter((t) => t.tag === tagName);
+        const tagObj = match.find((t) => !t.format) ?? match[0];
+        if (!tagObj)
+          throw new Error(`Tag ${tagName} not found`);
+        return tagObj;
+      }
+      return tags.find((t) => t.identify?.(value) && !t.format);
+    }
+    function createNode(value, tagName, ctx) {
+      if (identity.isDocument(value))
+        value = value.contents;
+      if (identity.isNode(value))
+        return value;
+      if (identity.isPair(value)) {
+        const map = ctx.schema[identity.MAP].createNode?.(ctx.schema, null, ctx);
+        map.items.push(value);
+        return map;
+      }
+      if (value instanceof String || value instanceof Number || value instanceof Boolean || typeof BigInt !== "undefined" && value instanceof BigInt) {
+        value = value.valueOf();
+      }
+      const { aliasDuplicateObjects, onAnchor, onTagObj, schema, sourceObjects } = ctx;
+      let ref = void 0;
+      if (aliasDuplicateObjects && value && typeof value === "object") {
+        ref = sourceObjects.get(value);
+        if (ref) {
+          ref.anchor ?? (ref.anchor = onAnchor(value));
+          return new Alias.Alias(ref.anchor);
+        } else {
+          ref = { anchor: null, node: null };
+          sourceObjects.set(value, ref);
+        }
+      }
+      if (tagName?.startsWith("!!"))
+        tagName = defaultTagPrefix + tagName.slice(2);
+      let tagObj = findTagObject(value, tagName, schema.tags);
+      if (!tagObj) {
+        if (value && typeof value.toJSON === "function") {
+          value = value.toJSON();
+        }
+        if (!value || typeof value !== "object") {
+          const node2 = new Scalar.Scalar(value);
+          if (ref)
+            ref.node = node2;
+          return node2;
+        }
+        tagObj = value instanceof Map ? schema[identity.MAP] : Symbol.iterator in Object(value) ? schema[identity.SEQ] : schema[identity.MAP];
+      }
+      if (onTagObj) {
+        onTagObj(tagObj);
+        delete ctx.onTagObj;
+      }
+      const node = tagObj?.createNode ? tagObj.createNode(ctx.schema, value, ctx) : typeof tagObj?.nodeClass?.from === "function" ? tagObj.nodeClass.from(ctx.schema, value, ctx) : new Scalar.Scalar(value);
+      if (tagName)
+        node.tag = tagName;
+      else if (!tagObj.default)
+        node.tag = tagObj.tag;
+      if (ref)
+        ref.node = node;
+      return node;
+    }
+    exports.createNode = createNode;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/Collection.js
+var require_Collection = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/Collection.js"(exports) {
+    "use strict";
+    var createNode = require_createNode();
+    var identity = require_identity();
+    var Node = require_Node();
+    function collectionFromPath(schema, path3, value) {
+      let v = value;
+      for (let i = path3.length - 1; i >= 0; --i) {
+        const k = path3[i];
+        if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
+          const a = [];
+          a[k] = v;
+          v = a;
+        } else {
+          v = /* @__PURE__ */ new Map([[k, v]]);
+        }
+      }
+      return createNode.createNode(v, void 0, {
+        aliasDuplicateObjects: false,
+        keepUndefined: false,
+        onAnchor: () => {
+          throw new Error("This should not happen, please report a bug.");
+        },
+        schema,
+        sourceObjects: /* @__PURE__ */ new Map()
+      });
+    }
+    var isEmptyPath = (path3) => path3 == null || typeof path3 === "object" && !!path3[Symbol.iterator]().next().done;
+    var Collection = class extends Node.NodeBase {
+      constructor(type, schema) {
+        super(type);
+        Object.defineProperty(this, "schema", {
+          value: schema,
+          configurable: true,
+          enumerable: false,
+          writable: true
+        });
+      }
+      /**
+       * Create a copy of this collection.
+       *
+       * @param schema - If defined, overwrites the original's schema
+       */
+      clone(schema) {
+        const copy = Object.create(Object.getPrototypeOf(this), Object.getOwnPropertyDescriptors(this));
+        if (schema)
+          copy.schema = schema;
+        copy.items = copy.items.map((it) => identity.isNode(it) || identity.isPair(it) ? it.clone(schema) : it);
+        if (this.range)
+          copy.range = this.range.slice();
+        return copy;
+      }
+      /**
+       * Adds a value to the collection. For `!!map` and `!!omap` the value must
+       * be a Pair instance or a `{ key, value }` object, which may not have a key
+       * that already exists in the map.
+       */
+      addIn(path3, value) {
+        if (isEmptyPath(path3))
+          this.add(value);
+        else {
+          const [key, ...rest] = path3;
+          const node = this.get(key, true);
+          if (identity.isCollection(node))
+            node.addIn(rest, value);
+          else if (node === void 0 && this.schema)
+            this.set(key, collectionFromPath(this.schema, rest, value));
+          else
+            throw new Error(`Expected YAML collection at ${key}. Remaining path: ${rest}`);
+        }
+      }
+      /**
+       * Removes a value from the collection.
+       * @returns `true` if the item was found and removed.
+       */
+      deleteIn(path3) {
+        const [key, ...rest] = path3;
+        if (rest.length === 0)
+          return this.delete(key);
+        const node = this.get(key, true);
+        if (identity.isCollection(node))
+          return node.deleteIn(rest);
+        else
+          throw new Error(`Expected YAML collection at ${key}. Remaining path: ${rest}`);
+      }
+      /**
+       * Returns item at `key`, or `undefined` if not found. By default unwraps
+       * scalar values from their surrounding node; to disable set `keepScalar` to
+       * `true` (collections are always returned intact).
+       */
+      getIn(path3, keepScalar) {
+        const [key, ...rest] = path3;
+        const node = this.get(key, true);
+        if (rest.length === 0)
+          return !keepScalar && identity.isScalar(node) ? node.value : node;
+        else
+          return identity.isCollection(node) ? node.getIn(rest, keepScalar) : void 0;
+      }
+      hasAllNullValues(allowScalar) {
+        return this.items.every((node) => {
+          if (!identity.isPair(node))
+            return false;
+          const n = node.value;
+          return n == null || allowScalar && identity.isScalar(n) && n.value == null && !n.commentBefore && !n.comment && !n.tag;
+        });
+      }
+      /**
+       * Checks if the collection includes a value with the key `key`.
+       */
+      hasIn(path3) {
+        const [key, ...rest] = path3;
+        if (rest.length === 0)
+          return this.has(key);
+        const node = this.get(key, true);
+        return identity.isCollection(node) ? node.hasIn(rest) : false;
+      }
+      /**
+       * Sets a value in this collection. For `!!set`, `value` needs to be a
+       * boolean to add/remove the item from the set.
+       */
+      setIn(path3, value) {
+        const [key, ...rest] = path3;
+        if (rest.length === 0) {
+          this.set(key, value);
+        } else {
+          const node = this.get(key, true);
+          if (identity.isCollection(node))
+            node.setIn(rest, value);
+          else if (node === void 0 && this.schema)
+            this.set(key, collectionFromPath(this.schema, rest, value));
+          else
+            throw new Error(`Expected YAML collection at ${key}. Remaining path: ${rest}`);
+        }
+      }
+    };
+    exports.Collection = Collection;
+    exports.collectionFromPath = collectionFromPath;
+    exports.isEmptyPath = isEmptyPath;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringifyComment.js
+var require_stringifyComment = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringifyComment.js"(exports) {
+    "use strict";
+    var stringifyComment = (str) => str.replace(/^(?!$)(?: $)?/gm, "#");
+    function indentComment(comment, indent) {
+      if (/^\n+$/.test(comment))
+        return comment.substring(1);
+      return indent ? comment.replace(/^(?! *$)/gm, indent) : comment;
+    }
+    var lineComment = (str, indent, comment) => str.endsWith("\n") ? indentComment(comment, indent) : comment.includes("\n") ? "\n" + indentComment(comment, indent) : (str.endsWith(" ") ? "" : " ") + comment;
+    exports.indentComment = indentComment;
+    exports.lineComment = lineComment;
+    exports.stringifyComment = stringifyComment;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/foldFlowLines.js
+var require_foldFlowLines = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/foldFlowLines.js"(exports) {
+    "use strict";
+    var FOLD_FLOW = "flow";
+    var FOLD_BLOCK = "block";
+    var FOLD_QUOTED = "quoted";
+    function foldFlowLines(text, indent, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
+      if (!lineWidth || lineWidth < 0)
+        return text;
+      if (lineWidth < minContentWidth)
+        minContentWidth = 0;
+      const endStep = Math.max(1 + minContentWidth, 1 + lineWidth - indent.length);
+      if (text.length <= endStep)
+        return text;
+      const folds = [];
+      const escapedFolds = {};
+      let end = lineWidth - indent.length;
+      if (typeof indentAtStart === "number") {
+        if (indentAtStart > lineWidth - Math.max(2, minContentWidth))
+          folds.push(0);
+        else
+          end = lineWidth - indentAtStart;
+      }
+      let split = void 0;
+      let prev = void 0;
+      let overflow = false;
+      let i = -1;
+      let escStart = -1;
+      let escEnd = -1;
+      if (mode === FOLD_BLOCK) {
+        i = consumeMoreIndentedLines(text, i, indent.length);
+        if (i !== -1)
+          end = i + endStep;
+      }
+      for (let ch; ch = text[i += 1]; ) {
+        if (mode === FOLD_QUOTED && ch === "\\") {
+          escStart = i;
+          switch (text[i + 1]) {
+            case "x":
+              i += 3;
+              break;
+            case "u":
+              i += 5;
+              break;
+            case "U":
+              i += 9;
+              break;
+            default:
+              i += 1;
+          }
+          escEnd = i;
+        }
+        if (ch === "\n") {
+          if (mode === FOLD_BLOCK)
+            i = consumeMoreIndentedLines(text, i, indent.length);
+          end = i + indent.length + endStep;
+          split = void 0;
+        } else {
+          if (ch === " " && prev && prev !== " " && prev !== "\n" && prev !== "	") {
+            const next = text[i + 1];
+            if (next && next !== " " && next !== "\n" && next !== "	")
+              split = i;
+          }
+          if (i >= end) {
+            if (split) {
+              folds.push(split);
+              end = split + endStep;
+              split = void 0;
+            } else if (mode === FOLD_QUOTED) {
+              while (prev === " " || prev === "	") {
+                prev = ch;
+                ch = text[i += 1];
+                overflow = true;
+              }
+              const j = i > escEnd + 1 ? i - 2 : escStart - 1;
+              if (escapedFolds[j])
+                return text;
+              folds.push(j);
+              escapedFolds[j] = true;
+              end = j + endStep;
+              split = void 0;
+            } else {
+              overflow = true;
+            }
+          }
+        }
+        prev = ch;
+      }
+      if (overflow && onOverflow)
+        onOverflow();
+      if (folds.length === 0)
+        return text;
+      if (onFold)
+        onFold();
+      let res = text.slice(0, folds[0]);
+      for (let i2 = 0; i2 < folds.length; ++i2) {
+        const fold = folds[i2];
+        const end2 = folds[i2 + 1] || text.length;
+        if (fold === 0)
+          res = `
+${indent}${text.slice(0, end2)}`;
+        else {
+          if (mode === FOLD_QUOTED && escapedFolds[fold])
+            res += `${text[fold]}\\`;
+          res += `
+${indent}${text.slice(fold + 1, end2)}`;
+        }
+      }
+      return res;
+    }
+    function consumeMoreIndentedLines(text, i, indent) {
+      let end = i;
+      let start = i + 1;
+      let ch = text[start];
+      while (ch === " " || ch === "	") {
+        if (i < start + indent) {
+          ch = text[++i];
+        } else {
+          do {
+            ch = text[++i];
+          } while (ch && ch !== "\n");
+          end = i;
+          start = i + 1;
+          ch = text[start];
+        }
+      }
+      return end;
+    }
+    exports.FOLD_BLOCK = FOLD_BLOCK;
+    exports.FOLD_FLOW = FOLD_FLOW;
+    exports.FOLD_QUOTED = FOLD_QUOTED;
+    exports.foldFlowLines = foldFlowLines;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringifyString.js
+var require_stringifyString = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringifyString.js"(exports) {
+    "use strict";
+    var Scalar = require_Scalar();
+    var foldFlowLines = require_foldFlowLines();
+    var getFoldOptions = (ctx, isBlock) => ({
+      indentAtStart: isBlock ? ctx.indent.length : ctx.indentAtStart,
+      lineWidth: ctx.options.lineWidth,
+      minContentWidth: ctx.options.minContentWidth
+    });
+    var containsDocumentMarker = (str) => /^(%|---|\.\.\.)/m.test(str);
+    function lineLengthOverLimit(str, lineWidth, indentLength) {
+      if (!lineWidth || lineWidth < 0)
+        return false;
+      const limit = lineWidth - indentLength;
+      const strLen = str.length;
+      if (strLen <= limit)
+        return false;
+      for (let i = 0, start = 0; i < strLen; ++i) {
+        if (str[i] === "\n") {
+          if (i - start > limit)
+            return true;
+          start = i + 1;
+          if (strLen - start <= limit)
+            return false;
+        }
+      }
+      return true;
+    }
+    function doubleQuotedString(value, ctx) {
+      const json = JSON.stringify(value);
+      if (ctx.options.doubleQuotedAsJSON)
+        return json;
+      const { implicitKey } = ctx;
+      const minMultiLineLength = ctx.options.doubleQuotedMinMultiLineLength;
+      const indent = ctx.indent || (containsDocumentMarker(value) ? "  " : "");
+      let str = "";
+      let start = 0;
+      for (let i = 0, ch = json[i]; ch; ch = json[++i]) {
+        if (ch === " " && json[i + 1] === "\\" && json[i + 2] === "n") {
+          str += json.slice(start, i) + "\\ ";
+          i += 1;
+          start = i;
+          ch = "\\";
+        }
+        if (ch === "\\")
+          switch (json[i + 1]) {
+            case "u":
+              {
+                str += json.slice(start, i);
+                const code = json.substr(i + 2, 4);
+                switch (code) {
+                  case "0000":
+                    str += "\\0";
+                    break;
+                  case "0007":
+                    str += "\\a";
+                    break;
+                  case "000b":
+                    str += "\\v";
+                    break;
+                  case "001b":
+                    str += "\\e";
+                    break;
+                  case "0085":
+                    str += "\\N";
+                    break;
+                  case "00a0":
+                    str += "\\_";
+                    break;
+                  case "2028":
+                    str += "\\L";
+                    break;
+                  case "2029":
+                    str += "\\P";
+                    break;
+                  default:
+                    if (code.substr(0, 2) === "00")
+                      str += "\\x" + code.substr(2);
+                    else
+                      str += json.substr(i, 6);
+                }
+                i += 5;
+                start = i + 1;
+              }
+              break;
+            case "n":
+              if (implicitKey || json[i + 2] === '"' || json.length < minMultiLineLength) {
+                i += 1;
+              } else {
+                str += json.slice(start, i) + "\n\n";
+                while (json[i + 2] === "\\" && json[i + 3] === "n" && json[i + 4] !== '"') {
+                  str += "\n";
+                  i += 2;
+                }
+                str += indent;
+                if (json[i + 2] === " ")
+                  str += "\\";
+                i += 1;
+                start = i + 1;
+              }
+              break;
+            default:
+              i += 1;
+          }
+      }
+      str = start ? str + json.slice(start) : json;
+      return implicitKey ? str : foldFlowLines.foldFlowLines(str, indent, foldFlowLines.FOLD_QUOTED, getFoldOptions(ctx, false));
+    }
+    function singleQuotedString(value, ctx) {
+      if (ctx.options.singleQuote === false || ctx.implicitKey && value.includes("\n") || /[ \t]\n|\n[ \t]/.test(value))
+        return doubleQuotedString(value, ctx);
+      const indent = ctx.indent || (containsDocumentMarker(value) ? "  " : "");
+      const res = "'" + value.replace(/'/g, "''").replace(/\n+/g, `$&
+${indent}`) + "'";
+      return ctx.implicitKey ? res : foldFlowLines.foldFlowLines(res, indent, foldFlowLines.FOLD_FLOW, getFoldOptions(ctx, false));
+    }
+    function quotedString(value, ctx) {
+      const { singleQuote } = ctx.options;
+      let qs;
+      if (singleQuote === false)
+        qs = doubleQuotedString;
+      else {
+        const hasDouble = value.includes('"');
+        const hasSingle = value.includes("'");
+        if (hasDouble && !hasSingle)
+          qs = singleQuotedString;
+        else if (hasSingle && !hasDouble)
+          qs = doubleQuotedString;
+        else
+          qs = singleQuote ? singleQuotedString : doubleQuotedString;
+      }
+      return qs(value, ctx);
+    }
+    var blockEndNewlines;
+    try {
+      blockEndNewlines = new RegExp("(^|(?<!\n))\n+(?!\n|$)", "g");
+    } catch {
+      blockEndNewlines = /\n+(?!\n|$)/g;
+    }
+    function blockString({ comment, type, value }, ctx, onComment, onChompKeep) {
+      const { blockQuote, commentString, lineWidth } = ctx.options;
+      if (!blockQuote || /\n[\t ]+$/.test(value)) {
+        return quotedString(value, ctx);
+      }
+      const indent = ctx.indent || (ctx.forceBlockIndent || containsDocumentMarker(value) ? "  " : "");
+      const literal = blockQuote === "literal" ? true : blockQuote === "folded" || type === Scalar.Scalar.BLOCK_FOLDED ? false : type === Scalar.Scalar.BLOCK_LITERAL ? true : !lineLengthOverLimit(value, lineWidth, indent.length);
+      if (!value)
+        return literal ? "|\n" : ">\n";
+      let chomp;
+      let endStart;
+      for (endStart = value.length; endStart > 0; --endStart) {
+        const ch = value[endStart - 1];
+        if (ch !== "\n" && ch !== "	" && ch !== " ")
+          break;
+      }
+      let end = value.substring(endStart);
+      const endNlPos = end.indexOf("\n");
+      if (endNlPos === -1) {
+        chomp = "-";
+      } else if (value === end || endNlPos !== end.length - 1) {
+        chomp = "+";
+        if (onChompKeep)
+          onChompKeep();
+      } else {
+        chomp = "";
+      }
+      if (end) {
+        value = value.slice(0, -end.length);
+        if (end[end.length - 1] === "\n")
+          end = end.slice(0, -1);
+        end = end.replace(blockEndNewlines, `$&${indent}`);
+      }
+      let startWithSpace = false;
+      let startEnd;
+      let startNlPos = -1;
+      for (startEnd = 0; startEnd < value.length; ++startEnd) {
+        const ch = value[startEnd];
+        if (ch === " ")
+          startWithSpace = true;
+        else if (ch === "\n")
+          startNlPos = startEnd;
+        else
+          break;
+      }
+      let start = value.substring(0, startNlPos < startEnd ? startNlPos + 1 : startEnd);
+      if (start) {
+        value = value.substring(start.length);
+        start = start.replace(/\n+/g, `$&${indent}`);
+      }
+      const indentSize = indent ? "2" : "1";
+      let header = (startWithSpace ? indentSize : "") + chomp;
+      if (comment) {
+        header += " " + commentString(comment.replace(/ ?[\r\n]+/g, " "));
+        if (onComment)
+          onComment();
+      }
+      if (!literal) {
+        const foldedValue = value.replace(/\n+/g, "\n$&").replace(/(?:^|\n)([\t ].*)(?:([\n\t ]*)\n(?![\n\t ]))?/g, "$1$2").replace(/\n+/g, `$&${indent}`);
+        let literalFallback = false;
+        const foldOptions = getFoldOptions(ctx, true);
+        if (blockQuote !== "folded" && type !== Scalar.Scalar.BLOCK_FOLDED) {
+          foldOptions.onOverflow = () => {
+            literalFallback = true;
+          };
+        }
+        const body = foldFlowLines.foldFlowLines(`${start}${foldedValue}${end}`, indent, foldFlowLines.FOLD_BLOCK, foldOptions);
+        if (!literalFallback)
+          return `>${header}
+${indent}${body}`;
+      }
+      value = value.replace(/\n+/g, `$&${indent}`);
+      return `|${header}
+${indent}${start}${value}${end}`;
+    }
+    function plainString(item, ctx, onComment, onChompKeep) {
+      const { type, value } = item;
+      const { actualString, implicitKey, indent, indentStep, inFlow } = ctx;
+      if (implicitKey && value.includes("\n") || inFlow && /[[\]{},]/.test(value)) {
+        return quotedString(value, ctx);
+      }
+      if (/^[\n\t ,[\]{}#&*!|>'"%@`]|^[?-]$|^[?-][ \t]|[\n:][ \t]|[ \t]\n|[\n\t ]#|[\n\t :]$/.test(value)) {
+        return implicitKey || inFlow || !value.includes("\n") ? quotedString(value, ctx) : blockString(item, ctx, onComment, onChompKeep);
+      }
+      if (!implicitKey && !inFlow && type !== Scalar.Scalar.PLAIN && value.includes("\n")) {
+        return blockString(item, ctx, onComment, onChompKeep);
+      }
+      if (containsDocumentMarker(value)) {
+        if (indent === "") {
+          ctx.forceBlockIndent = true;
+          return blockString(item, ctx, onComment, onChompKeep);
+        } else if (implicitKey && indent === indentStep) {
+          return quotedString(value, ctx);
+        }
+      }
+      const str = value.replace(/\n+/g, `$&
+${indent}`);
+      if (actualString) {
+        const test = (tag) => tag.default && tag.tag !== "tag:yaml.org,2002:str" && tag.test?.test(str);
+        const { compat, tags } = ctx.doc.schema;
+        if (tags.some(test) || compat?.some(test))
+          return quotedString(value, ctx);
+      }
+      return implicitKey ? str : foldFlowLines.foldFlowLines(str, indent, foldFlowLines.FOLD_FLOW, getFoldOptions(ctx, false));
+    }
+    function stringifyString(item, ctx, onComment, onChompKeep) {
+      const { implicitKey, inFlow } = ctx;
+      const ss = typeof item.value === "string" ? item : Object.assign({}, item, { value: String(item.value) });
+      let { type } = item;
+      if (type !== Scalar.Scalar.QUOTE_DOUBLE) {
+        if (/[\x00-\x08\x0b-\x1f\x7f-\x9f\u{D800}-\u{DFFF}]/u.test(ss.value))
+          type = Scalar.Scalar.QUOTE_DOUBLE;
+      }
+      const _stringify = (_type) => {
+        switch (_type) {
+          case Scalar.Scalar.BLOCK_FOLDED:
+          case Scalar.Scalar.BLOCK_LITERAL:
+            return implicitKey || inFlow ? quotedString(ss.value, ctx) : blockString(ss, ctx, onComment, onChompKeep);
+          case Scalar.Scalar.QUOTE_DOUBLE:
+            return doubleQuotedString(ss.value, ctx);
+          case Scalar.Scalar.QUOTE_SINGLE:
+            return singleQuotedString(ss.value, ctx);
+          case Scalar.Scalar.PLAIN:
+            return plainString(ss, ctx, onComment, onChompKeep);
+          default:
+            return null;
+        }
+      };
+      let res = _stringify(type);
+      if (res === null) {
+        const { defaultKeyType, defaultStringType } = ctx.options;
+        const t = implicitKey && defaultKeyType || defaultStringType;
+        res = _stringify(t);
+        if (res === null)
+          throw new Error(`Unsupported default string type ${t}`);
+      }
+      return res;
+    }
+    exports.stringifyString = stringifyString;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringify.js
+var require_stringify = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringify.js"(exports) {
+    "use strict";
+    var anchors = require_anchors();
+    var identity = require_identity();
+    var stringifyComment = require_stringifyComment();
+    var stringifyString = require_stringifyString();
+    function createStringifyContext(doc, options) {
+      const opt = Object.assign({
+        blockQuote: true,
+        commentString: stringifyComment.stringifyComment,
+        defaultKeyType: null,
+        defaultStringType: "PLAIN",
+        directives: null,
+        doubleQuotedAsJSON: false,
+        doubleQuotedMinMultiLineLength: 40,
+        falseStr: "false",
+        flowCollectionPadding: true,
+        indentSeq: true,
+        lineWidth: 80,
+        minContentWidth: 20,
+        nullStr: "null",
+        simpleKeys: false,
+        singleQuote: null,
+        trailingComma: false,
+        trueStr: "true",
+        verifyAliasOrder: true
+      }, doc.schema.toStringOptions, options);
+      let inFlow;
+      switch (opt.collectionStyle) {
+        case "block":
+          inFlow = false;
+          break;
+        case "flow":
+          inFlow = true;
+          break;
+        default:
+          inFlow = null;
+      }
+      return {
+        anchors: /* @__PURE__ */ new Set(),
+        doc,
+        flowCollectionPadding: opt.flowCollectionPadding ? " " : "",
+        indent: "",
+        indentStep: typeof opt.indent === "number" ? " ".repeat(opt.indent) : "  ",
+        inFlow,
+        options: opt
+      };
+    }
+    function getTagObject(tags, item) {
+      if (item.tag) {
+        const match = tags.filter((t) => t.tag === item.tag);
+        if (match.length > 0)
+          return match.find((t) => t.format === item.format) ?? match[0];
+      }
+      let tagObj = void 0;
+      let obj;
+      if (identity.isScalar(item)) {
+        obj = item.value;
+        let match = tags.filter((t) => t.identify?.(obj));
+        if (match.length > 1) {
+          const testMatch = match.filter((t) => t.test);
+          if (testMatch.length > 0)
+            match = testMatch;
+        }
+        tagObj = match.find((t) => t.format === item.format) ?? match.find((t) => !t.format);
+      } else {
+        obj = item;
+        tagObj = tags.find((t) => t.nodeClass && obj instanceof t.nodeClass);
+      }
+      if (!tagObj) {
+        const name = obj?.constructor?.name ?? (obj === null ? "null" : typeof obj);
+        throw new Error(`Tag not resolved for ${name} value`);
+      }
+      return tagObj;
+    }
+    function stringifyProps(node, tagObj, { anchors: anchors$1, doc }) {
+      if (!doc.directives)
+        return "";
+      const props = [];
+      const anchor = (identity.isScalar(node) || identity.isCollection(node)) && node.anchor;
+      if (anchor && anchors.anchorIsValid(anchor)) {
+        anchors$1.add(anchor);
+        props.push(`&${anchor}`);
+      }
+      const tag = node.tag ?? (tagObj.default ? null : tagObj.tag);
+      if (tag)
+        props.push(doc.directives.tagString(tag));
+      return props.join(" ");
+    }
+    function stringify(item, ctx, onComment, onChompKeep) {
+      if (identity.isPair(item))
+        return item.toString(ctx, onComment, onChompKeep);
+      if (identity.isAlias(item)) {
+        if (ctx.doc.directives)
+          return item.toString(ctx);
+        if (ctx.resolvedAliases?.has(item)) {
+          throw new TypeError(`Cannot stringify circular structure without alias nodes`);
+        } else {
+          if (ctx.resolvedAliases)
+            ctx.resolvedAliases.add(item);
+          else
+            ctx.resolvedAliases = /* @__PURE__ */ new Set([item]);
+          item = item.resolve(ctx.doc);
+        }
+      }
+      let tagObj = void 0;
+      const node = identity.isNode(item) ? item : ctx.doc.createNode(item, { onTagObj: (o) => tagObj = o });
+      tagObj ?? (tagObj = getTagObject(ctx.doc.schema.tags, node));
+      const props = stringifyProps(node, tagObj, ctx);
+      if (props.length > 0)
+        ctx.indentAtStart = (ctx.indentAtStart ?? 0) + props.length + 1;
+      const str = typeof tagObj.stringify === "function" ? tagObj.stringify(node, ctx, onComment, onChompKeep) : identity.isScalar(node) ? stringifyString.stringifyString(node, ctx, onComment, onChompKeep) : node.toString(ctx, onComment, onChompKeep);
+      if (!props)
+        return str;
+      return identity.isScalar(node) || str[0] === "{" || str[0] === "[" ? `${props} ${str}` : `${props}
+${ctx.indent}${str}`;
+    }
+    exports.createStringifyContext = createStringifyContext;
+    exports.stringify = stringify;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringifyPair.js
+var require_stringifyPair = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringifyPair.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var Scalar = require_Scalar();
+    var stringify = require_stringify();
+    var stringifyComment = require_stringifyComment();
+    function stringifyPair({ key, value }, ctx, onComment, onChompKeep) {
+      const { allNullValues, doc, indent, indentStep, options: { commentString, indentSeq, simpleKeys } } = ctx;
+      let keyComment = identity.isNode(key) && key.comment || null;
+      if (simpleKeys) {
+        if (keyComment) {
+          throw new Error("With simple keys, key nodes cannot have comments");
+        }
+        if (identity.isCollection(key) || !identity.isNode(key) && typeof key === "object") {
+          const msg = "With simple keys, collection cannot be used as a key value";
+          throw new Error(msg);
+        }
+      }
+      let explicitKey = !simpleKeys && (!key || keyComment && value == null && !ctx.inFlow || identity.isCollection(key) || (identity.isScalar(key) ? key.type === Scalar.Scalar.BLOCK_FOLDED || key.type === Scalar.Scalar.BLOCK_LITERAL : typeof key === "object"));
+      ctx = Object.assign({}, ctx, {
+        allNullValues: false,
+        implicitKey: !explicitKey && (simpleKeys || !allNullValues),
+        indent: indent + indentStep
+      });
+      let keyCommentDone = false;
+      let chompKeep = false;
+      let str = stringify.stringify(key, ctx, () => keyCommentDone = true, () => chompKeep = true);
+      if (!explicitKey && !ctx.inFlow && str.length > 1024) {
+        if (simpleKeys)
+          throw new Error("With simple keys, single line scalar must not span more than 1024 characters");
+        explicitKey = true;
+      }
+      if (ctx.inFlow) {
+        if (allNullValues || value == null) {
+          if (keyCommentDone && onComment)
+            onComment();
+          return str === "" ? "?" : explicitKey ? `? ${str}` : str;
+        }
+      } else if (allNullValues && !simpleKeys || value == null && explicitKey) {
+        str = `? ${str}`;
+        if (keyComment && !keyCommentDone) {
+          str += stringifyComment.lineComment(str, ctx.indent, commentString(keyComment));
+        } else if (chompKeep && onChompKeep)
+          onChompKeep();
+        return str;
+      }
+      if (keyCommentDone)
+        keyComment = null;
+      if (explicitKey) {
+        if (keyComment)
+          str += stringifyComment.lineComment(str, ctx.indent, commentString(keyComment));
+        str = `? ${str}
+${indent}:`;
+      } else {
+        str = `${str}:`;
+        if (keyComment)
+          str += stringifyComment.lineComment(str, ctx.indent, commentString(keyComment));
+      }
+      let vsb, vcb, valueComment;
+      if (identity.isNode(value)) {
+        vsb = !!value.spaceBefore;
+        vcb = value.commentBefore;
+        valueComment = value.comment;
+      } else {
+        vsb = false;
+        vcb = null;
+        valueComment = null;
+        if (value && typeof value === "object")
+          value = doc.createNode(value);
+      }
+      ctx.implicitKey = false;
+      if (!explicitKey && !keyComment && identity.isScalar(value))
+        ctx.indentAtStart = str.length + 1;
+      chompKeep = false;
+      if (!indentSeq && indentStep.length >= 2 && !ctx.inFlow && !explicitKey && identity.isSeq(value) && !value.flow && !value.tag && !value.anchor) {
+        ctx.indent = ctx.indent.substring(2);
+      }
+      let valueCommentDone = false;
+      const valueStr = stringify.stringify(value, ctx, () => valueCommentDone = true, () => chompKeep = true);
+      let ws = " ";
+      if (keyComment || vsb || vcb) {
+        ws = vsb ? "\n" : "";
+        if (vcb) {
+          const cs = commentString(vcb);
+          ws += `
+${stringifyComment.indentComment(cs, ctx.indent)}`;
+        }
+        if (valueStr === "" && !ctx.inFlow) {
+          if (ws === "\n" && valueComment)
+            ws = "\n\n";
+        } else {
+          ws += `
+${ctx.indent}`;
+        }
+      } else if (!explicitKey && identity.isCollection(value)) {
+        const vs0 = valueStr[0];
+        const nl0 = valueStr.indexOf("\n");
+        const hasNewline = nl0 !== -1;
+        const flow = ctx.inFlow ?? value.flow ?? value.items.length === 0;
+        if (hasNewline || !flow) {
+          let hasPropsLine = false;
+          if (hasNewline && (vs0 === "&" || vs0 === "!")) {
+            let sp0 = valueStr.indexOf(" ");
+            if (vs0 === "&" && sp0 !== -1 && sp0 < nl0 && valueStr[sp0 + 1] === "!") {
+              sp0 = valueStr.indexOf(" ", sp0 + 1);
+            }
+            if (sp0 === -1 || nl0 < sp0)
+              hasPropsLine = true;
+          }
+          if (!hasPropsLine)
+            ws = `
+${ctx.indent}`;
+        }
+      } else if (valueStr === "" || valueStr[0] === "\n") {
+        ws = "";
+      }
+      str += ws + valueStr;
+      if (ctx.inFlow) {
+        if (valueCommentDone && onComment)
+          onComment();
+      } else if (valueComment && !valueCommentDone) {
+        str += stringifyComment.lineComment(str, ctx.indent, commentString(valueComment));
+      } else if (chompKeep && onChompKeep) {
+        onChompKeep();
+      }
+      return str;
+    }
+    exports.stringifyPair = stringifyPair;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/log.js
+var require_log = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/log.js"(exports) {
+    "use strict";
+    var node_process = __require("process");
+    function debug(logLevel, ...messages) {
+      if (logLevel === "debug")
+        console.log(...messages);
+    }
+    function warn(logLevel, warning) {
+      if (logLevel === "debug" || logLevel === "warn") {
+        if (typeof node_process.emitWarning === "function")
+          node_process.emitWarning(warning);
+        else
+          console.warn(warning);
+      }
+    }
+    exports.debug = debug;
+    exports.warn = warn;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/merge.js
+var require_merge = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/merge.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var Scalar = require_Scalar();
+    var MERGE_KEY = "<<";
+    var merge = {
+      identify: (value) => value === MERGE_KEY || typeof value === "symbol" && value.description === MERGE_KEY,
+      default: "key",
+      tag: "tag:yaml.org,2002:merge",
+      test: /^<<$/,
+      resolve: () => Object.assign(new Scalar.Scalar(Symbol(MERGE_KEY)), {
+        addToJSMap: addMergeToJSMap
+      }),
+      stringify: () => MERGE_KEY
+    };
+    var isMergeKey = (ctx, key) => (merge.identify(key) || identity.isScalar(key) && (!key.type || key.type === Scalar.Scalar.PLAIN) && merge.identify(key.value)) && ctx?.doc.schema.tags.some((tag) => tag.tag === merge.tag && tag.default);
+    function addMergeToJSMap(ctx, map, value) {
+      const source = resolveAliasValue(ctx, value);
+      if (identity.isSeq(source))
+        for (const it of source.items)
+          mergeValue(ctx, map, it);
+      else if (Array.isArray(source))
+        for (const it of source)
+          mergeValue(ctx, map, it);
+      else
+        mergeValue(ctx, map, source);
+    }
+    function mergeValue(ctx, map, value) {
+      const source = resolveAliasValue(ctx, value);
+      if (!identity.isMap(source))
+        throw new Error("Merge sources must be maps or map aliases");
+      const srcMap = source.toJSON(null, ctx, Map);
+      for (const [key, value2] of srcMap) {
+        if (map instanceof Map) {
+          if (!map.has(key))
+            map.set(key, value2);
+        } else if (map instanceof Set) {
+          map.add(key);
+        } else if (!Object.prototype.hasOwnProperty.call(map, key)) {
+          Object.defineProperty(map, key, {
+            value: value2,
+            writable: true,
+            enumerable: true,
+            configurable: true
+          });
+        }
+      }
+      return map;
+    }
+    function resolveAliasValue(ctx, value) {
+      return ctx && identity.isAlias(value) ? value.resolve(ctx.doc, ctx) : value;
+    }
+    exports.addMergeToJSMap = addMergeToJSMap;
+    exports.isMergeKey = isMergeKey;
+    exports.merge = merge;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/addPairToJSMap.js
+var require_addPairToJSMap = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/addPairToJSMap.js"(exports) {
+    "use strict";
+    var log = require_log();
+    var merge = require_merge();
+    var stringify = require_stringify();
+    var identity = require_identity();
+    var toJS = require_toJS();
+    function addPairToJSMap(ctx, map, { key, value }) {
+      if (identity.isNode(key) && key.addToJSMap)
+        key.addToJSMap(ctx, map, value);
+      else if (merge.isMergeKey(ctx, key))
+        merge.addMergeToJSMap(ctx, map, value);
+      else {
+        const jsKey = toJS.toJS(key, "", ctx);
+        if (map instanceof Map) {
+          map.set(jsKey, toJS.toJS(value, jsKey, ctx));
+        } else if (map instanceof Set) {
+          map.add(jsKey);
+        } else {
+          const stringKey = stringifyKey(key, jsKey, ctx);
+          const jsValue = toJS.toJS(value, stringKey, ctx);
+          if (stringKey in map)
+            Object.defineProperty(map, stringKey, {
+              value: jsValue,
+              writable: true,
+              enumerable: true,
+              configurable: true
+            });
+          else
+            map[stringKey] = jsValue;
+        }
+      }
+      return map;
+    }
+    function stringifyKey(key, jsKey, ctx) {
+      if (jsKey === null)
+        return "";
+      if (typeof jsKey !== "object")
+        return String(jsKey);
+      if (identity.isNode(key) && ctx?.doc) {
+        const strCtx = stringify.createStringifyContext(ctx.doc, {});
+        strCtx.anchors = /* @__PURE__ */ new Set();
+        for (const node of ctx.anchors.keys())
+          strCtx.anchors.add(node.anchor);
+        strCtx.inFlow = true;
+        strCtx.inStringifyKey = true;
+        const strKey = key.toString(strCtx);
+        if (!ctx.mapKeyWarned) {
+          let jsonStr = JSON.stringify(strKey);
+          if (jsonStr.length > 40)
+            jsonStr = jsonStr.substring(0, 36) + '..."';
+          log.warn(ctx.doc.options.logLevel, `Keys with collection values will be stringified due to JS Object restrictions: ${jsonStr}. Set mapAsMap: true to use object keys.`);
+          ctx.mapKeyWarned = true;
+        }
+        return strKey;
+      }
+      return JSON.stringify(jsKey);
+    }
+    exports.addPairToJSMap = addPairToJSMap;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/Pair.js
+var require_Pair = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/Pair.js"(exports) {
+    "use strict";
+    var createNode = require_createNode();
+    var stringifyPair = require_stringifyPair();
+    var addPairToJSMap = require_addPairToJSMap();
+    var identity = require_identity();
+    function createPair(key, value, ctx) {
+      const k = createNode.createNode(key, void 0, ctx);
+      const v = createNode.createNode(value, void 0, ctx);
+      return new Pair(k, v);
+    }
+    var Pair = class _Pair {
+      constructor(key, value = null) {
+        Object.defineProperty(this, identity.NODE_TYPE, { value: identity.PAIR });
+        this.key = key;
+        this.value = value;
+      }
+      clone(schema) {
+        let { key, value } = this;
+        if (identity.isNode(key))
+          key = key.clone(schema);
+        if (identity.isNode(value))
+          value = value.clone(schema);
+        return new _Pair(key, value);
+      }
+      toJSON(_, ctx) {
+        const pair = ctx?.mapAsMap ? /* @__PURE__ */ new Map() : {};
+        return addPairToJSMap.addPairToJSMap(ctx, pair, this);
+      }
+      toString(ctx, onComment, onChompKeep) {
+        return ctx?.doc ? stringifyPair.stringifyPair(this, ctx, onComment, onChompKeep) : JSON.stringify(this);
+      }
+    };
+    exports.Pair = Pair;
+    exports.createPair = createPair;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringifyCollection.js
+var require_stringifyCollection = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringifyCollection.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var stringify = require_stringify();
+    var stringifyComment = require_stringifyComment();
+    function stringifyCollection(collection, ctx, options) {
+      const flow = ctx.inFlow ?? collection.flow;
+      const stringify2 = flow ? stringifyFlowCollection : stringifyBlockCollection;
+      return stringify2(collection, ctx, options);
+    }
+    function stringifyBlockCollection({ comment, items }, ctx, { blockItemPrefix, flowChars, itemIndent, onChompKeep, onComment }) {
+      const { indent, options: { commentString } } = ctx;
+      const itemCtx = Object.assign({}, ctx, { indent: itemIndent, type: null });
+      let chompKeep = false;
+      const lines = [];
+      for (let i = 0; i < items.length; ++i) {
+        const item = items[i];
+        let comment2 = null;
+        if (identity.isNode(item)) {
+          if (!chompKeep && item.spaceBefore)
+            lines.push("");
+          addCommentBefore(ctx, lines, item.commentBefore, chompKeep);
+          if (item.comment)
+            comment2 = item.comment;
+        } else if (identity.isPair(item)) {
+          const ik = identity.isNode(item.key) ? item.key : null;
+          if (ik) {
+            if (!chompKeep && ik.spaceBefore)
+              lines.push("");
+            addCommentBefore(ctx, lines, ik.commentBefore, chompKeep);
+          }
+        }
+        chompKeep = false;
+        let str2 = stringify.stringify(item, itemCtx, () => comment2 = null, () => chompKeep = true);
+        if (comment2)
+          str2 += stringifyComment.lineComment(str2, itemIndent, commentString(comment2));
+        if (chompKeep && comment2)
+          chompKeep = false;
+        lines.push(blockItemPrefix + str2);
+      }
+      let str;
+      if (lines.length === 0) {
+        str = flowChars.start + flowChars.end;
+      } else {
+        str = lines[0];
+        for (let i = 1; i < lines.length; ++i) {
+          const line = lines[i];
+          str += line ? `
+${indent}${line}` : "\n";
+        }
+      }
+      if (comment) {
+        str += "\n" + stringifyComment.indentComment(commentString(comment), indent);
+        if (onComment)
+          onComment();
+      } else if (chompKeep && onChompKeep)
+        onChompKeep();
+      return str;
+    }
+    function stringifyFlowCollection({ items }, ctx, { flowChars, itemIndent }) {
+      const { indent, indentStep, flowCollectionPadding: fcPadding, options: { commentString } } = ctx;
+      itemIndent += indentStep;
+      const itemCtx = Object.assign({}, ctx, {
+        indent: itemIndent,
+        inFlow: true,
+        type: null
+      });
+      let reqNewline = false;
+      let linesAtValue = 0;
+      const lines = [];
+      for (let i = 0; i < items.length; ++i) {
+        const item = items[i];
+        let comment = null;
+        if (identity.isNode(item)) {
+          if (item.spaceBefore)
+            lines.push("");
+          addCommentBefore(ctx, lines, item.commentBefore, false);
+          if (item.comment)
+            comment = item.comment;
+        } else if (identity.isPair(item)) {
+          const ik = identity.isNode(item.key) ? item.key : null;
+          if (ik) {
+            if (ik.spaceBefore)
+              lines.push("");
+            addCommentBefore(ctx, lines, ik.commentBefore, false);
+            if (ik.comment)
+              reqNewline = true;
+          }
+          const iv = identity.isNode(item.value) ? item.value : null;
+          if (iv) {
+            if (iv.comment)
+              comment = iv.comment;
+            if (iv.commentBefore)
+              reqNewline = true;
+          } else if (item.value == null && ik?.comment) {
+            comment = ik.comment;
+          }
+        }
+        if (comment)
+          reqNewline = true;
+        let str = stringify.stringify(item, itemCtx, () => comment = null);
+        reqNewline || (reqNewline = lines.length > linesAtValue || str.includes("\n"));
+        if (i < items.length - 1) {
+          str += ",";
+        } else if (ctx.options.trailingComma) {
+          if (ctx.options.lineWidth > 0) {
+            reqNewline || (reqNewline = lines.reduce((sum, line) => sum + line.length + 2, 2) + (str.length + 2) > ctx.options.lineWidth);
+          }
+          if (reqNewline) {
+            str += ",";
+          }
+        }
+        if (comment)
+          str += stringifyComment.lineComment(str, itemIndent, commentString(comment));
+        lines.push(str);
+        linesAtValue = lines.length;
+      }
+      const { start, end } = flowChars;
+      if (lines.length === 0) {
+        return start + end;
+      } else {
+        if (!reqNewline) {
+          const len = lines.reduce((sum, line) => sum + line.length + 2, 2);
+          reqNewline = ctx.options.lineWidth > 0 && len > ctx.options.lineWidth;
+        }
+        if (reqNewline) {
+          let str = start;
+          for (const line of lines)
+            str += line ? `
+${indentStep}${indent}${line}` : "\n";
+          return `${str}
+${indent}${end}`;
+        } else {
+          return `${start}${fcPadding}${lines.join(" ")}${fcPadding}${end}`;
+        }
+      }
+    }
+    function addCommentBefore({ indent, options: { commentString } }, lines, comment, chompKeep) {
+      if (comment && chompKeep)
+        comment = comment.replace(/^\n+/, "");
+      if (comment) {
+        const ic = stringifyComment.indentComment(commentString(comment), indent);
+        lines.push(ic.trimStart());
+      }
+    }
+    exports.stringifyCollection = stringifyCollection;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/YAMLMap.js
+var require_YAMLMap = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/YAMLMap.js"(exports) {
+    "use strict";
+    var stringifyCollection = require_stringifyCollection();
+    var addPairToJSMap = require_addPairToJSMap();
+    var Collection = require_Collection();
+    var identity = require_identity();
+    var Pair = require_Pair();
+    var Scalar = require_Scalar();
+    function findPair(items, key) {
+      const k = identity.isScalar(key) ? key.value : key;
+      for (const it of items) {
+        if (identity.isPair(it)) {
+          if (it.key === key || it.key === k)
+            return it;
+          if (identity.isScalar(it.key) && it.key.value === k)
+            return it;
+        }
+      }
+      return void 0;
+    }
+    var YAMLMap = class extends Collection.Collection {
+      static get tagName() {
+        return "tag:yaml.org,2002:map";
+      }
+      constructor(schema) {
+        super(identity.MAP, schema);
+        this.items = [];
+      }
+      /**
+       * A generic collection parsing method that can be extended
+       * to other node classes that inherit from YAMLMap
+       */
+      static from(schema, obj, ctx) {
+        const { keepUndefined, replacer } = ctx;
+        const map = new this(schema);
+        const add = (key, value) => {
+          if (typeof replacer === "function")
+            value = replacer.call(obj, key, value);
+          else if (Array.isArray(replacer) && !replacer.includes(key))
+            return;
+          if (value !== void 0 || keepUndefined)
+            map.items.push(Pair.createPair(key, value, ctx));
+        };
+        if (obj instanceof Map) {
+          for (const [key, value] of obj)
+            add(key, value);
+        } else if (obj && typeof obj === "object") {
+          for (const key of Object.keys(obj))
+            add(key, obj[key]);
+        }
+        if (typeof schema.sortMapEntries === "function") {
+          map.items.sort(schema.sortMapEntries);
+        }
+        return map;
+      }
+      /**
+       * Adds a value to the collection.
+       *
+       * @param overwrite - If not set `true`, using a key that is already in the
+       *   collection will throw. Otherwise, overwrites the previous value.
+       */
+      add(pair, overwrite) {
+        let _pair;
+        if (identity.isPair(pair))
+          _pair = pair;
+        else if (!pair || typeof pair !== "object" || !("key" in pair)) {
+          _pair = new Pair.Pair(pair, pair?.value);
+        } else
+          _pair = new Pair.Pair(pair.key, pair.value);
+        const prev = findPair(this.items, _pair.key);
+        const sortEntries = this.schema?.sortMapEntries;
+        if (prev) {
+          if (!overwrite)
+            throw new Error(`Key ${_pair.key} already set`);
+          if (identity.isScalar(prev.value) && Scalar.isScalarValue(_pair.value))
+            prev.value.value = _pair.value;
+          else
+            prev.value = _pair.value;
+        } else if (sortEntries) {
+          const i = this.items.findIndex((item) => sortEntries(_pair, item) < 0);
+          if (i === -1)
+            this.items.push(_pair);
+          else
+            this.items.splice(i, 0, _pair);
+        } else {
+          this.items.push(_pair);
+        }
+      }
+      delete(key) {
+        const it = findPair(this.items, key);
+        if (!it)
+          return false;
+        const del = this.items.splice(this.items.indexOf(it), 1);
+        return del.length > 0;
+      }
+      get(key, keepScalar) {
+        const it = findPair(this.items, key);
+        const node = it?.value;
+        return (!keepScalar && identity.isScalar(node) ? node.value : node) ?? void 0;
+      }
+      has(key) {
+        return !!findPair(this.items, key);
+      }
+      set(key, value) {
+        this.add(new Pair.Pair(key, value), true);
+      }
+      /**
+       * @param ctx - Conversion context, originally set in Document#toJS()
+       * @param {Class} Type - If set, forces the returned collection type
+       * @returns Instance of Type, Map, or Object
+       */
+      toJSON(_, ctx, Type) {
+        const map = Type ? new Type() : ctx?.mapAsMap ? /* @__PURE__ */ new Map() : {};
+        if (ctx?.onCreate)
+          ctx.onCreate(map);
+        for (const item of this.items)
+          addPairToJSMap.addPairToJSMap(ctx, map, item);
+        return map;
+      }
+      toString(ctx, onComment, onChompKeep) {
+        if (!ctx)
+          return JSON.stringify(this);
+        for (const item of this.items) {
+          if (!identity.isPair(item))
+            throw new Error(`Map items must all be pairs; found ${JSON.stringify(item)} instead`);
+        }
+        if (!ctx.allNullValues && this.hasAllNullValues(false))
+          ctx = Object.assign({}, ctx, { allNullValues: true });
+        return stringifyCollection.stringifyCollection(this, ctx, {
+          blockItemPrefix: "",
+          flowChars: { start: "{", end: "}" },
+          itemIndent: ctx.indent || "",
+          onChompKeep,
+          onComment
+        });
+      }
+    };
+    exports.YAMLMap = YAMLMap;
+    exports.findPair = findPair;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/common/map.js
+var require_map = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/common/map.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var YAMLMap = require_YAMLMap();
+    var map = {
+      collection: "map",
+      default: true,
+      nodeClass: YAMLMap.YAMLMap,
+      tag: "tag:yaml.org,2002:map",
+      resolve(map2, onError) {
+        if (!identity.isMap(map2))
+          onError("Expected a mapping for this tag");
+        return map2;
+      },
+      createNode: (schema, obj, ctx) => YAMLMap.YAMLMap.from(schema, obj, ctx)
+    };
+    exports.map = map;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/YAMLSeq.js
+var require_YAMLSeq = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/YAMLSeq.js"(exports) {
+    "use strict";
+    var createNode = require_createNode();
+    var stringifyCollection = require_stringifyCollection();
+    var Collection = require_Collection();
+    var identity = require_identity();
+    var Scalar = require_Scalar();
+    var toJS = require_toJS();
+    var YAMLSeq = class extends Collection.Collection {
+      static get tagName() {
+        return "tag:yaml.org,2002:seq";
+      }
+      constructor(schema) {
+        super(identity.SEQ, schema);
+        this.items = [];
+      }
+      add(value) {
+        this.items.push(value);
+      }
+      /**
+       * Removes a value from the collection.
+       *
+       * `key` must contain a representation of an integer for this to succeed.
+       * It may be wrapped in a `Scalar`.
+       *
+       * @returns `true` if the item was found and removed.
+       */
+      delete(key) {
+        const idx = asItemIndex(key);
+        if (typeof idx !== "number")
+          return false;
+        const del = this.items.splice(idx, 1);
+        return del.length > 0;
+      }
+      get(key, keepScalar) {
+        const idx = asItemIndex(key);
+        if (typeof idx !== "number")
+          return void 0;
+        const it = this.items[idx];
+        return !keepScalar && identity.isScalar(it) ? it.value : it;
+      }
+      /**
+       * Checks if the collection includes a value with the key `key`.
+       *
+       * `key` must contain a representation of an integer for this to succeed.
+       * It may be wrapped in a `Scalar`.
+       */
+      has(key) {
+        const idx = asItemIndex(key);
+        return typeof idx === "number" && idx < this.items.length;
+      }
+      /**
+       * Sets a value in this collection. For `!!set`, `value` needs to be a
+       * boolean to add/remove the item from the set.
+       *
+       * If `key` does not contain a representation of an integer, this will throw.
+       * It may be wrapped in a `Scalar`.
+       */
+      set(key, value) {
+        const idx = asItemIndex(key);
+        if (typeof idx !== "number")
+          throw new Error(`Expected a valid index, not ${key}.`);
+        const prev = this.items[idx];
+        if (identity.isScalar(prev) && Scalar.isScalarValue(value))
+          prev.value = value;
+        else
+          this.items[idx] = value;
+      }
+      toJSON(_, ctx) {
+        const seq = [];
+        if (ctx?.onCreate)
+          ctx.onCreate(seq);
+        let i = 0;
+        for (const item of this.items)
+          seq.push(toJS.toJS(item, String(i++), ctx));
+        return seq;
+      }
+      toString(ctx, onComment, onChompKeep) {
+        if (!ctx)
+          return JSON.stringify(this);
+        return stringifyCollection.stringifyCollection(this, ctx, {
+          blockItemPrefix: "- ",
+          flowChars: { start: "[", end: "]" },
+          itemIndent: (ctx.indent || "") + "  ",
+          onChompKeep,
+          onComment
+        });
+      }
+      static from(schema, obj, ctx) {
+        const { replacer } = ctx;
+        const seq = new this(schema);
+        if (obj && Symbol.iterator in Object(obj)) {
+          let i = 0;
+          for (let it of obj) {
+            if (typeof replacer === "function") {
+              const key = obj instanceof Set ? it : String(i++);
+              it = replacer.call(obj, key, it);
+            }
+            seq.items.push(createNode.createNode(it, void 0, ctx));
+          }
+        }
+        return seq;
+      }
+    };
+    function asItemIndex(key) {
+      let idx = identity.isScalar(key) ? key.value : key;
+      if (idx && typeof idx === "string")
+        idx = Number(idx);
+      return typeof idx === "number" && Number.isInteger(idx) && idx >= 0 ? idx : null;
+    }
+    exports.YAMLSeq = YAMLSeq;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/common/seq.js
+var require_seq = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/common/seq.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var YAMLSeq = require_YAMLSeq();
+    var seq = {
+      collection: "seq",
+      default: true,
+      nodeClass: YAMLSeq.YAMLSeq,
+      tag: "tag:yaml.org,2002:seq",
+      resolve(seq2, onError) {
+        if (!identity.isSeq(seq2))
+          onError("Expected a sequence for this tag");
+        return seq2;
+      },
+      createNode: (schema, obj, ctx) => YAMLSeq.YAMLSeq.from(schema, obj, ctx)
+    };
+    exports.seq = seq;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/common/string.js
+var require_string = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/common/string.js"(exports) {
+    "use strict";
+    var stringifyString = require_stringifyString();
+    var string = {
+      identify: (value) => typeof value === "string",
+      default: true,
+      tag: "tag:yaml.org,2002:str",
+      resolve: (str) => str,
+      stringify(item, ctx, onComment, onChompKeep) {
+        ctx = Object.assign({ actualString: true }, ctx);
+        return stringifyString.stringifyString(item, ctx, onComment, onChompKeep);
+      }
+    };
+    exports.string = string;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/common/null.js
+var require_null = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/common/null.js"(exports) {
+    "use strict";
+    var Scalar = require_Scalar();
+    var nullTag = {
+      identify: (value) => value == null,
+      createNode: () => new Scalar.Scalar(null),
+      default: true,
+      tag: "tag:yaml.org,2002:null",
+      test: /^(?:~|[Nn]ull|NULL)?$/,
+      resolve: () => new Scalar.Scalar(null),
+      stringify: ({ source }, ctx) => typeof source === "string" && nullTag.test.test(source) ? source : ctx.options.nullStr
+    };
+    exports.nullTag = nullTag;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/core/bool.js
+var require_bool = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/core/bool.js"(exports) {
+    "use strict";
+    var Scalar = require_Scalar();
+    var boolTag = {
+      identify: (value) => typeof value === "boolean",
+      default: true,
+      tag: "tag:yaml.org,2002:bool",
+      test: /^(?:[Tt]rue|TRUE|[Ff]alse|FALSE)$/,
+      resolve: (str) => new Scalar.Scalar(str[0] === "t" || str[0] === "T"),
+      stringify({ source, value }, ctx) {
+        if (source && boolTag.test.test(source)) {
+          const sv = source[0] === "t" || source[0] === "T";
+          if (value === sv)
+            return source;
+        }
+        return value ? ctx.options.trueStr : ctx.options.falseStr;
+      }
+    };
+    exports.boolTag = boolTag;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringifyNumber.js
+var require_stringifyNumber = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringifyNumber.js"(exports) {
+    "use strict";
+    function stringifyNumber({ format, minFractionDigits, tag, value }) {
+      if (typeof value === "bigint")
+        return String(value);
+      const num = typeof value === "number" ? value : Number(value);
+      if (!isFinite(num))
+        return isNaN(num) ? ".nan" : num < 0 ? "-.inf" : ".inf";
+      let n = Object.is(value, -0) ? "-0" : JSON.stringify(value);
+      if (!format && minFractionDigits && (!tag || tag === "tag:yaml.org,2002:float") && /^-?\d/.test(n) && !n.includes("e")) {
+        let i = n.indexOf(".");
+        if (i < 0) {
+          i = n.length;
+          n += ".";
+        }
+        let d = minFractionDigits - (n.length - i - 1);
+        while (d-- > 0)
+          n += "0";
+      }
+      return n;
+    }
+    exports.stringifyNumber = stringifyNumber;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/core/float.js
+var require_float = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/core/float.js"(exports) {
+    "use strict";
+    var Scalar = require_Scalar();
+    var stringifyNumber = require_stringifyNumber();
+    var floatNaN = {
+      identify: (value) => typeof value === "number",
+      default: true,
+      tag: "tag:yaml.org,2002:float",
+      test: /^(?:[-+]?\.(?:inf|Inf|INF)|\.nan|\.NaN|\.NAN)$/,
+      resolve: (str) => str.slice(-3).toLowerCase() === "nan" ? NaN : str[0] === "-" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
+      stringify: stringifyNumber.stringifyNumber
+    };
+    var floatExp = {
+      identify: (value) => typeof value === "number",
+      default: true,
+      tag: "tag:yaml.org,2002:float",
+      format: "EXP",
+      test: /^[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)[eE][-+]?[0-9]+$/,
+      resolve: (str) => parseFloat(str),
+      stringify(node) {
+        const num = Number(node.value);
+        return isFinite(num) ? num.toExponential() : stringifyNumber.stringifyNumber(node);
+      }
+    };
+    var float = {
+      identify: (value) => typeof value === "number",
+      default: true,
+      tag: "tag:yaml.org,2002:float",
+      test: /^[-+]?(?:\.[0-9]+|[0-9]+\.[0-9]*)$/,
+      resolve(str) {
+        const node = new Scalar.Scalar(parseFloat(str));
+        const dot = str.indexOf(".");
+        if (dot !== -1 && str[str.length - 1] === "0")
+          node.minFractionDigits = str.length - dot - 1;
+        return node;
+      },
+      stringify: stringifyNumber.stringifyNumber
+    };
+    exports.float = float;
+    exports.floatExp = floatExp;
+    exports.floatNaN = floatNaN;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/core/int.js
+var require_int = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/core/int.js"(exports) {
+    "use strict";
+    var stringifyNumber = require_stringifyNumber();
+    var intIdentify = (value) => typeof value === "bigint" || Number.isInteger(value);
+    var intResolve = (str, offset, radix, { intAsBigInt }) => intAsBigInt ? BigInt(str) : parseInt(str.substring(offset), radix);
+    function intStringify(node, radix, prefix) {
+      const { value } = node;
+      if (intIdentify(value) && value >= 0)
+        return prefix + value.toString(radix);
+      return stringifyNumber.stringifyNumber(node);
+    }
+    var intOct = {
+      identify: (value) => intIdentify(value) && value >= 0,
+      default: true,
+      tag: "tag:yaml.org,2002:int",
+      format: "OCT",
+      test: /^0o[0-7]+$/,
+      resolve: (str, _onError, opt) => intResolve(str, 2, 8, opt),
+      stringify: (node) => intStringify(node, 8, "0o")
+    };
+    var int = {
+      identify: intIdentify,
+      default: true,
+      tag: "tag:yaml.org,2002:int",
+      test: /^[-+]?[0-9]+$/,
+      resolve: (str, _onError, opt) => intResolve(str, 0, 10, opt),
+      stringify: stringifyNumber.stringifyNumber
+    };
+    var intHex = {
+      identify: (value) => intIdentify(value) && value >= 0,
+      default: true,
+      tag: "tag:yaml.org,2002:int",
+      format: "HEX",
+      test: /^0x[0-9a-fA-F]+$/,
+      resolve: (str, _onError, opt) => intResolve(str, 2, 16, opt),
+      stringify: (node) => intStringify(node, 16, "0x")
+    };
+    exports.int = int;
+    exports.intHex = intHex;
+    exports.intOct = intOct;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/core/schema.js
+var require_schema = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/core/schema.js"(exports) {
+    "use strict";
+    var map = require_map();
+    var _null = require_null();
+    var seq = require_seq();
+    var string = require_string();
+    var bool = require_bool();
+    var float = require_float();
+    var int = require_int();
+    var schema = [
+      map.map,
+      seq.seq,
+      string.string,
+      _null.nullTag,
+      bool.boolTag,
+      int.intOct,
+      int.int,
+      int.intHex,
+      float.floatNaN,
+      float.floatExp,
+      float.float
+    ];
+    exports.schema = schema;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/json/schema.js
+var require_schema2 = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/json/schema.js"(exports) {
+    "use strict";
+    var Scalar = require_Scalar();
+    var map = require_map();
+    var seq = require_seq();
+    function intIdentify(value) {
+      return typeof value === "bigint" || Number.isInteger(value);
+    }
+    var stringifyJSON = ({ value }) => JSON.stringify(value);
+    var jsonScalars = [
+      {
+        identify: (value) => typeof value === "string",
+        default: true,
+        tag: "tag:yaml.org,2002:str",
+        resolve: (str) => str,
+        stringify: stringifyJSON
+      },
+      {
+        identify: (value) => value == null,
+        createNode: () => new Scalar.Scalar(null),
+        default: true,
+        tag: "tag:yaml.org,2002:null",
+        test: /^null$/,
+        resolve: () => null,
+        stringify: stringifyJSON
+      },
+      {
+        identify: (value) => typeof value === "boolean",
+        default: true,
+        tag: "tag:yaml.org,2002:bool",
+        test: /^true$|^false$/,
+        resolve: (str) => str === "true",
+        stringify: stringifyJSON
+      },
+      {
+        identify: intIdentify,
+        default: true,
+        tag: "tag:yaml.org,2002:int",
+        test: /^-?(?:0|[1-9][0-9]*)$/,
+        resolve: (str, _onError, { intAsBigInt }) => intAsBigInt ? BigInt(str) : parseInt(str, 10),
+        stringify: ({ value }) => intIdentify(value) ? value.toString() : JSON.stringify(value)
+      },
+      {
+        identify: (value) => typeof value === "number",
+        default: true,
+        tag: "tag:yaml.org,2002:float",
+        test: /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]*)?(?:[eE][-+]?[0-9]+)?$/,
+        resolve: (str) => parseFloat(str),
+        stringify: stringifyJSON
+      }
+    ];
+    var jsonError = {
+      default: true,
+      tag: "",
+      test: /^/,
+      resolve(str, onError) {
+        onError(`Unresolved plain scalar ${JSON.stringify(str)}`);
+        return str;
+      }
+    };
+    var schema = [map.map, seq.seq].concat(jsonScalars, jsonError);
+    exports.schema = schema;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/binary.js
+var require_binary = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/binary.js"(exports) {
+    "use strict";
+    var node_buffer = __require("buffer");
+    var Scalar = require_Scalar();
+    var stringifyString = require_stringifyString();
+    var binary = {
+      identify: (value) => value instanceof Uint8Array,
+      // Buffer inherits from Uint8Array
+      default: false,
+      tag: "tag:yaml.org,2002:binary",
+      /**
+       * Returns a Buffer in node and an Uint8Array in browsers
+       *
+       * To use the resulting buffer as an image, you'll want to do something like:
+       *
+       *   const blob = new Blob([buffer], { type: 'image/jpeg' })
+       *   document.querySelector('#photo').src = URL.createObjectURL(blob)
+       */
+      resolve(src, onError) {
+        if (typeof node_buffer.Buffer === "function") {
+          return node_buffer.Buffer.from(src, "base64");
+        } else if (typeof atob === "function") {
+          const str = atob(src.replace(/[\n\r]/g, ""));
+          const buffer = new Uint8Array(str.length);
+          for (let i = 0; i < str.length; ++i)
+            buffer[i] = str.charCodeAt(i);
+          return buffer;
+        } else {
+          onError("This environment does not support reading binary tags; either Buffer or atob is required");
+          return src;
+        }
+      },
+      stringify({ comment, type, value }, ctx, onComment, onChompKeep) {
+        if (!value)
+          return "";
+        const buf = value;
+        let str;
+        if (typeof node_buffer.Buffer === "function") {
+          str = buf instanceof node_buffer.Buffer ? buf.toString("base64") : node_buffer.Buffer.from(buf.buffer).toString("base64");
+        } else if (typeof btoa === "function") {
+          let s = "";
+          for (let i = 0; i < buf.length; ++i)
+            s += String.fromCharCode(buf[i]);
+          str = btoa(s);
+        } else {
+          throw new Error("This environment does not support writing binary tags; either Buffer or btoa is required");
+        }
+        type ?? (type = Scalar.Scalar.BLOCK_LITERAL);
+        if (type !== Scalar.Scalar.QUOTE_DOUBLE) {
+          const lineWidth = Math.max(ctx.options.lineWidth - ctx.indent.length, ctx.options.minContentWidth);
+          const n = Math.ceil(str.length / lineWidth);
+          const lines = new Array(n);
+          for (let i = 0, o = 0; i < n; ++i, o += lineWidth) {
+            lines[i] = str.substr(o, lineWidth);
+          }
+          str = lines.join(type === Scalar.Scalar.BLOCK_LITERAL ? "\n" : " ");
+        }
+        return stringifyString.stringifyString({ comment, type, value: str }, ctx, onComment, onChompKeep);
+      }
+    };
+    exports.binary = binary;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/pairs.js
+var require_pairs = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/pairs.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var Pair = require_Pair();
+    var Scalar = require_Scalar();
+    var YAMLSeq = require_YAMLSeq();
+    function resolvePairs(seq, onError) {
+      if (identity.isSeq(seq)) {
+        for (let i = 0; i < seq.items.length; ++i) {
+          let item = seq.items[i];
+          if (identity.isPair(item))
+            continue;
+          else if (identity.isMap(item)) {
+            if (item.items.length > 1)
+              onError("Each pair must have its own sequence indicator");
+            const pair = item.items[0] || new Pair.Pair(new Scalar.Scalar(null));
+            if (item.commentBefore)
+              pair.key.commentBefore = pair.key.commentBefore ? `${item.commentBefore}
+${pair.key.commentBefore}` : item.commentBefore;
+            if (item.comment) {
+              const cn = pair.value ?? pair.key;
+              cn.comment = cn.comment ? `${item.comment}
+${cn.comment}` : item.comment;
+            }
+            item = pair;
+          }
+          seq.items[i] = identity.isPair(item) ? item : new Pair.Pair(item);
+        }
+      } else
+        onError("Expected a sequence for this tag");
+      return seq;
+    }
+    function createPairs(schema, iterable, ctx) {
+      const { replacer } = ctx;
+      const pairs2 = new YAMLSeq.YAMLSeq(schema);
+      pairs2.tag = "tag:yaml.org,2002:pairs";
+      let i = 0;
+      if (iterable && Symbol.iterator in Object(iterable))
+        for (let it of iterable) {
+          if (typeof replacer === "function")
+            it = replacer.call(iterable, String(i++), it);
+          let key, value;
+          if (Array.isArray(it)) {
+            if (it.length === 2) {
+              key = it[0];
+              value = it[1];
+            } else
+              throw new TypeError(`Expected [key, value] tuple: ${it}`);
+          } else if (it && it instanceof Object) {
+            const keys = Object.keys(it);
+            if (keys.length === 1) {
+              key = keys[0];
+              value = it[key];
+            } else {
+              throw new TypeError(`Expected tuple with one key, not ${keys.length} keys`);
+            }
+          } else {
+            key = it;
+          }
+          pairs2.items.push(Pair.createPair(key, value, ctx));
+        }
+      return pairs2;
+    }
+    var pairs = {
+      collection: "seq",
+      default: false,
+      tag: "tag:yaml.org,2002:pairs",
+      resolve: resolvePairs,
+      createNode: createPairs
+    };
+    exports.createPairs = createPairs;
+    exports.pairs = pairs;
+    exports.resolvePairs = resolvePairs;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/omap.js
+var require_omap = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/omap.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var toJS = require_toJS();
+    var YAMLMap = require_YAMLMap();
+    var YAMLSeq = require_YAMLSeq();
+    var pairs = require_pairs();
+    var YAMLOMap = class _YAMLOMap extends YAMLSeq.YAMLSeq {
+      constructor() {
+        super();
+        this.add = YAMLMap.YAMLMap.prototype.add.bind(this);
+        this.delete = YAMLMap.YAMLMap.prototype.delete.bind(this);
+        this.get = YAMLMap.YAMLMap.prototype.get.bind(this);
+        this.has = YAMLMap.YAMLMap.prototype.has.bind(this);
+        this.set = YAMLMap.YAMLMap.prototype.set.bind(this);
+        this.tag = _YAMLOMap.tag;
+      }
+      /**
+       * If `ctx` is given, the return type is actually `Map<unknown, unknown>`,
+       * but TypeScript won't allow widening the signature of a child method.
+       */
+      toJSON(_, ctx) {
+        if (!ctx)
+          return super.toJSON(_);
+        const map = /* @__PURE__ */ new Map();
+        if (ctx?.onCreate)
+          ctx.onCreate(map);
+        for (const pair of this.items) {
+          let key, value;
+          if (identity.isPair(pair)) {
+            key = toJS.toJS(pair.key, "", ctx);
+            value = toJS.toJS(pair.value, key, ctx);
+          } else {
+            key = toJS.toJS(pair, "", ctx);
+          }
+          if (map.has(key))
+            throw new Error("Ordered maps must not include duplicate keys");
+          map.set(key, value);
+        }
+        return map;
+      }
+      static from(schema, iterable, ctx) {
+        const pairs$1 = pairs.createPairs(schema, iterable, ctx);
+        const omap2 = new this();
+        omap2.items = pairs$1.items;
+        return omap2;
+      }
+    };
+    YAMLOMap.tag = "tag:yaml.org,2002:omap";
+    var omap = {
+      collection: "seq",
+      identify: (value) => value instanceof Map,
+      nodeClass: YAMLOMap,
+      default: false,
+      tag: "tag:yaml.org,2002:omap",
+      resolve(seq, onError) {
+        const pairs$1 = pairs.resolvePairs(seq, onError);
+        const seenKeys = [];
+        for (const { key } of pairs$1.items) {
+          if (identity.isScalar(key)) {
+            if (seenKeys.includes(key.value)) {
+              onError(`Ordered maps must not include duplicate keys: ${key.value}`);
+            } else {
+              seenKeys.push(key.value);
+            }
+          }
+        }
+        return Object.assign(new YAMLOMap(), pairs$1);
+      },
+      createNode: (schema, iterable, ctx) => YAMLOMap.from(schema, iterable, ctx)
+    };
+    exports.YAMLOMap = YAMLOMap;
+    exports.omap = omap;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/bool.js
+var require_bool2 = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/bool.js"(exports) {
+    "use strict";
+    var Scalar = require_Scalar();
+    function boolStringify({ value, source }, ctx) {
+      const boolObj = value ? trueTag : falseTag;
+      if (source && boolObj.test.test(source))
+        return source;
+      return value ? ctx.options.trueStr : ctx.options.falseStr;
+    }
+    var trueTag = {
+      identify: (value) => value === true,
+      default: true,
+      tag: "tag:yaml.org,2002:bool",
+      test: /^(?:Y|y|[Yy]es|YES|[Tt]rue|TRUE|[Oo]n|ON)$/,
+      resolve: () => new Scalar.Scalar(true),
+      stringify: boolStringify
+    };
+    var falseTag = {
+      identify: (value) => value === false,
+      default: true,
+      tag: "tag:yaml.org,2002:bool",
+      test: /^(?:N|n|[Nn]o|NO|[Ff]alse|FALSE|[Oo]ff|OFF)$/,
+      resolve: () => new Scalar.Scalar(false),
+      stringify: boolStringify
+    };
+    exports.falseTag = falseTag;
+    exports.trueTag = trueTag;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/float.js
+var require_float2 = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/float.js"(exports) {
+    "use strict";
+    var Scalar = require_Scalar();
+    var stringifyNumber = require_stringifyNumber();
+    var floatNaN = {
+      identify: (value) => typeof value === "number",
+      default: true,
+      tag: "tag:yaml.org,2002:float",
+      test: /^(?:[-+]?\.(?:inf|Inf|INF)|\.nan|\.NaN|\.NAN)$/,
+      resolve: (str) => str.slice(-3).toLowerCase() === "nan" ? NaN : str[0] === "-" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
+      stringify: stringifyNumber.stringifyNumber
+    };
+    var floatExp = {
+      identify: (value) => typeof value === "number",
+      default: true,
+      tag: "tag:yaml.org,2002:float",
+      format: "EXP",
+      test: /^[-+]?(?:[0-9][0-9_]*)?(?:\.[0-9_]*)?[eE][-+]?[0-9]+$/,
+      resolve: (str) => parseFloat(str.replace(/_/g, "")),
+      stringify(node) {
+        const num = Number(node.value);
+        return isFinite(num) ? num.toExponential() : stringifyNumber.stringifyNumber(node);
+      }
+    };
+    var float = {
+      identify: (value) => typeof value === "number",
+      default: true,
+      tag: "tag:yaml.org,2002:float",
+      test: /^[-+]?(?:[0-9][0-9_]*)?\.[0-9_]*$/,
+      resolve(str) {
+        const node = new Scalar.Scalar(parseFloat(str.replace(/_/g, "")));
+        const dot = str.indexOf(".");
+        if (dot !== -1) {
+          const f = str.substring(dot + 1).replace(/_/g, "");
+          if (f[f.length - 1] === "0")
+            node.minFractionDigits = f.length;
+        }
+        return node;
+      },
+      stringify: stringifyNumber.stringifyNumber
+    };
+    exports.float = float;
+    exports.floatExp = floatExp;
+    exports.floatNaN = floatNaN;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/int.js
+var require_int2 = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/int.js"(exports) {
+    "use strict";
+    var stringifyNumber = require_stringifyNumber();
+    var intIdentify = (value) => typeof value === "bigint" || Number.isInteger(value);
+    function intResolve(str, offset, radix, { intAsBigInt }) {
+      const sign = str[0];
+      if (sign === "-" || sign === "+")
+        offset += 1;
+      str = str.substring(offset).replace(/_/g, "");
+      if (intAsBigInt) {
+        switch (radix) {
+          case 2:
+            str = `0b${str}`;
+            break;
+          case 8:
+            str = `0o${str}`;
+            break;
+          case 16:
+            str = `0x${str}`;
+            break;
+        }
+        const n2 = BigInt(str);
+        return sign === "-" ? BigInt(-1) * n2 : n2;
+      }
+      const n = parseInt(str, radix);
+      return sign === "-" ? -1 * n : n;
+    }
+    function intStringify(node, radix, prefix) {
+      const { value } = node;
+      if (intIdentify(value)) {
+        const str = value.toString(radix);
+        return value < 0 ? "-" + prefix + str.substr(1) : prefix + str;
+      }
+      return stringifyNumber.stringifyNumber(node);
+    }
+    var intBin = {
+      identify: intIdentify,
+      default: true,
+      tag: "tag:yaml.org,2002:int",
+      format: "BIN",
+      test: /^[-+]?0b[0-1_]+$/,
+      resolve: (str, _onError, opt) => intResolve(str, 2, 2, opt),
+      stringify: (node) => intStringify(node, 2, "0b")
+    };
+    var intOct = {
+      identify: intIdentify,
+      default: true,
+      tag: "tag:yaml.org,2002:int",
+      format: "OCT",
+      test: /^[-+]?0[0-7_]+$/,
+      resolve: (str, _onError, opt) => intResolve(str, 1, 8, opt),
+      stringify: (node) => intStringify(node, 8, "0")
+    };
+    var int = {
+      identify: intIdentify,
+      default: true,
+      tag: "tag:yaml.org,2002:int",
+      test: /^[-+]?[0-9][0-9_]*$/,
+      resolve: (str, _onError, opt) => intResolve(str, 0, 10, opt),
+      stringify: stringifyNumber.stringifyNumber
+    };
+    var intHex = {
+      identify: intIdentify,
+      default: true,
+      tag: "tag:yaml.org,2002:int",
+      format: "HEX",
+      test: /^[-+]?0x[0-9a-fA-F_]+$/,
+      resolve: (str, _onError, opt) => intResolve(str, 2, 16, opt),
+      stringify: (node) => intStringify(node, 16, "0x")
+    };
+    exports.int = int;
+    exports.intBin = intBin;
+    exports.intHex = intHex;
+    exports.intOct = intOct;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/set.js
+var require_set = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/set.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var Pair = require_Pair();
+    var YAMLMap = require_YAMLMap();
+    var YAMLSet = class _YAMLSet extends YAMLMap.YAMLMap {
+      constructor(schema) {
+        super(schema);
+        this.tag = _YAMLSet.tag;
+      }
+      add(key) {
+        let pair;
+        if (identity.isPair(key))
+          pair = key;
+        else if (key && typeof key === "object" && "key" in key && "value" in key && key.value === null)
+          pair = new Pair.Pair(key.key, null);
+        else
+          pair = new Pair.Pair(key, null);
+        const prev = YAMLMap.findPair(this.items, pair.key);
+        if (!prev)
+          this.items.push(pair);
+      }
+      /**
+       * If `keepPair` is `true`, returns the Pair matching `key`.
+       * Otherwise, returns the value of that Pair's key.
+       */
+      get(key, keepPair) {
+        const pair = YAMLMap.findPair(this.items, key);
+        return !keepPair && identity.isPair(pair) ? identity.isScalar(pair.key) ? pair.key.value : pair.key : pair;
+      }
+      set(key, value) {
+        if (typeof value !== "boolean")
+          throw new Error(`Expected boolean value for set(key, value) in a YAML set, not ${typeof value}`);
+        const prev = YAMLMap.findPair(this.items, key);
+        if (prev && !value) {
+          this.items.splice(this.items.indexOf(prev), 1);
+        } else if (!prev && value) {
+          this.items.push(new Pair.Pair(key));
+        }
+      }
+      toJSON(_, ctx) {
+        return super.toJSON(_, ctx, Set);
+      }
+      toString(ctx, onComment, onChompKeep) {
+        if (!ctx)
+          return JSON.stringify(this);
+        if (this.hasAllNullValues(true))
+          return super.toString(Object.assign({}, ctx, { allNullValues: true }), onComment, onChompKeep);
+        else
+          throw new Error("Set items must all have null values");
+      }
+      static from(schema, iterable, ctx) {
+        const { replacer } = ctx;
+        const set2 = new this(schema);
+        if (iterable && Symbol.iterator in Object(iterable))
+          for (let value of iterable) {
+            if (typeof replacer === "function")
+              value = replacer.call(iterable, value, value);
+            set2.items.push(Pair.createPair(value, null, ctx));
+          }
+        return set2;
+      }
+    };
+    YAMLSet.tag = "tag:yaml.org,2002:set";
+    var set = {
+      collection: "map",
+      identify: (value) => value instanceof Set,
+      nodeClass: YAMLSet,
+      default: false,
+      tag: "tag:yaml.org,2002:set",
+      createNode: (schema, iterable, ctx) => YAMLSet.from(schema, iterable, ctx),
+      resolve(map, onError) {
+        if (identity.isMap(map)) {
+          if (map.hasAllNullValues(true))
+            return Object.assign(new YAMLSet(), map);
+          else
+            onError("Set items must all have null values");
+        } else
+          onError("Expected a mapping for this tag");
+        return map;
+      }
+    };
+    exports.YAMLSet = YAMLSet;
+    exports.set = set;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/timestamp.js
+var require_timestamp = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/timestamp.js"(exports) {
+    "use strict";
+    var stringifyNumber = require_stringifyNumber();
+    function parseSexagesimal(str, asBigInt) {
+      const sign = str[0];
+      const parts = sign === "-" || sign === "+" ? str.substring(1) : str;
+      const num = (n) => asBigInt ? BigInt(n) : Number(n);
+      const res = parts.replace(/_/g, "").split(":").reduce((res2, p) => res2 * num(60) + num(p), num(0));
+      return sign === "-" ? num(-1) * res : res;
+    }
+    function stringifySexagesimal(node) {
+      let { value } = node;
+      let num = (n) => n;
+      if (typeof value === "bigint")
+        num = (n) => BigInt(n);
+      else if (isNaN(value) || !isFinite(value))
+        return stringifyNumber.stringifyNumber(node);
+      let sign = "";
+      if (value < 0) {
+        sign = "-";
+        value *= num(-1);
+      }
+      const _60 = num(60);
+      const parts = [value % _60];
+      if (value < 60) {
+        parts.unshift(0);
+      } else {
+        value = (value - parts[0]) / _60;
+        parts.unshift(value % _60);
+        if (value >= 60) {
+          value = (value - parts[0]) / _60;
+          parts.unshift(value);
+        }
+      }
+      return sign + parts.map((n) => String(n).padStart(2, "0")).join(":").replace(/000000\d*$/, "");
+    }
+    var intTime = {
+      identify: (value) => typeof value === "bigint" || Number.isInteger(value),
+      default: true,
+      tag: "tag:yaml.org,2002:int",
+      format: "TIME",
+      test: /^[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+$/,
+      resolve: (str, _onError, { intAsBigInt }) => parseSexagesimal(str, intAsBigInt),
+      stringify: stringifySexagesimal
+    };
+    var floatTime = {
+      identify: (value) => typeof value === "number",
+      default: true,
+      tag: "tag:yaml.org,2002:float",
+      format: "TIME",
+      test: /^[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*$/,
+      resolve: (str) => parseSexagesimal(str, false),
+      stringify: stringifySexagesimal
+    };
+    var timestamp = {
+      identify: (value) => value instanceof Date,
+      default: true,
+      tag: "tag:yaml.org,2002:timestamp",
+      // If the time zone is omitted, the timestamp is assumed to be specified in UTC. The time part
+      // may be omitted altogether, resulting in a date format. In such a case, the time part is
+      // assumed to be 00:00:00Z (start of day, UTC).
+      test: RegExp("^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?:(?:t|T|[ \\t]+)([0-9]{1,2}):([0-9]{1,2}):([0-9]{1,2}(\\.[0-9]+)?)(?:[ \\t]*(Z|[-+][012]?[0-9](?::[0-9]{2})?))?)?$"),
+      resolve(str) {
+        const match = str.match(timestamp.test);
+        if (!match)
+          throw new Error("!!timestamp expects a date, starting with yyyy-mm-dd");
+        const [, year, month, day, hour, minute, second] = match.map(Number);
+        const millisec = match[7] ? Number((match[7] + "00").substr(1, 3)) : 0;
+        let date = Date.UTC(year, month - 1, day, hour || 0, minute || 0, second || 0, millisec);
+        const tz = match[8];
+        if (tz && tz !== "Z") {
+          let d = parseSexagesimal(tz, false);
+          if (Math.abs(d) < 30)
+            d *= 60;
+          date -= 6e4 * d;
+        }
+        return new Date(date);
+      },
+      stringify: ({ value }) => value?.toISOString().replace(/(T00:00:00)?\.000Z$/, "") ?? ""
+    };
+    exports.floatTime = floatTime;
+    exports.intTime = intTime;
+    exports.timestamp = timestamp;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/schema.js
+var require_schema3 = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/schema.js"(exports) {
+    "use strict";
+    var map = require_map();
+    var _null = require_null();
+    var seq = require_seq();
+    var string = require_string();
+    var binary = require_binary();
+    var bool = require_bool2();
+    var float = require_float2();
+    var int = require_int2();
+    var merge = require_merge();
+    var omap = require_omap();
+    var pairs = require_pairs();
+    var set = require_set();
+    var timestamp = require_timestamp();
+    var schema = [
+      map.map,
+      seq.seq,
+      string.string,
+      _null.nullTag,
+      bool.trueTag,
+      bool.falseTag,
+      int.intBin,
+      int.intOct,
+      int.int,
+      int.intHex,
+      float.floatNaN,
+      float.floatExp,
+      float.float,
+      binary.binary,
+      merge.merge,
+      omap.omap,
+      pairs.pairs,
+      set.set,
+      timestamp.intTime,
+      timestamp.floatTime,
+      timestamp.timestamp
+    ];
+    exports.schema = schema;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/tags.js
+var require_tags = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/tags.js"(exports) {
+    "use strict";
+    var map = require_map();
+    var _null = require_null();
+    var seq = require_seq();
+    var string = require_string();
+    var bool = require_bool();
+    var float = require_float();
+    var int = require_int();
+    var schema = require_schema();
+    var schema$1 = require_schema2();
+    var binary = require_binary();
+    var merge = require_merge();
+    var omap = require_omap();
+    var pairs = require_pairs();
+    var schema$2 = require_schema3();
+    var set = require_set();
+    var timestamp = require_timestamp();
+    var schemas = /* @__PURE__ */ new Map([
+      ["core", schema.schema],
+      ["failsafe", [map.map, seq.seq, string.string]],
+      ["json", schema$1.schema],
+      ["yaml11", schema$2.schema],
+      ["yaml-1.1", schema$2.schema]
+    ]);
+    var tagsByName = {
+      binary: binary.binary,
+      bool: bool.boolTag,
+      float: float.float,
+      floatExp: float.floatExp,
+      floatNaN: float.floatNaN,
+      floatTime: timestamp.floatTime,
+      int: int.int,
+      intHex: int.intHex,
+      intOct: int.intOct,
+      intTime: timestamp.intTime,
+      map: map.map,
+      merge: merge.merge,
+      null: _null.nullTag,
+      omap: omap.omap,
+      pairs: pairs.pairs,
+      seq: seq.seq,
+      set: set.set,
+      timestamp: timestamp.timestamp
+    };
+    var coreKnownTags = {
+      "tag:yaml.org,2002:binary": binary.binary,
+      "tag:yaml.org,2002:merge": merge.merge,
+      "tag:yaml.org,2002:omap": omap.omap,
+      "tag:yaml.org,2002:pairs": pairs.pairs,
+      "tag:yaml.org,2002:set": set.set,
+      "tag:yaml.org,2002:timestamp": timestamp.timestamp
+    };
+    function getTags(customTags, schemaName, addMergeTag) {
+      const schemaTags = schemas.get(schemaName);
+      if (schemaTags && !customTags) {
+        return addMergeTag && !schemaTags.includes(merge.merge) ? schemaTags.concat(merge.merge) : schemaTags.slice();
+      }
+      let tags = schemaTags;
+      if (!tags) {
+        if (Array.isArray(customTags))
+          tags = [];
+        else {
+          const keys = Array.from(schemas.keys()).filter((key) => key !== "yaml11").map((key) => JSON.stringify(key)).join(", ");
+          throw new Error(`Unknown schema "${schemaName}"; use one of ${keys} or define customTags array`);
+        }
+      }
+      if (Array.isArray(customTags)) {
+        for (const tag of customTags)
+          tags = tags.concat(tag);
+      } else if (typeof customTags === "function") {
+        tags = customTags(tags.slice());
+      }
+      if (addMergeTag)
+        tags = tags.concat(merge.merge);
+      return tags.reduce((tags2, tag) => {
+        const tagObj = typeof tag === "string" ? tagsByName[tag] : tag;
+        if (!tagObj) {
+          const tagName = JSON.stringify(tag);
+          const keys = Object.keys(tagsByName).map((key) => JSON.stringify(key)).join(", ");
+          throw new Error(`Unknown custom tag ${tagName}; use one of ${keys}`);
+        }
+        if (!tags2.includes(tagObj))
+          tags2.push(tagObj);
+        return tags2;
+      }, []);
+    }
+    exports.coreKnownTags = coreKnownTags;
+    exports.getTags = getTags;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/Schema.js
+var require_Schema = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/Schema.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var map = require_map();
+    var seq = require_seq();
+    var string = require_string();
+    var tags = require_tags();
+    var sortMapEntriesByKey = (a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+    var Schema = class _Schema {
+      constructor({ compat, customTags, merge, resolveKnownTags, schema, sortMapEntries, toStringDefaults }) {
+        this.compat = Array.isArray(compat) ? tags.getTags(compat, "compat") : compat ? tags.getTags(null, compat) : null;
+        this.name = typeof schema === "string" && schema || "core";
+        this.knownTags = resolveKnownTags ? tags.coreKnownTags : {};
+        this.tags = tags.getTags(customTags, this.name, merge);
+        this.toStringOptions = toStringDefaults ?? null;
+        Object.defineProperty(this, identity.MAP, { value: map.map });
+        Object.defineProperty(this, identity.SCALAR, { value: string.string });
+        Object.defineProperty(this, identity.SEQ, { value: seq.seq });
+        this.sortMapEntries = typeof sortMapEntries === "function" ? sortMapEntries : sortMapEntries === true ? sortMapEntriesByKey : null;
+      }
+      clone() {
+        const copy = Object.create(_Schema.prototype, Object.getOwnPropertyDescriptors(this));
+        copy.tags = this.tags.slice();
+        return copy;
+      }
+    };
+    exports.Schema = Schema;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringifyDocument.js
+var require_stringifyDocument = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringifyDocument.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var stringify = require_stringify();
+    var stringifyComment = require_stringifyComment();
+    function stringifyDocument(doc, options) {
+      const lines = [];
+      let hasDirectives = options.directives === true;
+      if (options.directives !== false && doc.directives) {
+        const dir = doc.directives.toString(doc);
+        if (dir) {
+          lines.push(dir);
+          hasDirectives = true;
+        } else if (doc.directives.docStart)
+          hasDirectives = true;
+      }
+      if (hasDirectives)
+        lines.push("---");
+      const ctx = stringify.createStringifyContext(doc, options);
+      const { commentString } = ctx.options;
+      if (doc.commentBefore) {
+        if (lines.length !== 1)
+          lines.unshift("");
+        const cs = commentString(doc.commentBefore);
+        lines.unshift(stringifyComment.indentComment(cs, ""));
+      }
+      let chompKeep = false;
+      let contentComment = null;
+      if (doc.contents) {
+        if (identity.isNode(doc.contents)) {
+          if (doc.contents.spaceBefore && hasDirectives)
+            lines.push("");
+          if (doc.contents.commentBefore) {
+            const cs = commentString(doc.contents.commentBefore);
+            lines.push(stringifyComment.indentComment(cs, ""));
+          }
+          ctx.forceBlockIndent = !!doc.comment;
+          contentComment = doc.contents.comment;
+        }
+        const onChompKeep = contentComment ? void 0 : () => chompKeep = true;
+        let body = stringify.stringify(doc.contents, ctx, () => contentComment = null, onChompKeep);
+        if (contentComment)
+          body += stringifyComment.lineComment(body, "", commentString(contentComment));
+        if ((body[0] === "|" || body[0] === ">") && lines[lines.length - 1] === "---") {
+          lines[lines.length - 1] = `--- ${body}`;
+        } else
+          lines.push(body);
+      } else {
+        lines.push(stringify.stringify(doc.contents, ctx));
+      }
+      if (doc.directives?.docEnd) {
+        if (doc.comment) {
+          const cs = commentString(doc.comment);
+          if (cs.includes("\n")) {
+            lines.push("...");
+            lines.push(stringifyComment.indentComment(cs, ""));
+          } else {
+            lines.push(`... ${cs}`);
+          }
+        } else {
+          lines.push("...");
+        }
+      } else {
+        let dc = doc.comment;
+        if (dc && chompKeep)
+          dc = dc.replace(/^\n+/, "");
+        if (dc) {
+          if ((!chompKeep || contentComment) && lines[lines.length - 1] !== "")
+            lines.push("");
+          lines.push(stringifyComment.indentComment(commentString(dc), ""));
+        }
+      }
+      return lines.join("\n") + "\n";
+    }
+    exports.stringifyDocument = stringifyDocument;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/doc/Document.js
+var require_Document = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/doc/Document.js"(exports) {
+    "use strict";
+    var Alias = require_Alias();
+    var Collection = require_Collection();
+    var identity = require_identity();
+    var Pair = require_Pair();
+    var toJS = require_toJS();
+    var Schema = require_Schema();
+    var stringifyDocument = require_stringifyDocument();
+    var anchors = require_anchors();
+    var applyReviver = require_applyReviver();
+    var createNode = require_createNode();
+    var directives = require_directives();
+    var Document = class _Document {
+      constructor(value, replacer, options) {
+        this.commentBefore = null;
+        this.comment = null;
+        this.errors = [];
+        this.warnings = [];
+        Object.defineProperty(this, identity.NODE_TYPE, { value: identity.DOC });
+        let _replacer = null;
+        if (typeof replacer === "function" || Array.isArray(replacer)) {
+          _replacer = replacer;
+        } else if (options === void 0 && replacer) {
+          options = replacer;
+          replacer = void 0;
+        }
+        const opt = Object.assign({
+          intAsBigInt: false,
+          keepSourceTokens: false,
+          logLevel: "warn",
+          prettyErrors: true,
+          strict: true,
+          stringKeys: false,
+          uniqueKeys: true,
+          version: "1.2"
+        }, options);
+        this.options = opt;
+        let { version } = opt;
+        if (options?._directives) {
+          this.directives = options._directives.atDocument();
+          if (this.directives.yaml.explicit)
+            version = this.directives.yaml.version;
+        } else
+          this.directives = new directives.Directives({ version });
+        this.setSchema(version, options);
+        this.contents = value === void 0 ? null : this.createNode(value, _replacer, options);
+      }
+      /**
+       * Create a deep copy of this Document and its contents.
+       *
+       * Custom Node values that inherit from `Object` still refer to their original instances.
+       */
+      clone() {
+        const copy = Object.create(_Document.prototype, {
+          [identity.NODE_TYPE]: { value: identity.DOC }
+        });
+        copy.commentBefore = this.commentBefore;
+        copy.comment = this.comment;
+        copy.errors = this.errors.slice();
+        copy.warnings = this.warnings.slice();
+        copy.options = Object.assign({}, this.options);
+        if (this.directives)
+          copy.directives = this.directives.clone();
+        copy.schema = this.schema.clone();
+        copy.contents = identity.isNode(this.contents) ? this.contents.clone(copy.schema) : this.contents;
+        if (this.range)
+          copy.range = this.range.slice();
+        return copy;
+      }
+      /** Adds a value to the document. */
+      add(value) {
+        if (assertCollection(this.contents))
+          this.contents.add(value);
+      }
+      /** Adds a value to the document. */
+      addIn(path3, value) {
+        if (assertCollection(this.contents))
+          this.contents.addIn(path3, value);
+      }
+      /**
+       * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
+       *
+       * If `node` already has an anchor, `name` is ignored.
+       * Otherwise, the `node.anchor` value will be set to `name`,
+       * or if an anchor with that name is already present in the document,
+       * `name` will be used as a prefix for a new unique anchor.
+       * If `name` is undefined, the generated anchor will use 'a' as a prefix.
+       */
+      createAlias(node, name) {
+        if (!node.anchor) {
+          const prev = anchors.anchorNames(this);
+          node.anchor = // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+          !name || prev.has(name) ? anchors.findNewAnchor(name || "a", prev) : name;
+        }
+        return new Alias.Alias(node.anchor);
+      }
+      createNode(value, replacer, options) {
+        let _replacer = void 0;
+        if (typeof replacer === "function") {
+          value = replacer.call({ "": value }, "", value);
+          _replacer = replacer;
+        } else if (Array.isArray(replacer)) {
+          const keyToStr = (v) => typeof v === "number" || v instanceof String || v instanceof Number;
+          const asStr = replacer.filter(keyToStr).map(String);
+          if (asStr.length > 0)
+            replacer = replacer.concat(asStr);
+          _replacer = replacer;
+        } else if (options === void 0 && replacer) {
+          options = replacer;
+          replacer = void 0;
+        }
+        const { aliasDuplicateObjects, anchorPrefix, flow, keepUndefined, onTagObj, tag } = options ?? {};
+        const { onAnchor, setAnchors, sourceObjects } = anchors.createNodeAnchors(
+          this,
+          // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+          anchorPrefix || "a"
+        );
+        const ctx = {
+          aliasDuplicateObjects: aliasDuplicateObjects ?? true,
+          keepUndefined: keepUndefined ?? false,
+          onAnchor,
+          onTagObj,
+          replacer: _replacer,
+          schema: this.schema,
+          sourceObjects
+        };
+        const node = createNode.createNode(value, tag, ctx);
+        if (flow && identity.isCollection(node))
+          node.flow = true;
+        setAnchors();
+        return node;
+      }
+      /**
+       * Convert a key and a value into a `Pair` using the current schema,
+       * recursively wrapping all values as `Scalar` or `Collection` nodes.
+       */
+      createPair(key, value, options = {}) {
+        const k = this.createNode(key, null, options);
+        const v = this.createNode(value, null, options);
+        return new Pair.Pair(k, v);
+      }
+      /**
+       * Removes a value from the document.
+       * @returns `true` if the item was found and removed.
+       */
+      delete(key) {
+        return assertCollection(this.contents) ? this.contents.delete(key) : false;
+      }
+      /**
+       * Removes a value from the document.
+       * @returns `true` if the item was found and removed.
+       */
+      deleteIn(path3) {
+        if (Collection.isEmptyPath(path3)) {
+          if (this.contents == null)
+            return false;
+          this.contents = null;
+          return true;
+        }
+        return assertCollection(this.contents) ? this.contents.deleteIn(path3) : false;
+      }
+      /**
+       * Returns item at `key`, or `undefined` if not found. By default unwraps
+       * scalar values from their surrounding node; to disable set `keepScalar` to
+       * `true` (collections are always returned intact).
+       */
+      get(key, keepScalar) {
+        return identity.isCollection(this.contents) ? this.contents.get(key, keepScalar) : void 0;
+      }
+      /**
+       * Returns item at `path`, or `undefined` if not found. By default unwraps
+       * scalar values from their surrounding node; to disable set `keepScalar` to
+       * `true` (collections are always returned intact).
+       */
+      getIn(path3, keepScalar) {
+        if (Collection.isEmptyPath(path3))
+          return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path3, keepScalar) : void 0;
+      }
+      /**
+       * Checks if the document includes a value with the key `key`.
+       */
+      has(key) {
+        return identity.isCollection(this.contents) ? this.contents.has(key) : false;
+      }
+      /**
+       * Checks if the document includes a value at `path`.
+       */
+      hasIn(path3) {
+        if (Collection.isEmptyPath(path3))
+          return this.contents !== void 0;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path3) : false;
+      }
+      /**
+       * Sets a value in this document. For `!!set`, `value` needs to be a
+       * boolean to add/remove the item from the set.
+       */
+      set(key, value) {
+        if (this.contents == null) {
+          this.contents = Collection.collectionFromPath(this.schema, [key], value);
+        } else if (assertCollection(this.contents)) {
+          this.contents.set(key, value);
+        }
+      }
+      /**
+       * Sets a value in this document. For `!!set`, `value` needs to be a
+       * boolean to add/remove the item from the set.
+       */
+      setIn(path3, value) {
+        if (Collection.isEmptyPath(path3)) {
+          this.contents = value;
+        } else if (this.contents == null) {
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path3), value);
+        } else if (assertCollection(this.contents)) {
+          this.contents.setIn(path3, value);
+        }
+      }
+      /**
+       * Change the YAML version and schema used by the document.
+       * A `null` version disables support for directives, explicit tags, anchors, and aliases.
+       * It also requires the `schema` option to be given as a `Schema` instance value.
+       *
+       * Overrides all previously set schema options.
+       */
+      setSchema(version, options = {}) {
+        if (typeof version === "number")
+          version = String(version);
+        let opt;
+        switch (version) {
+          case "1.1":
+            if (this.directives)
+              this.directives.yaml.version = "1.1";
+            else
+              this.directives = new directives.Directives({ version: "1.1" });
+            opt = { resolveKnownTags: false, schema: "yaml-1.1" };
+            break;
+          case "1.2":
+          case "next":
+            if (this.directives)
+              this.directives.yaml.version = version;
+            else
+              this.directives = new directives.Directives({ version });
+            opt = { resolveKnownTags: true, schema: "core" };
+            break;
+          case null:
+            if (this.directives)
+              delete this.directives;
+            opt = null;
+            break;
+          default: {
+            const sv = JSON.stringify(version);
+            throw new Error(`Expected '1.1', '1.2' or null as first argument, but found: ${sv}`);
+          }
+        }
+        if (options.schema instanceof Object)
+          this.schema = options.schema;
+        else if (opt)
+          this.schema = new Schema.Schema(Object.assign(opt, options));
+        else
+          throw new Error(`With a null YAML version, the { schema: Schema } option is required`);
+      }
+      // json & jsonArg are only used from toJSON()
+      toJS({ json, jsonArg, mapAsMap, maxAliasCount, onAnchor, reviver } = {}) {
+        const ctx = {
+          anchors: /* @__PURE__ */ new Map(),
+          doc: this,
+          keep: !json,
+          mapAsMap: mapAsMap === true,
+          mapKeyWarned: false,
+          maxAliasCount: typeof maxAliasCount === "number" ? maxAliasCount : 100
+        };
+        const res = toJS.toJS(this.contents, jsonArg ?? "", ctx);
+        if (typeof onAnchor === "function")
+          for (const { count, res: res2 } of ctx.anchors.values())
+            onAnchor(res2, count);
+        return typeof reviver === "function" ? applyReviver.applyReviver(reviver, { "": res }, "", res) : res;
+      }
+      /**
+       * A JSON representation of the document `contents`.
+       *
+       * @param jsonArg Used by `JSON.stringify` to indicate the array index or
+       *   property name.
+       */
+      toJSON(jsonArg, onAnchor) {
+        return this.toJS({ json: true, jsonArg, mapAsMap: false, onAnchor });
+      }
+      /** A YAML representation of the document. */
+      toString(options = {}) {
+        if (this.errors.length > 0)
+          throw new Error("Document with errors cannot be stringified");
+        if ("indent" in options && (!Number.isInteger(options.indent) || Number(options.indent) <= 0)) {
+          const s = JSON.stringify(options.indent);
+          throw new Error(`"indent" option must be a positive integer, not ${s}`);
+        }
+        return stringifyDocument.stringifyDocument(this, options);
+      }
+    };
+    function assertCollection(contents) {
+      if (identity.isCollection(contents))
+        return true;
+      throw new Error("Expected a YAML collection as document contents");
+    }
+    exports.Document = Document;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/errors.js
+var require_errors = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/errors.js"(exports) {
+    "use strict";
+    var YAMLError = class extends Error {
+      constructor(name, pos, code, message) {
+        super();
+        this.name = name;
+        this.code = code;
+        this.message = message;
+        this.pos = pos;
+      }
+    };
+    var YAMLParseError = class extends YAMLError {
+      constructor(pos, code, message) {
+        super("YAMLParseError", pos, code, message);
+      }
+    };
+    var YAMLWarning = class extends YAMLError {
+      constructor(pos, code, message) {
+        super("YAMLWarning", pos, code, message);
+      }
+    };
+    var prettifyError = (src, lc) => (error) => {
+      if (error.pos[0] === -1)
+        return;
+      error.linePos = error.pos.map((pos) => lc.linePos(pos));
+      const { line, col } = error.linePos[0];
+      error.message += ` at line ${line}, column ${col}`;
+      let ci = col - 1;
+      let lineStr = src.substring(lc.lineStarts[line - 1], lc.lineStarts[line]).replace(/[\n\r]+$/, "");
+      if (ci >= 60 && lineStr.length > 80) {
+        const trimStart = Math.min(ci - 39, lineStr.length - 79);
+        lineStr = "\u2026" + lineStr.substring(trimStart);
+        ci -= trimStart - 1;
+      }
+      if (lineStr.length > 80)
+        lineStr = lineStr.substring(0, 79) + "\u2026";
+      if (line > 1 && /^ *$/.test(lineStr.substring(0, ci))) {
+        let prev = src.substring(lc.lineStarts[line - 2], lc.lineStarts[line - 1]);
+        if (prev.length > 80)
+          prev = prev.substring(0, 79) + "\u2026\n";
+        lineStr = prev + lineStr;
+      }
+      if (/[^ ]/.test(lineStr)) {
+        let count = 1;
+        const end = error.linePos[1];
+        if (end?.line === line && end.col > col) {
+          count = Math.max(1, Math.min(end.col - col, 80 - ci));
+        }
+        const pointer = " ".repeat(ci) + "^".repeat(count);
+        error.message += `:
+
+${lineStr}
+${pointer}
+`;
+      }
+    };
+    exports.YAMLError = YAMLError;
+    exports.YAMLParseError = YAMLParseError;
+    exports.YAMLWarning = YAMLWarning;
+    exports.prettifyError = prettifyError;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/resolve-props.js
+var require_resolve_props = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/resolve-props.js"(exports) {
+    "use strict";
+    function resolveProps(tokens, { flow, indicator, next, offset, onError, parentIndent, startOnNewline }) {
+      let spaceBefore = false;
+      let atNewline = startOnNewline;
+      let hasSpace = startOnNewline;
+      let comment = "";
+      let commentSep = "";
+      let hasNewline = false;
+      let reqSpace = false;
+      let tab = null;
+      let anchor = null;
+      let tag = null;
+      let newlineAfterProp = null;
+      let comma = null;
+      let found = null;
+      let start = null;
+      for (const token of tokens) {
+        if (reqSpace) {
+          if (token.type !== "space" && token.type !== "newline" && token.type !== "comma")
+            onError(token.offset, "MISSING_CHAR", "Tags and anchors must be separated from the next token by white space");
+          reqSpace = false;
+        }
+        if (tab) {
+          if (atNewline && token.type !== "comment" && token.type !== "newline") {
+            onError(tab, "TAB_AS_INDENT", "Tabs are not allowed as indentation");
+          }
+          tab = null;
+        }
+        switch (token.type) {
+          case "space":
+            if (!flow && (indicator !== "doc-start" || next?.type !== "flow-collection") && token.source.includes("	")) {
+              tab = token;
+            }
+            hasSpace = true;
+            break;
+          case "comment": {
+            if (!hasSpace)
+              onError(token, "MISSING_CHAR", "Comments must be separated from other tokens by white space characters");
+            const cb = token.source.substring(1) || " ";
+            if (!comment)
+              comment = cb;
+            else
+              comment += commentSep + cb;
+            commentSep = "";
+            atNewline = false;
+            break;
+          }
+          case "newline":
+            if (atNewline) {
+              if (comment)
+                comment += token.source;
+              else if (!found || indicator !== "seq-item-ind")
+                spaceBefore = true;
+            } else
+              commentSep += token.source;
+            atNewline = true;
+            hasNewline = true;
+            if (anchor || tag)
+              newlineAfterProp = token;
+            hasSpace = true;
+            break;
+          case "anchor":
+            if (anchor)
+              onError(token, "MULTIPLE_ANCHORS", "A node can have at most one anchor");
+            if (token.source.endsWith(":"))
+              onError(token.offset + token.source.length - 1, "BAD_ALIAS", "Anchor ending in : is ambiguous", true);
+            anchor = token;
+            start ?? (start = token.offset);
+            atNewline = false;
+            hasSpace = false;
+            reqSpace = true;
+            break;
+          case "tag": {
+            if (tag)
+              onError(token, "MULTIPLE_TAGS", "A node can have at most one tag");
+            tag = token;
+            start ?? (start = token.offset);
+            atNewline = false;
+            hasSpace = false;
+            reqSpace = true;
+            break;
+          }
+          case indicator:
+            if (anchor || tag)
+              onError(token, "BAD_PROP_ORDER", `Anchors and tags must be after the ${token.source} indicator`);
+            if (found)
+              onError(token, "UNEXPECTED_TOKEN", `Unexpected ${token.source} in ${flow ?? "collection"}`);
+            found = token;
+            atNewline = indicator === "seq-item-ind" || indicator === "explicit-key-ind";
+            hasSpace = false;
+            break;
+          case "comma":
+            if (flow) {
+              if (comma)
+                onError(token, "UNEXPECTED_TOKEN", `Unexpected , in ${flow}`);
+              comma = token;
+              atNewline = false;
+              hasSpace = false;
+              break;
+            }
+          // else fallthrough
+          default:
+            onError(token, "UNEXPECTED_TOKEN", `Unexpected ${token.type} token`);
+            atNewline = false;
+            hasSpace = false;
+        }
+      }
+      const last = tokens[tokens.length - 1];
+      const end = last ? last.offset + last.source.length : offset;
+      if (reqSpace && next && next.type !== "space" && next.type !== "newline" && next.type !== "comma" && (next.type !== "scalar" || next.source !== "")) {
+        onError(next.offset, "MISSING_CHAR", "Tags and anchors must be separated from the next token by white space");
+      }
+      if (tab && (atNewline && tab.indent <= parentIndent || next?.type === "block-map" || next?.type === "block-seq"))
+        onError(tab, "TAB_AS_INDENT", "Tabs are not allowed as indentation");
+      return {
+        comma,
+        found,
+        spaceBefore,
+        comment,
+        hasNewline,
+        anchor,
+        tag,
+        newlineAfterProp,
+        end,
+        start: start ?? end
+      };
+    }
+    exports.resolveProps = resolveProps;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/util-contains-newline.js
+var require_util_contains_newline = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/util-contains-newline.js"(exports) {
+    "use strict";
+    function containsNewline(key) {
+      if (!key)
+        return null;
+      switch (key.type) {
+        case "alias":
+        case "scalar":
+        case "double-quoted-scalar":
+        case "single-quoted-scalar":
+          if (key.source.includes("\n"))
+            return true;
+          if (key.end) {
+            for (const st of key.end)
+              if (st.type === "newline")
+                return true;
+          }
+          return false;
+        case "flow-collection":
+          for (const it of key.items) {
+            for (const st of it.start)
+              if (st.type === "newline")
+                return true;
+            if (it.sep) {
+              for (const st of it.sep)
+                if (st.type === "newline")
+                  return true;
+            }
+            if (containsNewline(it.key) || containsNewline(it.value))
+              return true;
+          }
+          return false;
+        default:
+          return true;
+      }
+    }
+    exports.containsNewline = containsNewline;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/util-flow-indent-check.js
+var require_util_flow_indent_check = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/util-flow-indent-check.js"(exports) {
+    "use strict";
+    var utilContainsNewline = require_util_contains_newline();
+    function flowIndentCheck(indent, fc, onError) {
+      if (fc?.type === "flow-collection") {
+        const end = fc.end[0];
+        if (end.indent === indent && (end.source === "]" || end.source === "}") && utilContainsNewline.containsNewline(fc)) {
+          const msg = "Flow end indicator should be more indented than parent";
+          onError(end, "BAD_INDENT", msg, true);
+        }
+      }
+    }
+    exports.flowIndentCheck = flowIndentCheck;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/util-map-includes.js
+var require_util_map_includes = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/util-map-includes.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    function mapIncludes(ctx, items, search) {
+      const { uniqueKeys } = ctx.options;
+      if (uniqueKeys === false)
+        return false;
+      const isEqual = typeof uniqueKeys === "function" ? uniqueKeys : (a, b) => a === b || identity.isScalar(a) && identity.isScalar(b) && a.value === b.value;
+      return items.some((pair) => isEqual(pair.key, search));
+    }
+    exports.mapIncludes = mapIncludes;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/resolve-block-map.js
+var require_resolve_block_map = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/resolve-block-map.js"(exports) {
+    "use strict";
+    var Pair = require_Pair();
+    var YAMLMap = require_YAMLMap();
+    var resolveProps = require_resolve_props();
+    var utilContainsNewline = require_util_contains_newline();
+    var utilFlowIndentCheck = require_util_flow_indent_check();
+    var utilMapIncludes = require_util_map_includes();
+    var startColMsg = "All mapping items must start at the same column";
+    function resolveBlockMap({ composeNode, composeEmptyNode }, ctx, bm, onError, tag) {
+      const NodeClass = tag?.nodeClass ?? YAMLMap.YAMLMap;
+      const map = new NodeClass(ctx.schema);
+      if (ctx.atRoot)
+        ctx.atRoot = false;
+      let offset = bm.offset;
+      let commentEnd = null;
+      for (const collItem of bm.items) {
+        const { start, key, sep, value } = collItem;
+        const keyProps = resolveProps.resolveProps(start, {
+          indicator: "explicit-key-ind",
+          next: key ?? sep?.[0],
+          offset,
+          onError,
+          parentIndent: bm.indent,
+          startOnNewline: true
+        });
+        const implicitKey = !keyProps.found;
+        if (implicitKey) {
+          if (key) {
+            if (key.type === "block-seq")
+              onError(offset, "BLOCK_AS_IMPLICIT_KEY", "A block sequence may not be used as an implicit map key");
+            else if ("indent" in key && key.indent !== bm.indent)
+              onError(offset, "BAD_INDENT", startColMsg);
+          }
+          if (!keyProps.anchor && !keyProps.tag && !sep) {
+            commentEnd = keyProps.end;
+            if (keyProps.comment) {
+              if (map.comment)
+                map.comment += "\n" + keyProps.comment;
+              else
+                map.comment = keyProps.comment;
+            }
+            continue;
+          }
+          if (keyProps.newlineAfterProp || utilContainsNewline.containsNewline(key)) {
+            onError(key ?? start[start.length - 1], "MULTILINE_IMPLICIT_KEY", "Implicit keys need to be on a single line");
+          }
+        } else if (keyProps.found?.indent !== bm.indent) {
+          onError(offset, "BAD_INDENT", startColMsg);
+        }
+        ctx.atKey = true;
+        const keyStart = keyProps.end;
+        const keyNode = key ? composeNode(ctx, key, keyProps, onError) : composeEmptyNode(ctx, keyStart, start, null, keyProps, onError);
+        if (ctx.schema.compat)
+          utilFlowIndentCheck.flowIndentCheck(bm.indent, key, onError);
+        ctx.atKey = false;
+        if (utilMapIncludes.mapIncludes(ctx, map.items, keyNode))
+          onError(keyStart, "DUPLICATE_KEY", "Map keys must be unique");
+        const valueProps = resolveProps.resolveProps(sep ?? [], {
+          indicator: "map-value-ind",
+          next: value,
+          offset: keyNode.range[2],
+          onError,
+          parentIndent: bm.indent,
+          startOnNewline: !key || key.type === "block-scalar"
+        });
+        offset = valueProps.end;
+        if (valueProps.found) {
+          if (implicitKey) {
+            if (value?.type === "block-map" && !valueProps.hasNewline)
+              onError(offset, "BLOCK_AS_IMPLICIT_KEY", "Nested mappings are not allowed in compact mappings");
+            if (ctx.options.strict && keyProps.start < valueProps.found.offset - 1024)
+              onError(keyNode.range, "KEY_OVER_1024_CHARS", "The : indicator must be at most 1024 chars after the start of an implicit block mapping key");
+          }
+          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : composeEmptyNode(ctx, offset, sep, null, valueProps, onError);
+          if (ctx.schema.compat)
+            utilFlowIndentCheck.flowIndentCheck(bm.indent, value, onError);
+          offset = valueNode.range[2];
+          const pair = new Pair.Pair(keyNode, valueNode);
+          if (ctx.options.keepSourceTokens)
+            pair.srcToken = collItem;
+          map.items.push(pair);
+        } else {
+          if (implicitKey)
+            onError(keyNode.range, "MISSING_CHAR", "Implicit map keys need to be followed by map values");
+          if (valueProps.comment) {
+            if (keyNode.comment)
+              keyNode.comment += "\n" + valueProps.comment;
+            else
+              keyNode.comment = valueProps.comment;
+          }
+          const pair = new Pair.Pair(keyNode);
+          if (ctx.options.keepSourceTokens)
+            pair.srcToken = collItem;
+          map.items.push(pair);
+        }
+      }
+      if (commentEnd && commentEnd < offset)
+        onError(commentEnd, "IMPOSSIBLE", "Map comment with trailing content");
+      map.range = [bm.offset, offset, commentEnd ?? offset];
+      return map;
+    }
+    exports.resolveBlockMap = resolveBlockMap;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/resolve-block-seq.js
+var require_resolve_block_seq = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/resolve-block-seq.js"(exports) {
+    "use strict";
+    var YAMLSeq = require_YAMLSeq();
+    var resolveProps = require_resolve_props();
+    var utilFlowIndentCheck = require_util_flow_indent_check();
+    function resolveBlockSeq({ composeNode, composeEmptyNode }, ctx, bs, onError, tag) {
+      const NodeClass = tag?.nodeClass ?? YAMLSeq.YAMLSeq;
+      const seq = new NodeClass(ctx.schema);
+      if (ctx.atRoot)
+        ctx.atRoot = false;
+      if (ctx.atKey)
+        ctx.atKey = false;
+      let offset = bs.offset;
+      let commentEnd = null;
+      for (const { start, value } of bs.items) {
+        const props = resolveProps.resolveProps(start, {
+          indicator: "seq-item-ind",
+          next: value,
+          offset,
+          onError,
+          parentIndent: bs.indent,
+          startOnNewline: true
+        });
+        if (!props.found) {
+          if (props.anchor || props.tag || value) {
+            if (value?.type === "block-seq")
+              onError(props.end, "BAD_INDENT", "All sequence items must start at the same column");
+            else
+              onError(offset, "MISSING_CHAR", "Sequence item without - indicator");
+          } else {
+            commentEnd = props.end;
+            if (props.comment)
+              seq.comment = props.comment;
+            continue;
+          }
+        }
+        const node = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, start, null, props, onError);
+        if (ctx.schema.compat)
+          utilFlowIndentCheck.flowIndentCheck(bs.indent, value, onError);
+        offset = node.range[2];
+        seq.items.push(node);
+      }
+      seq.range = [bs.offset, offset, commentEnd ?? offset];
+      return seq;
+    }
+    exports.resolveBlockSeq = resolveBlockSeq;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/resolve-end.js
+var require_resolve_end = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/resolve-end.js"(exports) {
+    "use strict";
+    function resolveEnd(end, offset, reqSpace, onError) {
+      let comment = "";
+      if (end) {
+        let hasSpace = false;
+        let sep = "";
+        for (const token of end) {
+          const { source, type } = token;
+          switch (type) {
+            case "space":
+              hasSpace = true;
+              break;
+            case "comment": {
+              if (reqSpace && !hasSpace)
+                onError(token, "MISSING_CHAR", "Comments must be separated from other tokens by white space characters");
+              const cb = source.substring(1) || " ";
+              if (!comment)
+                comment = cb;
+              else
+                comment += sep + cb;
+              sep = "";
+              break;
+            }
+            case "newline":
+              if (comment)
+                sep += source;
+              hasSpace = true;
+              break;
+            default:
+              onError(token, "UNEXPECTED_TOKEN", `Unexpected ${type} at node end`);
+          }
+          offset += source.length;
+        }
+      }
+      return { comment, offset };
+    }
+    exports.resolveEnd = resolveEnd;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/resolve-flow-collection.js
+var require_resolve_flow_collection = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/resolve-flow-collection.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var Pair = require_Pair();
+    var YAMLMap = require_YAMLMap();
+    var YAMLSeq = require_YAMLSeq();
+    var resolveEnd = require_resolve_end();
+    var resolveProps = require_resolve_props();
+    var utilContainsNewline = require_util_contains_newline();
+    var utilMapIncludes = require_util_map_includes();
+    var blockMsg = "Block collections are not allowed within flow collections";
+    var isBlock = (token) => token && (token.type === "block-map" || token.type === "block-seq");
+    function resolveFlowCollection({ composeNode, composeEmptyNode }, ctx, fc, onError, tag) {
+      const isMap = fc.start.source === "{";
+      const fcName = isMap ? "flow map" : "flow sequence";
+      const NodeClass = tag?.nodeClass ?? (isMap ? YAMLMap.YAMLMap : YAMLSeq.YAMLSeq);
+      const coll = new NodeClass(ctx.schema);
+      coll.flow = true;
+      const atRoot = ctx.atRoot;
+      if (atRoot)
+        ctx.atRoot = false;
+      if (ctx.atKey)
+        ctx.atKey = false;
+      let offset = fc.offset + fc.start.source.length;
+      for (let i = 0; i < fc.items.length; ++i) {
+        const collItem = fc.items[i];
+        const { start, key, sep, value } = collItem;
+        const props = resolveProps.resolveProps(start, {
+          flow: fcName,
+          indicator: "explicit-key-ind",
+          next: key ?? sep?.[0],
+          offset,
+          onError,
+          parentIndent: fc.indent,
+          startOnNewline: false
+        });
+        if (!props.found) {
+          if (!props.anchor && !props.tag && !sep && !value) {
+            if (i === 0 && props.comma)
+              onError(props.comma, "UNEXPECTED_TOKEN", `Unexpected , in ${fcName}`);
+            else if (i < fc.items.length - 1)
+              onError(props.start, "UNEXPECTED_TOKEN", `Unexpected empty item in ${fcName}`);
+            if (props.comment) {
+              if (coll.comment)
+                coll.comment += "\n" + props.comment;
+              else
+                coll.comment = props.comment;
+            }
+            offset = props.end;
+            continue;
+          }
+          if (!isMap && ctx.options.strict && utilContainsNewline.containsNewline(key))
+            onError(
+              key,
+              // checked by containsNewline()
+              "MULTILINE_IMPLICIT_KEY",
+              "Implicit keys of flow sequence pairs need to be on a single line"
+            );
+        }
+        if (i === 0) {
+          if (props.comma)
+            onError(props.comma, "UNEXPECTED_TOKEN", `Unexpected , in ${fcName}`);
+        } else {
+          if (!props.comma)
+            onError(props.start, "MISSING_CHAR", `Missing , between ${fcName} items`);
+          if (props.comment) {
+            let prevItemComment = "";
+            loop: for (const st of start) {
+              switch (st.type) {
+                case "comma":
+                case "space":
+                  break;
+                case "comment":
+                  prevItemComment = st.source.substring(1);
+                  break loop;
+                default:
+                  break loop;
+              }
+            }
+            if (prevItemComment) {
+              let prev = coll.items[coll.items.length - 1];
+              if (identity.isPair(prev))
+                prev = prev.value ?? prev.key;
+              if (prev.comment)
+                prev.comment += "\n" + prevItemComment;
+              else
+                prev.comment = prevItemComment;
+              props.comment = props.comment.substring(prevItemComment.length + 1);
+            }
+          }
+        }
+        if (!isMap && !sep && !props.found) {
+          const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep, null, props, onError);
+          coll.items.push(valueNode);
+          offset = valueNode.range[2];
+          if (isBlock(value))
+            onError(valueNode.range, "BLOCK_IN_FLOW", blockMsg);
+        } else {
+          ctx.atKey = true;
+          const keyStart = props.end;
+          const keyNode = key ? composeNode(ctx, key, props, onError) : composeEmptyNode(ctx, keyStart, start, null, props, onError);
+          if (isBlock(key))
+            onError(keyNode.range, "BLOCK_IN_FLOW", blockMsg);
+          ctx.atKey = false;
+          const valueProps = resolveProps.resolveProps(sep ?? [], {
+            flow: fcName,
+            indicator: "map-value-ind",
+            next: value,
+            offset: keyNode.range[2],
+            onError,
+            parentIndent: fc.indent,
+            startOnNewline: false
+          });
+          if (valueProps.found) {
+            if (!isMap && !props.found && ctx.options.strict) {
+              if (sep)
+                for (const st of sep) {
+                  if (st === valueProps.found)
+                    break;
+                  if (st.type === "newline") {
+                    onError(st, "MULTILINE_IMPLICIT_KEY", "Implicit keys of flow sequence pairs need to be on a single line");
+                    break;
+                  }
+                }
+              if (props.start < valueProps.found.offset - 1024)
+                onError(valueProps.found, "KEY_OVER_1024_CHARS", "The : indicator must be at most 1024 chars after the start of an implicit flow sequence key");
+            }
+          } else if (value) {
+            if ("source" in value && value.source?.[0] === ":")
+              onError(value, "MISSING_CHAR", `Missing space after : in ${fcName}`);
+            else
+              onError(valueProps.start, "MISSING_CHAR", `Missing , or : between ${fcName} items`);
+          }
+          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : valueProps.found ? composeEmptyNode(ctx, valueProps.end, sep, null, valueProps, onError) : null;
+          if (valueNode) {
+            if (isBlock(value))
+              onError(valueNode.range, "BLOCK_IN_FLOW", blockMsg);
+          } else if (valueProps.comment) {
+            if (keyNode.comment)
+              keyNode.comment += "\n" + valueProps.comment;
+            else
+              keyNode.comment = valueProps.comment;
+          }
+          const pair = new Pair.Pair(keyNode, valueNode);
+          if (ctx.options.keepSourceTokens)
+            pair.srcToken = collItem;
+          if (isMap) {
+            const map = coll;
+            if (utilMapIncludes.mapIncludes(ctx, map.items, keyNode))
+              onError(keyStart, "DUPLICATE_KEY", "Map keys must be unique");
+            map.items.push(pair);
+          } else {
+            const map = new YAMLMap.YAMLMap(ctx.schema);
+            map.flow = true;
+            map.items.push(pair);
+            const endRange = (valueNode ?? keyNode).range;
+            map.range = [keyNode.range[0], endRange[1], endRange[2]];
+            coll.items.push(map);
+          }
+          offset = valueNode ? valueNode.range[2] : valueProps.end;
+        }
+      }
+      const expectedEnd = isMap ? "}" : "]";
+      const [ce, ...ee] = fc.end;
+      let cePos = offset;
+      if (ce?.source === expectedEnd)
+        cePos = ce.offset + ce.source.length;
+      else {
+        const name = fcName[0].toUpperCase() + fcName.substring(1);
+        const msg = atRoot ? `${name} must end with a ${expectedEnd}` : `${name} in block collection must be sufficiently indented and end with a ${expectedEnd}`;
+        onError(offset, atRoot ? "MISSING_CHAR" : "BAD_INDENT", msg);
+        if (ce && ce.source.length !== 1)
+          ee.unshift(ce);
+      }
+      if (ee.length > 0) {
+        const end = resolveEnd.resolveEnd(ee, cePos, ctx.options.strict, onError);
+        if (end.comment) {
+          if (coll.comment)
+            coll.comment += "\n" + end.comment;
+          else
+            coll.comment = end.comment;
+        }
+        coll.range = [fc.offset, cePos, end.offset];
+      } else {
+        coll.range = [fc.offset, cePos, cePos];
+      }
+      return coll;
+    }
+    exports.resolveFlowCollection = resolveFlowCollection;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/compose-collection.js
+var require_compose_collection = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/compose-collection.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var Scalar = require_Scalar();
+    var YAMLMap = require_YAMLMap();
+    var YAMLSeq = require_YAMLSeq();
+    var resolveBlockMap = require_resolve_block_map();
+    var resolveBlockSeq = require_resolve_block_seq();
+    var resolveFlowCollection = require_resolve_flow_collection();
+    function resolveCollection(CN, ctx, token, onError, tagName, tag) {
+      const coll = token.type === "block-map" ? resolveBlockMap.resolveBlockMap(CN, ctx, token, onError, tag) : token.type === "block-seq" ? resolveBlockSeq.resolveBlockSeq(CN, ctx, token, onError, tag) : resolveFlowCollection.resolveFlowCollection(CN, ctx, token, onError, tag);
+      const Coll = coll.constructor;
+      if (tagName === "!" || tagName === Coll.tagName) {
+        coll.tag = Coll.tagName;
+        return coll;
+      }
+      if (tagName)
+        coll.tag = tagName;
+      return coll;
+    }
+    function composeCollection(CN, ctx, token, props, onError) {
+      const tagToken = props.tag;
+      const tagName = !tagToken ? null : ctx.directives.tagName(tagToken.source, (msg) => onError(tagToken, "TAG_RESOLVE_FAILED", msg));
+      if (token.type === "block-seq") {
+        const { anchor, newlineAfterProp: nl } = props;
+        const lastProp = anchor && tagToken ? anchor.offset > tagToken.offset ? anchor : tagToken : anchor ?? tagToken;
+        if (lastProp && (!nl || nl.offset < lastProp.offset)) {
+          const message = "Missing newline after block sequence props";
+          onError(lastProp, "MISSING_CHAR", message);
+        }
+      }
+      const expType = token.type === "block-map" ? "map" : token.type === "block-seq" ? "seq" : token.start.source === "{" ? "map" : "seq";
+      if (!tagToken || !tagName || tagName === "!" || tagName === YAMLMap.YAMLMap.tagName && expType === "map" || tagName === YAMLSeq.YAMLSeq.tagName && expType === "seq") {
+        return resolveCollection(CN, ctx, token, onError, tagName);
+      }
+      let tag = ctx.schema.tags.find((t) => t.tag === tagName && t.collection === expType);
+      if (!tag) {
+        const kt = ctx.schema.knownTags[tagName];
+        if (kt?.collection === expType) {
+          ctx.schema.tags.push(Object.assign({}, kt, { default: false }));
+          tag = kt;
+        } else {
+          if (kt) {
+            onError(tagToken, "BAD_COLLECTION_TYPE", `${kt.tag} used for ${expType} collection, but expects ${kt.collection ?? "scalar"}`, true);
+          } else {
+            onError(tagToken, "TAG_RESOLVE_FAILED", `Unresolved tag: ${tagName}`, true);
+          }
+          return resolveCollection(CN, ctx, token, onError, tagName);
+        }
+      }
+      const coll = resolveCollection(CN, ctx, token, onError, tagName, tag);
+      const res = tag.resolve?.(coll, (msg) => onError(tagToken, "TAG_RESOLVE_FAILED", msg), ctx.options) ?? coll;
+      const node = identity.isNode(res) ? res : new Scalar.Scalar(res);
+      node.range = coll.range;
+      node.tag = tagName;
+      if (tag?.format)
+        node.format = tag.format;
+      return node;
+    }
+    exports.composeCollection = composeCollection;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/resolve-block-scalar.js
+var require_resolve_block_scalar = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/resolve-block-scalar.js"(exports) {
+    "use strict";
+    var Scalar = require_Scalar();
+    function resolveBlockScalar(ctx, scalar, onError) {
+      const start = scalar.offset;
+      const header = parseBlockScalarHeader(scalar, ctx.options.strict, onError);
+      if (!header)
+        return { value: "", type: null, comment: "", range: [start, start, start] };
+      const type = header.mode === ">" ? Scalar.Scalar.BLOCK_FOLDED : Scalar.Scalar.BLOCK_LITERAL;
+      const lines = scalar.source ? splitLines(scalar.source) : [];
+      let chompStart = lines.length;
+      for (let i = lines.length - 1; i >= 0; --i) {
+        const content = lines[i][1];
+        if (content === "" || content === "\r")
+          chompStart = i;
+        else
+          break;
+      }
+      if (chompStart === 0) {
+        const value2 = header.chomp === "+" && lines.length > 0 ? "\n".repeat(Math.max(1, lines.length - 1)) : "";
+        let end2 = start + header.length;
+        if (scalar.source)
+          end2 += scalar.source.length;
+        return { value: value2, type, comment: header.comment, range: [start, end2, end2] };
+      }
+      let trimIndent = scalar.indent + header.indent;
+      let offset = scalar.offset + header.length;
+      let contentStart = 0;
+      for (let i = 0; i < chompStart; ++i) {
+        const [indent, content] = lines[i];
+        if (content === "" || content === "\r") {
+          if (header.indent === 0 && indent.length > trimIndent)
+            trimIndent = indent.length;
+        } else {
+          if (indent.length < trimIndent) {
+            const message = "Block scalars with more-indented leading empty lines must use an explicit indentation indicator";
+            onError(offset + indent.length, "MISSING_CHAR", message);
+          }
+          if (header.indent === 0)
+            trimIndent = indent.length;
+          contentStart = i;
+          if (trimIndent === 0 && !ctx.atRoot) {
+            const message = "Block scalar values in collections must be indented";
+            onError(offset, "BAD_INDENT", message);
+          }
+          break;
+        }
+        offset += indent.length + content.length + 1;
+      }
+      for (let i = lines.length - 1; i >= chompStart; --i) {
+        if (lines[i][0].length > trimIndent)
+          chompStart = i + 1;
+      }
+      let value = "";
+      let sep = "";
+      let prevMoreIndented = false;
+      for (let i = 0; i < contentStart; ++i)
+        value += lines[i][0].slice(trimIndent) + "\n";
+      for (let i = contentStart; i < chompStart; ++i) {
+        let [indent, content] = lines[i];
+        offset += indent.length + content.length + 1;
+        const crlf = content[content.length - 1] === "\r";
+        if (crlf)
+          content = content.slice(0, -1);
+        if (content && indent.length < trimIndent) {
+          const src = header.indent ? "explicit indentation indicator" : "first line";
+          const message = `Block scalar lines must not be less indented than their ${src}`;
+          onError(offset - content.length - (crlf ? 2 : 1), "BAD_INDENT", message);
+          indent = "";
+        }
+        if (type === Scalar.Scalar.BLOCK_LITERAL) {
+          value += sep + indent.slice(trimIndent) + content;
+          sep = "\n";
+        } else if (indent.length > trimIndent || content[0] === "	") {
+          if (sep === " ")
+            sep = "\n";
+          else if (!prevMoreIndented && sep === "\n")
+            sep = "\n\n";
+          value += sep + indent.slice(trimIndent) + content;
+          sep = "\n";
+          prevMoreIndented = true;
+        } else if (content === "") {
+          if (sep === "\n")
+            value += "\n";
+          else
+            sep = "\n";
+        } else {
+          value += sep + content;
+          sep = " ";
+          prevMoreIndented = false;
+        }
+      }
+      switch (header.chomp) {
+        case "-":
+          break;
+        case "+":
+          for (let i = chompStart; i < lines.length; ++i)
+            value += "\n" + lines[i][0].slice(trimIndent);
+          if (value[value.length - 1] !== "\n")
+            value += "\n";
+          break;
+        default:
+          value += "\n";
+      }
+      const end = start + header.length + scalar.source.length;
+      return { value, type, comment: header.comment, range: [start, end, end] };
+    }
+    function parseBlockScalarHeader({ offset, props }, strict, onError) {
+      if (props[0].type !== "block-scalar-header") {
+        onError(props[0], "IMPOSSIBLE", "Block scalar header not found");
+        return null;
+      }
+      const { source } = props[0];
+      const mode = source[0];
+      let indent = 0;
+      let chomp = "";
+      let error = -1;
+      for (let i = 1; i < source.length; ++i) {
+        const ch = source[i];
+        if (!chomp && (ch === "-" || ch === "+"))
+          chomp = ch;
+        else {
+          const n = Number(ch);
+          if (!indent && n)
+            indent = n;
+          else if (error === -1)
+            error = offset + i;
+        }
+      }
+      if (error !== -1)
+        onError(error, "UNEXPECTED_TOKEN", `Block scalar header includes extra characters: ${source}`);
+      let hasSpace = false;
+      let comment = "";
+      let length = source.length;
+      for (let i = 1; i < props.length; ++i) {
+        const token = props[i];
+        switch (token.type) {
+          case "space":
+            hasSpace = true;
+          // fallthrough
+          case "newline":
+            length += token.source.length;
+            break;
+          case "comment":
+            if (strict && !hasSpace) {
+              const message = "Comments must be separated from other tokens by white space characters";
+              onError(token, "MISSING_CHAR", message);
+            }
+            length += token.source.length;
+            comment = token.source.substring(1);
+            break;
+          case "error":
+            onError(token, "UNEXPECTED_TOKEN", token.message);
+            length += token.source.length;
+            break;
+          /* istanbul ignore next should not happen */
+          default: {
+            const message = `Unexpected token in block scalar header: ${token.type}`;
+            onError(token, "UNEXPECTED_TOKEN", message);
+            const ts = token.source;
+            if (ts && typeof ts === "string")
+              length += ts.length;
+          }
+        }
+      }
+      return { mode, indent, chomp, comment, length };
+    }
+    function splitLines(source) {
+      const split = source.split(/\n( *)/);
+      const first = split[0];
+      const m = first.match(/^( *)/);
+      const line0 = m?.[1] ? [m[1], first.slice(m[1].length)] : ["", first];
+      const lines = [line0];
+      for (let i = 1; i < split.length; i += 2)
+        lines.push([split[i], split[i + 1]]);
+      return lines;
+    }
+    exports.resolveBlockScalar = resolveBlockScalar;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/resolve-flow-scalar.js
+var require_resolve_flow_scalar = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/resolve-flow-scalar.js"(exports) {
+    "use strict";
+    var Scalar = require_Scalar();
+    var resolveEnd = require_resolve_end();
+    function resolveFlowScalar(scalar, strict, onError) {
+      const { offset, type, source, end } = scalar;
+      let _type;
+      let value;
+      const _onError = (rel, code, msg) => onError(offset + rel, code, msg);
+      switch (type) {
+        case "scalar":
+          _type = Scalar.Scalar.PLAIN;
+          value = plainValue(source, _onError);
+          break;
+        case "single-quoted-scalar":
+          _type = Scalar.Scalar.QUOTE_SINGLE;
+          value = singleQuotedValue(source, _onError);
+          break;
+        case "double-quoted-scalar":
+          _type = Scalar.Scalar.QUOTE_DOUBLE;
+          value = doubleQuotedValue(source, _onError);
+          break;
+        /* istanbul ignore next should not happen */
+        default:
+          onError(scalar, "UNEXPECTED_TOKEN", `Expected a flow scalar value, but found: ${type}`);
+          return {
+            value: "",
+            type: null,
+            comment: "",
+            range: [offset, offset + source.length, offset + source.length]
+          };
+      }
+      const valueEnd = offset + source.length;
+      const re = resolveEnd.resolveEnd(end, valueEnd, strict, onError);
+      return {
+        value,
+        type: _type,
+        comment: re.comment,
+        range: [offset, valueEnd, re.offset]
+      };
+    }
+    function plainValue(source, onError) {
+      let badChar = "";
+      switch (source[0]) {
+        /* istanbul ignore next should not happen */
+        case "	":
+          badChar = "a tab character";
+          break;
+        case ",":
+          badChar = "flow indicator character ,";
+          break;
+        case "%":
+          badChar = "directive indicator character %";
+          break;
+        case "|":
+        case ">": {
+          badChar = `block scalar indicator ${source[0]}`;
+          break;
+        }
+        case "@":
+        case "`": {
+          badChar = `reserved character ${source[0]}`;
+          break;
+        }
+      }
+      if (badChar)
+        onError(0, "BAD_SCALAR_START", `Plain value cannot start with ${badChar}`);
+      return unfoldLines(source);
+    }
+    function singleQuotedValue(source, onError) {
+      if (source[source.length - 1] !== "'" || source.length === 1)
+        onError(source.length, "MISSING_CHAR", "Missing closing 'quote");
+      return unfoldLines(source.slice(1, -1)).replace(/''/g, "'");
+    }
+    function unfoldLines(source) {
+      const line = /(.*?)\r?\n/sy;
+      let match = line.exec(source);
+      if (!match)
+        return source;
+      let trimEnd, trimBoth;
+      try {
+        trimEnd = new RegExp("(?<![ 	])[ 	]+$");
+        trimBoth = new RegExp("^[ 	]+|(?<![ 	])[ 	]+$", "g");
+      } catch {
+        trimEnd = /[ \t]+$/;
+        trimBoth = /^[ \t]+|[ \t]+$/g;
+      }
+      let res = match[1].replace(trimEnd, "");
+      let sep = " ";
+      let pos = line.lastIndex;
+      while (match = line.exec(source)) {
+        const lm = match[1].replace(trimBoth, "");
+        if (lm === "") {
+          if (sep === "\n")
+            res += sep;
+          else
+            sep = "\n";
+        } else {
+          res += sep + lm;
+          sep = " ";
+        }
+        pos = line.lastIndex;
+      }
+      const last = /[ \t]*(.*)/sy;
+      last.lastIndex = pos;
+      match = last.exec(source);
+      return res + sep + (match?.[1] ?? "");
+    }
+    function doubleQuotedValue(source, onError) {
+      let res = "";
+      for (let i = 1; i < source.length - 1; ++i) {
+        const ch = source[i];
+        if (ch === "\r" && source[i + 1] === "\n")
+          continue;
+        if (ch === "\n") {
+          const { fold, offset } = foldNewline(source, i);
+          res += fold;
+          i = offset;
+        } else if (ch === "\\") {
+          let next = source[++i];
+          const cc = escapeCodes[next];
+          if (cc)
+            res += cc;
+          else if (next === "\n") {
+            next = source[i + 1];
+            while (next === " " || next === "	")
+              next = source[++i + 1];
+          } else if (next === "\r" && source[i + 1] === "\n") {
+            next = source[++i + 1];
+            while (next === " " || next === "	")
+              next = source[++i + 1];
+          } else if (next === "x" || next === "u" || next === "U") {
+            const length = next === "x" ? 2 : next === "u" ? 4 : 8;
+            res += parseCharCode(source, i + 1, length, onError);
+            i += length;
+          } else {
+            const raw = source.substr(i - 1, 2);
+            onError(i - 1, "BAD_DQ_ESCAPE", `Invalid escape sequence ${raw}`);
+            res += raw;
+          }
+        } else if (ch === " " || ch === "	") {
+          const wsStart = i;
+          let next = source[i + 1];
+          while (next === " " || next === "	")
+            next = source[++i + 1];
+          if (next !== "\n" && !(next === "\r" && source[i + 2] === "\n"))
+            res += i > wsStart ? source.slice(wsStart, i + 1) : ch;
+        } else {
+          res += ch;
+        }
+      }
+      if (source[source.length - 1] !== '"' || source.length === 1)
+        onError(source.length, "MISSING_CHAR", 'Missing closing "quote');
+      return res;
+    }
+    function foldNewline(source, offset) {
+      let fold = "";
+      let ch = source[offset + 1];
+      while (ch === " " || ch === "	" || ch === "\n" || ch === "\r") {
+        if (ch === "\r" && source[offset + 2] !== "\n")
+          break;
+        if (ch === "\n")
+          fold += "\n";
+        offset += 1;
+        ch = source[offset + 1];
+      }
+      if (!fold)
+        fold = " ";
+      return { fold, offset };
+    }
+    var escapeCodes = {
+      "0": "\0",
+      // null character
+      a: "\x07",
+      // bell character
+      b: "\b",
+      // backspace
+      e: "\x1B",
+      // escape character
+      f: "\f",
+      // form feed
+      n: "\n",
+      // line feed
+      r: "\r",
+      // carriage return
+      t: "	",
+      // horizontal tab
+      v: "\v",
+      // vertical tab
+      N: "\x85",
+      // Unicode next line
+      _: "\xA0",
+      // Unicode non-breaking space
+      L: "\u2028",
+      // Unicode line separator
+      P: "\u2029",
+      // Unicode paragraph separator
+      " ": " ",
+      '"': '"',
+      "/": "/",
+      "\\": "\\",
+      "	": "	"
+    };
+    function parseCharCode(source, offset, length, onError) {
+      const cc = source.substr(offset, length);
+      const ok = cc.length === length && /^[0-9a-fA-F]+$/.test(cc);
+      const code = ok ? parseInt(cc, 16) : NaN;
+      try {
+        return String.fromCodePoint(code);
+      } catch {
+        const raw = source.substr(offset - 2, length + 2);
+        onError(offset - 2, "BAD_DQ_ESCAPE", `Invalid escape sequence ${raw}`);
+        return raw;
+      }
+    }
+    exports.resolveFlowScalar = resolveFlowScalar;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/compose-scalar.js
+var require_compose_scalar = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/compose-scalar.js"(exports) {
+    "use strict";
+    var identity = require_identity();
+    var Scalar = require_Scalar();
+    var resolveBlockScalar = require_resolve_block_scalar();
+    var resolveFlowScalar = require_resolve_flow_scalar();
+    function composeScalar(ctx, token, tagToken, onError) {
+      const { value, type, comment, range } = token.type === "block-scalar" ? resolveBlockScalar.resolveBlockScalar(ctx, token, onError) : resolveFlowScalar.resolveFlowScalar(token, ctx.options.strict, onError);
+      const tagName = tagToken ? ctx.directives.tagName(tagToken.source, (msg) => onError(tagToken, "TAG_RESOLVE_FAILED", msg)) : null;
+      let tag;
+      if (ctx.options.stringKeys && ctx.atKey) {
+        tag = ctx.schema[identity.SCALAR];
+      } else if (tagName)
+        tag = findScalarTagByName(ctx.schema, value, tagName, tagToken, onError);
+      else if (token.type === "scalar")
+        tag = findScalarTagByTest(ctx, value, token, onError);
+      else
+        tag = ctx.schema[identity.SCALAR];
+      let scalar;
+      try {
+        const res = tag.resolve(value, (msg) => onError(tagToken ?? token, "TAG_RESOLVE_FAILED", msg), ctx.options);
+        scalar = identity.isScalar(res) ? res : new Scalar.Scalar(res);
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        onError(tagToken ?? token, "TAG_RESOLVE_FAILED", msg);
+        scalar = new Scalar.Scalar(value);
+      }
+      scalar.range = range;
+      scalar.source = value;
+      if (type)
+        scalar.type = type;
+      if (tagName)
+        scalar.tag = tagName;
+      if (tag.format)
+        scalar.format = tag.format;
+      if (comment)
+        scalar.comment = comment;
+      return scalar;
+    }
+    function findScalarTagByName(schema, value, tagName, tagToken, onError) {
+      if (tagName === "!")
+        return schema[identity.SCALAR];
+      const matchWithTest = [];
+      for (const tag of schema.tags) {
+        if (!tag.collection && tag.tag === tagName) {
+          if (tag.default && tag.test)
+            matchWithTest.push(tag);
+          else
+            return tag;
+        }
+      }
+      for (const tag of matchWithTest)
+        if (tag.test?.test(value))
+          return tag;
+      const kt = schema.knownTags[tagName];
+      if (kt && !kt.collection) {
+        schema.tags.push(Object.assign({}, kt, { default: false, test: void 0 }));
+        return kt;
+      }
+      onError(tagToken, "TAG_RESOLVE_FAILED", `Unresolved tag: ${tagName}`, tagName !== "tag:yaml.org,2002:str");
+      return schema[identity.SCALAR];
+    }
+    function findScalarTagByTest({ atKey, directives, schema }, value, token, onError) {
+      const tag = schema.tags.find((tag2) => (tag2.default === true || atKey && tag2.default === "key") && tag2.test?.test(value)) || schema[identity.SCALAR];
+      if (schema.compat) {
+        const compat = schema.compat.find((tag2) => tag2.default && tag2.test?.test(value)) ?? schema[identity.SCALAR];
+        if (tag.tag !== compat.tag) {
+          const ts = directives.tagString(tag.tag);
+          const cs = directives.tagString(compat.tag);
+          const msg = `Value may be parsed as either ${ts} or ${cs}`;
+          onError(token, "TAG_RESOLVE_FAILED", msg, true);
+        }
+      }
+      return tag;
+    }
+    exports.composeScalar = composeScalar;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/util-empty-scalar-position.js
+var require_util_empty_scalar_position = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/util-empty-scalar-position.js"(exports) {
+    "use strict";
+    function emptyScalarPosition(offset, before, pos) {
+      if (before) {
+        pos ?? (pos = before.length);
+        for (let i = pos - 1; i >= 0; --i) {
+          let st = before[i];
+          switch (st.type) {
+            case "space":
+            case "comment":
+            case "newline":
+              offset -= st.source.length;
+              continue;
+          }
+          st = before[++i];
+          while (st?.type === "space") {
+            offset += st.source.length;
+            st = before[++i];
+          }
+          break;
+        }
+      }
+      return offset;
+    }
+    exports.emptyScalarPosition = emptyScalarPosition;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/compose-node.js
+var require_compose_node = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/compose-node.js"(exports) {
+    "use strict";
+    var Alias = require_Alias();
+    var identity = require_identity();
+    var composeCollection = require_compose_collection();
+    var composeScalar = require_compose_scalar();
+    var resolveEnd = require_resolve_end();
+    var utilEmptyScalarPosition = require_util_empty_scalar_position();
+    var CN = { composeNode, composeEmptyNode };
+    function composeNode(ctx, token, props, onError) {
+      const atKey = ctx.atKey;
+      const { spaceBefore, comment, anchor, tag } = props;
+      let node;
+      let isSrcToken = true;
+      switch (token.type) {
+        case "alias":
+          node = composeAlias(ctx, token, onError);
+          if (anchor || tag)
+            onError(token, "ALIAS_PROPS", "An alias node must not specify any properties");
+          break;
+        case "scalar":
+        case "single-quoted-scalar":
+        case "double-quoted-scalar":
+        case "block-scalar":
+          node = composeScalar.composeScalar(ctx, token, tag, onError);
+          if (anchor)
+            node.anchor = anchor.source.substring(1);
+          break;
+        case "block-map":
+        case "block-seq":
+        case "flow-collection":
+          try {
+            node = composeCollection.composeCollection(CN, ctx, token, props, onError);
+            if (anchor)
+              node.anchor = anchor.source.substring(1);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            onError(token, "RESOURCE_EXHAUSTION", message);
+          }
+          break;
+        default: {
+          const message = token.type === "error" ? token.message : `Unsupported token (type: ${token.type})`;
+          onError(token, "UNEXPECTED_TOKEN", message);
+          isSrcToken = false;
+        }
+      }
+      node ?? (node = composeEmptyNode(ctx, token.offset, void 0, null, props, onError));
+      if (anchor && node.anchor === "")
+        onError(anchor, "BAD_ALIAS", "Anchor cannot be an empty string");
+      if (atKey && ctx.options.stringKeys && (!identity.isScalar(node) || typeof node.value !== "string" || node.tag && node.tag !== "tag:yaml.org,2002:str")) {
+        const msg = "With stringKeys, all keys must be strings";
+        onError(tag ?? token, "NON_STRING_KEY", msg);
+      }
+      if (spaceBefore)
+        node.spaceBefore = true;
+      if (comment) {
+        if (token.type === "scalar" && token.source === "")
+          node.comment = comment;
+        else
+          node.commentBefore = comment;
+      }
+      if (ctx.options.keepSourceTokens && isSrcToken)
+        node.srcToken = token;
+      return node;
+    }
+    function composeEmptyNode(ctx, offset, before, pos, { spaceBefore, comment, anchor, tag, end }, onError) {
+      const token = {
+        type: "scalar",
+        offset: utilEmptyScalarPosition.emptyScalarPosition(offset, before, pos),
+        indent: -1,
+        source: ""
+      };
+      const node = composeScalar.composeScalar(ctx, token, tag, onError);
+      if (anchor) {
+        node.anchor = anchor.source.substring(1);
+        if (node.anchor === "")
+          onError(anchor, "BAD_ALIAS", "Anchor cannot be an empty string");
+      }
+      if (spaceBefore)
+        node.spaceBefore = true;
+      if (comment) {
+        node.comment = comment;
+        node.range[2] = end;
+      }
+      return node;
+    }
+    function composeAlias({ options }, { offset, source, end }, onError) {
+      const alias = new Alias.Alias(source.substring(1));
+      if (alias.source === "")
+        onError(offset, "BAD_ALIAS", "Alias cannot be an empty string");
+      if (alias.source.endsWith(":"))
+        onError(offset + source.length - 1, "BAD_ALIAS", "Alias ending in : is ambiguous", true);
+      const valueEnd = offset + source.length;
+      const re = resolveEnd.resolveEnd(end, valueEnd, options.strict, onError);
+      alias.range = [offset, valueEnd, re.offset];
+      if (re.comment)
+        alias.comment = re.comment;
+      return alias;
+    }
+    exports.composeEmptyNode = composeEmptyNode;
+    exports.composeNode = composeNode;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/compose-doc.js
+var require_compose_doc = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/compose-doc.js"(exports) {
+    "use strict";
+    var Document = require_Document();
+    var composeNode = require_compose_node();
+    var resolveEnd = require_resolve_end();
+    var resolveProps = require_resolve_props();
+    function composeDoc(options, directives, { offset, start, value, end }, onError) {
+      const opts = Object.assign({ _directives: directives }, options);
+      const doc = new Document.Document(void 0, opts);
+      const ctx = {
+        atKey: false,
+        atRoot: true,
+        directives: doc.directives,
+        options: doc.options,
+        schema: doc.schema
+      };
+      const props = resolveProps.resolveProps(start, {
+        indicator: "doc-start",
+        next: value ?? end?.[0],
+        offset,
+        onError,
+        parentIndent: 0,
+        startOnNewline: true
+      });
+      if (props.found) {
+        doc.directives.docStart = true;
+        if (value && (value.type === "block-map" || value.type === "block-seq") && !props.hasNewline)
+          onError(props.end, "MISSING_CHAR", "Block collection cannot start on same line with directives-end marker");
+      }
+      doc.contents = value ? composeNode.composeNode(ctx, value, props, onError) : composeNode.composeEmptyNode(ctx, props.end, start, null, props, onError);
+      const contentEnd = doc.contents.range[2];
+      const re = resolveEnd.resolveEnd(end, contentEnd, false, onError);
+      if (re.comment)
+        doc.comment = re.comment;
+      doc.range = [offset, contentEnd, re.offset];
+      return doc;
+    }
+    exports.composeDoc = composeDoc;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/composer.js
+var require_composer = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/compose/composer.js"(exports) {
+    "use strict";
+    var node_process = __require("process");
+    var directives = require_directives();
+    var Document = require_Document();
+    var errors = require_errors();
+    var identity = require_identity();
+    var composeDoc = require_compose_doc();
+    var resolveEnd = require_resolve_end();
+    function getErrorPos(src) {
+      if (typeof src === "number")
+        return [src, src + 1];
+      if (Array.isArray(src))
+        return src.length === 2 ? src : [src[0], src[1]];
+      const { offset, source } = src;
+      return [offset, offset + (typeof source === "string" ? source.length : 1)];
+    }
+    function parsePrelude(prelude) {
+      let comment = "";
+      let atComment = false;
+      let afterEmptyLine = false;
+      for (let i = 0; i < prelude.length; ++i) {
+        const source = prelude[i];
+        switch (source[0]) {
+          case "#":
+            comment += (comment === "" ? "" : afterEmptyLine ? "\n\n" : "\n") + (source.substring(1) || " ");
+            atComment = true;
+            afterEmptyLine = false;
+            break;
+          case "%":
+            if (prelude[i + 1]?.[0] !== "#")
+              i += 1;
+            atComment = false;
+            break;
+          default:
+            if (!atComment)
+              afterEmptyLine = true;
+            atComment = false;
+        }
+      }
+      return { comment, afterEmptyLine };
+    }
+    var Composer = class {
+      constructor(options = {}) {
+        this.doc = null;
+        this.atDirectives = false;
+        this.prelude = [];
+        this.errors = [];
+        this.warnings = [];
+        this.onError = (source, code, message, warning) => {
+          const pos = getErrorPos(source);
+          if (warning)
+            this.warnings.push(new errors.YAMLWarning(pos, code, message));
+          else
+            this.errors.push(new errors.YAMLParseError(pos, code, message));
+        };
+        this.directives = new directives.Directives({ version: options.version || "1.2" });
+        this.options = options;
+      }
+      decorate(doc, afterDoc) {
+        const { comment, afterEmptyLine } = parsePrelude(this.prelude);
+        if (comment) {
+          const dc = doc.contents;
+          if (afterDoc) {
+            doc.comment = doc.comment ? `${doc.comment}
+${comment}` : comment;
+          } else if (afterEmptyLine || doc.directives.docStart || !dc) {
+            doc.commentBefore = comment;
+          } else if (identity.isCollection(dc) && !dc.flow && dc.items.length > 0) {
+            let it = dc.items[0];
+            if (identity.isPair(it))
+              it = it.key;
+            const cb = it.commentBefore;
+            it.commentBefore = cb ? `${comment}
+${cb}` : comment;
+          } else {
+            const cb = dc.commentBefore;
+            dc.commentBefore = cb ? `${comment}
+${cb}` : comment;
+          }
+        }
+        if (afterDoc) {
+          for (let i = 0; i < this.errors.length; ++i)
+            doc.errors.push(this.errors[i]);
+          for (let i = 0; i < this.warnings.length; ++i)
+            doc.warnings.push(this.warnings[i]);
+        } else {
+          doc.errors = this.errors;
+          doc.warnings = this.warnings;
+        }
+        this.prelude = [];
+        this.errors = [];
+        this.warnings = [];
+      }
+      /**
+       * Current stream status information.
+       *
+       * Mostly useful at the end of input for an empty stream.
+       */
+      streamInfo() {
+        return {
+          comment: parsePrelude(this.prelude).comment,
+          directives: this.directives,
+          errors: this.errors,
+          warnings: this.warnings
+        };
+      }
+      /**
+       * Compose tokens into documents.
+       *
+       * @param forceDoc - If the stream contains no document, still emit a final document including any comments and directives that would be applied to a subsequent document.
+       * @param endOffset - Should be set if `forceDoc` is also set, to set the document range end and to indicate errors correctly.
+       */
+      *compose(tokens, forceDoc = false, endOffset = -1) {
+        for (const token of tokens)
+          yield* this.next(token);
+        yield* this.end(forceDoc, endOffset);
+      }
+      /** Advance the composer by one CST token. */
+      *next(token) {
+        if (node_process.env.LOG_STREAM)
+          console.dir(token, { depth: null });
+        switch (token.type) {
+          case "directive":
+            this.directives.add(token.source, (offset, message, warning) => {
+              const pos = getErrorPos(token);
+              pos[0] += offset;
+              this.onError(pos, "BAD_DIRECTIVE", message, warning);
+            });
+            this.prelude.push(token.source);
+            this.atDirectives = true;
+            break;
+          case "document": {
+            const doc = composeDoc.composeDoc(this.options, this.directives, token, this.onError);
+            if (this.atDirectives && !doc.directives.docStart)
+              this.onError(token, "MISSING_CHAR", "Missing directives-end/doc-start indicator line");
+            this.decorate(doc, false);
+            if (this.doc)
+              yield this.doc;
+            this.doc = doc;
+            this.atDirectives = false;
+            break;
+          }
+          case "byte-order-mark":
+          case "space":
+            break;
+          case "comment":
+          case "newline":
+            this.prelude.push(token.source);
+            break;
+          case "error": {
+            const msg = token.source ? `${token.message}: ${JSON.stringify(token.source)}` : token.message;
+            const error = new errors.YAMLParseError(getErrorPos(token), "UNEXPECTED_TOKEN", msg);
+            if (this.atDirectives || !this.doc)
+              this.errors.push(error);
+            else
+              this.doc.errors.push(error);
+            break;
+          }
+          case "doc-end": {
+            if (!this.doc) {
+              const msg = "Unexpected doc-end without preceding document";
+              this.errors.push(new errors.YAMLParseError(getErrorPos(token), "UNEXPECTED_TOKEN", msg));
+              break;
+            }
+            this.doc.directives.docEnd = true;
+            const end = resolveEnd.resolveEnd(token.end, token.offset + token.source.length, this.doc.options.strict, this.onError);
+            this.decorate(this.doc, true);
+            if (end.comment) {
+              const dc = this.doc.comment;
+              this.doc.comment = dc ? `${dc}
+${end.comment}` : end.comment;
+            }
+            this.doc.range[2] = end.offset;
+            break;
+          }
+          default:
+            this.errors.push(new errors.YAMLParseError(getErrorPos(token), "UNEXPECTED_TOKEN", `Unsupported token ${token.type}`));
+        }
+      }
+      /**
+       * Call at end of input to yield any remaining document.
+       *
+       * @param forceDoc - If the stream contains no document, still emit a final document including any comments and directives that would be applied to a subsequent document.
+       * @param endOffset - Should be set if `forceDoc` is also set, to set the document range end and to indicate errors correctly.
+       */
+      *end(forceDoc = false, endOffset = -1) {
+        if (this.doc) {
+          this.decorate(this.doc, true);
+          yield this.doc;
+          this.doc = null;
+        } else if (forceDoc) {
+          const opts = Object.assign({ _directives: this.directives }, this.options);
+          const doc = new Document.Document(void 0, opts);
+          if (this.atDirectives)
+            this.onError(endOffset, "MISSING_CHAR", "Missing directives-end indicator line");
+          doc.range = [0, endOffset, endOffset];
+          this.decorate(doc, false);
+          yield doc;
+        }
+      }
+    };
+    exports.Composer = Composer;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/parse/cst-scalar.js
+var require_cst_scalar = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/parse/cst-scalar.js"(exports) {
+    "use strict";
+    var resolveBlockScalar = require_resolve_block_scalar();
+    var resolveFlowScalar = require_resolve_flow_scalar();
+    var errors = require_errors();
+    var stringifyString = require_stringifyString();
+    function resolveAsScalar(token, strict = true, onError) {
+      if (token) {
+        const _onError = (pos, code, message) => {
+          const offset = typeof pos === "number" ? pos : Array.isArray(pos) ? pos[0] : pos.offset;
+          if (onError)
+            onError(offset, code, message);
+          else
+            throw new errors.YAMLParseError([offset, offset + 1], code, message);
+        };
+        switch (token.type) {
+          case "scalar":
+          case "single-quoted-scalar":
+          case "double-quoted-scalar":
+            return resolveFlowScalar.resolveFlowScalar(token, strict, _onError);
+          case "block-scalar":
+            return resolveBlockScalar.resolveBlockScalar({ options: { strict } }, token, _onError);
+        }
+      }
+      return null;
+    }
+    function createScalarToken(value, context) {
+      const { implicitKey = false, indent, inFlow = false, offset = -1, type = "PLAIN" } = context;
+      const source = stringifyString.stringifyString({ type, value }, {
+        implicitKey,
+        indent: indent > 0 ? " ".repeat(indent) : "",
+        inFlow,
+        options: { blockQuote: true, lineWidth: -1 }
+      });
+      const end = context.end ?? [
+        { type: "newline", offset: -1, indent, source: "\n" }
+      ];
+      switch (source[0]) {
+        case "|":
+        case ">": {
+          const he = source.indexOf("\n");
+          const head = source.substring(0, he);
+          const body = source.substring(he + 1) + "\n";
+          const props = [
+            { type: "block-scalar-header", offset, indent, source: head }
+          ];
+          if (!addEndtoBlockProps(props, end))
+            props.push({ type: "newline", offset: -1, indent, source: "\n" });
+          return { type: "block-scalar", offset, indent, props, source: body };
+        }
+        case '"':
+          return { type: "double-quoted-scalar", offset, indent, source, end };
+        case "'":
+          return { type: "single-quoted-scalar", offset, indent, source, end };
+        default:
+          return { type: "scalar", offset, indent, source, end };
+      }
+    }
+    function setScalarValue(token, value, context = {}) {
+      let { afterKey = false, implicitKey = false, inFlow = false, type } = context;
+      let indent = "indent" in token ? token.indent : null;
+      if (afterKey && typeof indent === "number")
+        indent += 2;
+      if (!type)
+        switch (token.type) {
+          case "single-quoted-scalar":
+            type = "QUOTE_SINGLE";
+            break;
+          case "double-quoted-scalar":
+            type = "QUOTE_DOUBLE";
+            break;
+          case "block-scalar": {
+            const header = token.props[0];
+            if (header.type !== "block-scalar-header")
+              throw new Error("Invalid block scalar header");
+            type = header.source[0] === ">" ? "BLOCK_FOLDED" : "BLOCK_LITERAL";
+            break;
+          }
+          default:
+            type = "PLAIN";
+        }
+      const source = stringifyString.stringifyString({ type, value }, {
+        implicitKey: implicitKey || indent === null,
+        indent: indent !== null && indent > 0 ? " ".repeat(indent) : "",
+        inFlow,
+        options: { blockQuote: true, lineWidth: -1 }
+      });
+      switch (source[0]) {
+        case "|":
+        case ">":
+          setBlockScalarValue(token, source);
+          break;
+        case '"':
+          setFlowScalarValue(token, source, "double-quoted-scalar");
+          break;
+        case "'":
+          setFlowScalarValue(token, source, "single-quoted-scalar");
+          break;
+        default:
+          setFlowScalarValue(token, source, "scalar");
+      }
+    }
+    function setBlockScalarValue(token, source) {
+      const he = source.indexOf("\n");
+      const head = source.substring(0, he);
+      const body = source.substring(he + 1) + "\n";
+      if (token.type === "block-scalar") {
+        const header = token.props[0];
+        if (header.type !== "block-scalar-header")
+          throw new Error("Invalid block scalar header");
+        header.source = head;
+        token.source = body;
+      } else {
+        const { offset } = token;
+        const indent = "indent" in token ? token.indent : -1;
+        const props = [
+          { type: "block-scalar-header", offset, indent, source: head }
+        ];
+        if (!addEndtoBlockProps(props, "end" in token ? token.end : void 0))
+          props.push({ type: "newline", offset: -1, indent, source: "\n" });
+        for (const key of Object.keys(token))
+          if (key !== "type" && key !== "offset")
+            delete token[key];
+        Object.assign(token, { type: "block-scalar", indent, props, source: body });
+      }
+    }
+    function addEndtoBlockProps(props, end) {
+      if (end)
+        for (const st of end)
+          switch (st.type) {
+            case "space":
+            case "comment":
+              props.push(st);
+              break;
+            case "newline":
+              props.push(st);
+              return true;
+          }
+      return false;
+    }
+    function setFlowScalarValue(token, source, type) {
+      switch (token.type) {
+        case "scalar":
+        case "double-quoted-scalar":
+        case "single-quoted-scalar":
+          token.type = type;
+          token.source = source;
+          break;
+        case "block-scalar": {
+          const end = token.props.slice(1);
+          let oa = source.length;
+          if (token.props[0].type === "block-scalar-header")
+            oa -= token.props[0].source.length;
+          for (const tok of end)
+            tok.offset += oa;
+          delete token.props;
+          Object.assign(token, { type, source, end });
+          break;
+        }
+        case "block-map":
+        case "block-seq": {
+          const offset = token.offset + source.length;
+          const nl = { type: "newline", offset, indent: token.indent, source: "\n" };
+          delete token.items;
+          Object.assign(token, { type, source, end: [nl] });
+          break;
+        }
+        default: {
+          const indent = "indent" in token ? token.indent : -1;
+          const end = "end" in token && Array.isArray(token.end) ? token.end.filter((st) => st.type === "space" || st.type === "comment" || st.type === "newline") : [];
+          for (const key of Object.keys(token))
+            if (key !== "type" && key !== "offset")
+              delete token[key];
+          Object.assign(token, { type, indent, source, end });
+        }
+      }
+    }
+    exports.createScalarToken = createScalarToken;
+    exports.resolveAsScalar = resolveAsScalar;
+    exports.setScalarValue = setScalarValue;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/parse/cst-stringify.js
+var require_cst_stringify = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/parse/cst-stringify.js"(exports) {
+    "use strict";
+    var stringify = (cst) => "type" in cst ? stringifyToken(cst) : stringifyItem(cst);
+    function stringifyToken(token) {
+      switch (token.type) {
+        case "block-scalar": {
+          let res = "";
+          for (const tok of token.props)
+            res += stringifyToken(tok);
+          return res + token.source;
+        }
+        case "block-map":
+        case "block-seq": {
+          let res = "";
+          for (const item of token.items)
+            res += stringifyItem(item);
+          return res;
+        }
+        case "flow-collection": {
+          let res = token.start.source;
+          for (const item of token.items)
+            res += stringifyItem(item);
+          for (const st of token.end)
+            res += st.source;
+          return res;
+        }
+        case "document": {
+          let res = stringifyItem(token);
+          if (token.end)
+            for (const st of token.end)
+              res += st.source;
+          return res;
+        }
+        default: {
+          let res = token.source;
+          if ("end" in token && token.end)
+            for (const st of token.end)
+              res += st.source;
+          return res;
+        }
+      }
+    }
+    function stringifyItem({ start, key, sep, value }) {
+      let res = "";
+      for (const st of start)
+        res += st.source;
+      if (key)
+        res += stringifyToken(key);
+      if (sep)
+        for (const st of sep)
+          res += st.source;
+      if (value)
+        res += stringifyToken(value);
+      return res;
+    }
+    exports.stringify = stringify;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/parse/cst-visit.js
+var require_cst_visit = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/parse/cst-visit.js"(exports) {
+    "use strict";
+    var BREAK = Symbol("break visit");
+    var SKIP = Symbol("skip children");
+    var REMOVE = Symbol("remove item");
+    function visit(cst, visitor) {
+      if ("type" in cst && cst.type === "document")
+        cst = { start: cst.start, value: cst.value };
+      _visit(Object.freeze([]), cst, visitor);
+    }
+    visit.BREAK = BREAK;
+    visit.SKIP = SKIP;
+    visit.REMOVE = REMOVE;
+    visit.itemAtPath = (cst, path3) => {
+      let item = cst;
+      for (const [field, index] of path3) {
+        const tok = item?.[field];
+        if (tok && "items" in tok) {
+          item = tok.items[index];
+        } else
+          return void 0;
+      }
+      return item;
+    };
+    visit.parentCollection = (cst, path3) => {
+      const parent = visit.itemAtPath(cst, path3.slice(0, -1));
+      const field = path3[path3.length - 1][0];
+      const coll = parent?.[field];
+      if (coll && "items" in coll)
+        return coll;
+      throw new Error("Parent collection not found");
+    };
+    function _visit(path3, item, visitor) {
+      let ctrl = visitor(item, path3);
+      if (typeof ctrl === "symbol")
+        return ctrl;
+      for (const field of ["key", "value"]) {
+        const token = item[field];
+        if (token && "items" in token) {
+          for (let i = 0; i < token.items.length; ++i) {
+            const ci = _visit(Object.freeze(path3.concat([[field, i]])), token.items[i], visitor);
+            if (typeof ci === "number")
+              i = ci - 1;
+            else if (ci === BREAK)
+              return BREAK;
+            else if (ci === REMOVE) {
+              token.items.splice(i, 1);
+              i -= 1;
+            }
+          }
+          if (typeof ctrl === "function" && field === "key")
+            ctrl = ctrl(item, path3);
+        }
+      }
+      return typeof ctrl === "function" ? ctrl(item, path3) : ctrl;
+    }
+    exports.visit = visit;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/parse/cst.js
+var require_cst = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/parse/cst.js"(exports) {
+    "use strict";
+    var cstScalar = require_cst_scalar();
+    var cstStringify = require_cst_stringify();
+    var cstVisit = require_cst_visit();
+    var BOM = "\uFEFF";
+    var DOCUMENT = "";
+    var FLOW_END = "";
+    var SCALAR = "";
+    var isCollection = (token) => !!token && "items" in token;
+    var isScalar = (token) => !!token && (token.type === "scalar" || token.type === "single-quoted-scalar" || token.type === "double-quoted-scalar" || token.type === "block-scalar");
+    function prettyToken(token) {
+      switch (token) {
+        case BOM:
+          return "<BOM>";
+        case DOCUMENT:
+          return "<DOC>";
+        case FLOW_END:
+          return "<FLOW_END>";
+        case SCALAR:
+          return "<SCALAR>";
+        default:
+          return JSON.stringify(token);
+      }
+    }
+    function tokenType(source) {
+      switch (source) {
+        case BOM:
+          return "byte-order-mark";
+        case DOCUMENT:
+          return "doc-mode";
+        case FLOW_END:
+          return "flow-error-end";
+        case SCALAR:
+          return "scalar";
+        case "---":
+          return "doc-start";
+        case "...":
+          return "doc-end";
+        case "":
+        case "\n":
+        case "\r\n":
+          return "newline";
+        case "-":
+          return "seq-item-ind";
+        case "?":
+          return "explicit-key-ind";
+        case ":":
+          return "map-value-ind";
+        case "{":
+          return "flow-map-start";
+        case "}":
+          return "flow-map-end";
+        case "[":
+          return "flow-seq-start";
+        case "]":
+          return "flow-seq-end";
+        case ",":
+          return "comma";
+      }
+      switch (source[0]) {
+        case " ":
+        case "	":
+          return "space";
+        case "#":
+          return "comment";
+        case "%":
+          return "directive-line";
+        case "*":
+          return "alias";
+        case "&":
+          return "anchor";
+        case "!":
+          return "tag";
+        case "'":
+          return "single-quoted-scalar";
+        case '"':
+          return "double-quoted-scalar";
+        case "|":
+        case ">":
+          return "block-scalar-header";
+      }
+      return null;
+    }
+    exports.createScalarToken = cstScalar.createScalarToken;
+    exports.resolveAsScalar = cstScalar.resolveAsScalar;
+    exports.setScalarValue = cstScalar.setScalarValue;
+    exports.stringify = cstStringify.stringify;
+    exports.visit = cstVisit.visit;
+    exports.BOM = BOM;
+    exports.DOCUMENT = DOCUMENT;
+    exports.FLOW_END = FLOW_END;
+    exports.SCALAR = SCALAR;
+    exports.isCollection = isCollection;
+    exports.isScalar = isScalar;
+    exports.prettyToken = prettyToken;
+    exports.tokenType = tokenType;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/parse/lexer.js
+var require_lexer = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/parse/lexer.js"(exports) {
+    "use strict";
+    var cst = require_cst();
+    function isEmpty(ch) {
+      switch (ch) {
+        case void 0:
+        case " ":
+        case "\n":
+        case "\r":
+        case "	":
+          return true;
+        default:
+          return false;
+      }
+    }
+    var hexDigits = new Set("0123456789ABCDEFabcdef");
+    var tagChars = new Set("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-#;/?:@&=+$_.!~*'()");
+    var flowIndicatorChars = new Set(",[]{}");
+    var invalidAnchorChars = new Set(" ,[]{}\n\r	");
+    var isNotAnchorChar = (ch) => !ch || invalidAnchorChars.has(ch);
+    var Lexer = class {
+      constructor() {
+        this.atEnd = false;
+        this.blockScalarIndent = -1;
+        this.blockScalarKeep = false;
+        this.buffer = "";
+        this.flowKey = false;
+        this.flowLevel = 0;
+        this.indentNext = 0;
+        this.indentValue = 0;
+        this.lineEndPos = null;
+        this.next = null;
+        this.pos = 0;
+      }
+      /**
+       * Generate YAML tokens from the `source` string. If `incomplete`,
+       * a part of the last line may be left as a buffer for the next call.
+       *
+       * @returns A generator of lexical tokens
+       */
+      *lex(source, incomplete = false) {
+        if (source) {
+          if (typeof source !== "string")
+            throw TypeError("source is not a string");
+          this.buffer = this.buffer ? this.buffer + source : source;
+          this.lineEndPos = null;
+        }
+        this.atEnd = !incomplete;
+        let next = this.next ?? "stream";
+        while (next && (incomplete || this.hasChars(1)))
+          next = yield* this.parseNext(next);
+      }
+      atLineEnd() {
+        let i = this.pos;
+        let ch = this.buffer[i];
+        while (ch === " " || ch === "	")
+          ch = this.buffer[++i];
+        if (!ch || ch === "#" || ch === "\n")
+          return true;
+        if (ch === "\r")
+          return this.buffer[i + 1] === "\n";
+        return false;
+      }
+      charAt(n) {
+        return this.buffer[this.pos + n];
+      }
+      continueScalar(offset) {
+        let ch = this.buffer[offset];
+        if (this.indentNext > 0) {
+          let indent = 0;
+          while (ch === " ")
+            ch = this.buffer[++indent + offset];
+          if (ch === "\r") {
+            const next = this.buffer[indent + offset + 1];
+            if (next === "\n" || !next && !this.atEnd)
+              return offset + indent + 1;
+          }
+          return ch === "\n" || indent >= this.indentNext || !ch && !this.atEnd ? offset + indent : -1;
+        }
+        if (ch === "-" || ch === ".") {
+          const dt = this.buffer.substr(offset, 3);
+          if ((dt === "---" || dt === "...") && isEmpty(this.buffer[offset + 3]))
+            return -1;
+        }
+        return offset;
+      }
+      getLine() {
+        let end = this.lineEndPos;
+        if (typeof end !== "number" || end !== -1 && end < this.pos) {
+          end = this.buffer.indexOf("\n", this.pos);
+          this.lineEndPos = end;
+        }
+        if (end === -1)
+          return this.atEnd ? this.buffer.substring(this.pos) : null;
+        if (this.buffer[end - 1] === "\r")
+          end -= 1;
+        return this.buffer.substring(this.pos, end);
+      }
+      hasChars(n) {
+        return this.pos + n <= this.buffer.length;
+      }
+      setNext(state) {
+        this.buffer = this.buffer.substring(this.pos);
+        this.pos = 0;
+        this.lineEndPos = null;
+        this.next = state;
+        return null;
+      }
+      peek(n) {
+        return this.buffer.substr(this.pos, n);
+      }
+      *parseNext(next) {
+        switch (next) {
+          case "stream":
+            return yield* this.parseStream();
+          case "line-start":
+            return yield* this.parseLineStart();
+          case "block-start":
+            return yield* this.parseBlockStart();
+          case "doc":
+            return yield* this.parseDocument();
+          case "flow":
+            return yield* this.parseFlowCollection();
+          case "quoted-scalar":
+            return yield* this.parseQuotedScalar();
+          case "block-scalar":
+            return yield* this.parseBlockScalar();
+          case "plain-scalar":
+            return yield* this.parsePlainScalar();
+        }
+      }
+      *parseStream() {
+        let line = this.getLine();
+        if (line === null)
+          return this.setNext("stream");
+        if (line[0] === cst.BOM) {
+          yield* this.pushCount(1);
+          line = line.substring(1);
+        }
+        if (line[0] === "%") {
+          let dirEnd = line.length;
+          let cs = line.indexOf("#");
+          while (cs !== -1) {
+            const ch = line[cs - 1];
+            if (ch === " " || ch === "	") {
+              dirEnd = cs - 1;
+              break;
+            } else {
+              cs = line.indexOf("#", cs + 1);
+            }
+          }
+          while (true) {
+            const ch = line[dirEnd - 1];
+            if (ch === " " || ch === "	")
+              dirEnd -= 1;
+            else
+              break;
+          }
+          const n = (yield* this.pushCount(dirEnd)) + (yield* this.pushSpaces(true));
+          yield* this.pushCount(line.length - n);
+          this.pushNewline();
+          return "stream";
+        }
+        if (this.atLineEnd()) {
+          const sp = yield* this.pushSpaces(true);
+          yield* this.pushCount(line.length - sp);
+          yield* this.pushNewline();
+          return "stream";
+        }
+        yield cst.DOCUMENT;
+        return yield* this.parseLineStart();
+      }
+      *parseLineStart() {
+        const ch = this.charAt(0);
+        if (!ch && !this.atEnd)
+          return this.setNext("line-start");
+        if (ch === "-" || ch === ".") {
+          if (!this.atEnd && !this.hasChars(4))
+            return this.setNext("line-start");
+          const s = this.peek(3);
+          if ((s === "---" || s === "...") && isEmpty(this.charAt(3))) {
+            yield* this.pushCount(3);
+            this.indentValue = 0;
+            this.indentNext = 0;
+            return s === "---" ? "doc" : "stream";
+          }
+        }
+        this.indentValue = yield* this.pushSpaces(false);
+        if (this.indentNext > this.indentValue && !isEmpty(this.charAt(1)))
+          this.indentNext = this.indentValue;
+        return yield* this.parseBlockStart();
+      }
+      *parseBlockStart() {
+        const [ch0, ch1] = this.peek(2);
+        if (!ch1 && !this.atEnd)
+          return this.setNext("block-start");
+        if ((ch0 === "-" || ch0 === "?" || ch0 === ":") && isEmpty(ch1)) {
+          const n = (yield* this.pushCount(1)) + (yield* this.pushSpaces(true));
+          this.indentNext = this.indentValue + 1;
+          this.indentValue += n;
+          return "block-start";
+        }
+        return "doc";
+      }
+      *parseDocument() {
+        yield* this.pushSpaces(true);
+        const line = this.getLine();
+        if (line === null)
+          return this.setNext("doc");
+        let n = yield* this.pushIndicators();
+        switch (line[n]) {
+          case "#":
+            yield* this.pushCount(line.length - n);
+          // fallthrough
+          case void 0:
+            yield* this.pushNewline();
+            return yield* this.parseLineStart();
+          case "{":
+          case "[":
+            yield* this.pushCount(1);
+            this.flowKey = false;
+            this.flowLevel = 1;
+            return "flow";
+          case "}":
+          case "]":
+            yield* this.pushCount(1);
+            return "doc";
+          case "*":
+            yield* this.pushUntil(isNotAnchorChar);
+            return "doc";
+          case '"':
+          case "'":
+            return yield* this.parseQuotedScalar();
+          case "|":
+          case ">":
+            n += yield* this.parseBlockScalarHeader();
+            n += yield* this.pushSpaces(true);
+            yield* this.pushCount(line.length - n);
+            yield* this.pushNewline();
+            return yield* this.parseBlockScalar();
+          default:
+            return yield* this.parsePlainScalar();
+        }
+      }
+      *parseFlowCollection() {
+        let nl, sp;
+        let indent = -1;
+        do {
+          nl = yield* this.pushNewline();
+          if (nl > 0) {
+            sp = yield* this.pushSpaces(false);
+            this.indentValue = indent = sp;
+          } else {
+            sp = 0;
+          }
+          sp += yield* this.pushSpaces(true);
+        } while (nl + sp > 0);
+        const line = this.getLine();
+        if (line === null)
+          return this.setNext("flow");
+        if (indent !== -1 && indent < this.indentNext && line[0] !== "#" || indent === 0 && (line.startsWith("---") || line.startsWith("...")) && isEmpty(line[3])) {
+          const atFlowEndMarker = indent === this.indentNext - 1 && this.flowLevel === 1 && (line[0] === "]" || line[0] === "}");
+          if (!atFlowEndMarker) {
+            this.flowLevel = 0;
+            yield cst.FLOW_END;
+            return yield* this.parseLineStart();
+          }
+        }
+        let n = 0;
+        while (line[n] === ",") {
+          n += yield* this.pushCount(1);
+          n += yield* this.pushSpaces(true);
+          this.flowKey = false;
+        }
+        n += yield* this.pushIndicators();
+        switch (line[n]) {
+          case void 0:
+            return "flow";
+          case "#":
+            yield* this.pushCount(line.length - n);
+            return "flow";
+          case "{":
+          case "[":
+            yield* this.pushCount(1);
+            this.flowKey = false;
+            this.flowLevel += 1;
+            return "flow";
+          case "}":
+          case "]":
+            yield* this.pushCount(1);
+            this.flowKey = true;
+            this.flowLevel -= 1;
+            return this.flowLevel ? "flow" : "doc";
+          case "*":
+            yield* this.pushUntil(isNotAnchorChar);
+            return "flow";
+          case '"':
+          case "'":
+            this.flowKey = true;
+            return yield* this.parseQuotedScalar();
+          case ":": {
+            const next = this.charAt(1);
+            if (this.flowKey || isEmpty(next) || next === ",") {
+              this.flowKey = false;
+              yield* this.pushCount(1);
+              yield* this.pushSpaces(true);
+              return "flow";
+            }
+          }
+          // fallthrough
+          default:
+            this.flowKey = false;
+            return yield* this.parsePlainScalar();
+        }
+      }
+      *parseQuotedScalar() {
+        const quote = this.charAt(0);
+        let end = this.buffer.indexOf(quote, this.pos + 1);
+        if (quote === "'") {
+          while (end !== -1 && this.buffer[end + 1] === "'")
+            end = this.buffer.indexOf("'", end + 2);
+        } else {
+          while (end !== -1) {
+            let n = 0;
+            while (this.buffer[end - 1 - n] === "\\")
+              n += 1;
+            if (n % 2 === 0)
+              break;
+            end = this.buffer.indexOf('"', end + 1);
+          }
+        }
+        const qb = this.buffer.substring(0, end);
+        let nl = qb.indexOf("\n", this.pos);
+        if (nl !== -1) {
+          while (nl !== -1) {
+            const cs = this.continueScalar(nl + 1);
+            if (cs === -1)
+              break;
+            nl = qb.indexOf("\n", cs);
+          }
+          if (nl !== -1) {
+            end = nl - (qb[nl - 1] === "\r" ? 2 : 1);
+          }
+        }
+        if (end === -1) {
+          if (!this.atEnd)
+            return this.setNext("quoted-scalar");
+          end = this.buffer.length;
+        }
+        yield* this.pushToIndex(end + 1, false);
+        return this.flowLevel ? "flow" : "doc";
+      }
+      *parseBlockScalarHeader() {
+        this.blockScalarIndent = -1;
+        this.blockScalarKeep = false;
+        let i = this.pos;
+        while (true) {
+          const ch = this.buffer[++i];
+          if (ch === "+")
+            this.blockScalarKeep = true;
+          else if (ch > "0" && ch <= "9")
+            this.blockScalarIndent = Number(ch) - 1;
+          else if (ch !== "-")
+            break;
+        }
+        return yield* this.pushUntil((ch) => isEmpty(ch) || ch === "#");
+      }
+      *parseBlockScalar() {
+        let nl = this.pos - 1;
+        let indent = 0;
+        let ch;
+        loop: for (let i2 = this.pos; ch = this.buffer[i2]; ++i2) {
+          switch (ch) {
+            case " ":
+              indent += 1;
+              break;
+            case "\n":
+              nl = i2;
+              indent = 0;
+              break;
+            case "\r": {
+              const next = this.buffer[i2 + 1];
+              if (!next && !this.atEnd)
+                return this.setNext("block-scalar");
+              if (next === "\n")
+                break;
+            }
+            // fallthrough
+            default:
+              break loop;
+          }
+        }
+        if (!ch && !this.atEnd)
+          return this.setNext("block-scalar");
+        if (indent >= this.indentNext) {
+          if (this.blockScalarIndent === -1)
+            this.indentNext = indent;
+          else {
+            this.indentNext = this.blockScalarIndent + (this.indentNext === 0 ? 1 : this.indentNext);
+          }
+          do {
+            const cs = this.continueScalar(nl + 1);
+            if (cs === -1)
+              break;
+            nl = this.buffer.indexOf("\n", cs);
+          } while (nl !== -1);
+          if (nl === -1) {
+            if (!this.atEnd)
+              return this.setNext("block-scalar");
+            nl = this.buffer.length;
+          }
+        }
+        let i = nl + 1;
+        ch = this.buffer[i];
+        while (ch === " ")
+          ch = this.buffer[++i];
+        if (ch === "	") {
+          while (ch === "	" || ch === " " || ch === "\r" || ch === "\n")
+            ch = this.buffer[++i];
+          nl = i - 1;
+        } else if (!this.blockScalarKeep) {
+          do {
+            let i2 = nl - 1;
+            let ch2 = this.buffer[i2];
+            if (ch2 === "\r")
+              ch2 = this.buffer[--i2];
+            const lastChar = i2;
+            while (ch2 === " ")
+              ch2 = this.buffer[--i2];
+            if (ch2 === "\n" && i2 >= this.pos && i2 + 1 + indent > lastChar)
+              nl = i2;
+            else
+              break;
+          } while (true);
+        }
+        yield cst.SCALAR;
+        yield* this.pushToIndex(nl + 1, true);
+        return yield* this.parseLineStart();
+      }
+      *parsePlainScalar() {
+        const inFlow = this.flowLevel > 0;
+        let end = this.pos - 1;
+        let i = this.pos - 1;
+        let ch;
+        while (ch = this.buffer[++i]) {
+          if (ch === ":") {
+            const next = this.buffer[i + 1];
+            if (isEmpty(next) || inFlow && flowIndicatorChars.has(next))
+              break;
+            end = i;
+          } else if (isEmpty(ch)) {
+            let next = this.buffer[i + 1];
+            if (ch === "\r") {
+              if (next === "\n") {
+                i += 1;
+                ch = "\n";
+                next = this.buffer[i + 1];
+              } else
+                end = i;
+            }
+            if (next === "#" || inFlow && flowIndicatorChars.has(next))
+              break;
+            if (ch === "\n") {
+              const cs = this.continueScalar(i + 1);
+              if (cs === -1)
+                break;
+              i = Math.max(i, cs - 2);
+            }
+          } else {
+            if (inFlow && flowIndicatorChars.has(ch))
+              break;
+            end = i;
+          }
+        }
+        if (!ch && !this.atEnd)
+          return this.setNext("plain-scalar");
+        yield cst.SCALAR;
+        yield* this.pushToIndex(end + 1, true);
+        return inFlow ? "flow" : "doc";
+      }
+      *pushCount(n) {
+        if (n > 0) {
+          yield this.buffer.substr(this.pos, n);
+          this.pos += n;
+          return n;
+        }
+        return 0;
+      }
+      *pushToIndex(i, allowEmpty) {
+        const s = this.buffer.slice(this.pos, i);
+        if (s) {
+          yield s;
+          this.pos += s.length;
+          return s.length;
+        } else if (allowEmpty)
+          yield "";
+        return 0;
+      }
+      *pushIndicators() {
+        let n = 0;
+        loop: while (true) {
+          switch (this.charAt(0)) {
+            case "!":
+              n += yield* this.pushTag();
+              n += yield* this.pushSpaces(true);
+              continue loop;
+            case "&":
+              n += yield* this.pushUntil(isNotAnchorChar);
+              n += yield* this.pushSpaces(true);
+              continue loop;
+            case "-":
+            // this is an error
+            case "?":
+            // this is an error outside flow collections
+            case ":": {
+              const inFlow = this.flowLevel > 0;
+              const ch1 = this.charAt(1);
+              if (isEmpty(ch1) || inFlow && flowIndicatorChars.has(ch1)) {
+                if (!inFlow)
+                  this.indentNext = this.indentValue + 1;
+                else if (this.flowKey)
+                  this.flowKey = false;
+                n += yield* this.pushCount(1);
+                n += yield* this.pushSpaces(true);
+                continue loop;
+              }
+            }
+          }
+          break loop;
+        }
+        return n;
+      }
+      *pushTag() {
+        if (this.charAt(1) === "<") {
+          let i = this.pos + 2;
+          let ch = this.buffer[i];
+          while (!isEmpty(ch) && ch !== ">")
+            ch = this.buffer[++i];
+          return yield* this.pushToIndex(ch === ">" ? i + 1 : i, false);
+        } else {
+          let i = this.pos + 1;
+          let ch = this.buffer[i];
+          while (ch) {
+            if (tagChars.has(ch))
+              ch = this.buffer[++i];
+            else if (ch === "%" && hexDigits.has(this.buffer[i + 1]) && hexDigits.has(this.buffer[i + 2])) {
+              ch = this.buffer[i += 3];
+            } else
+              break;
+          }
+          return yield* this.pushToIndex(i, false);
+        }
+      }
+      *pushNewline() {
+        const ch = this.buffer[this.pos];
+        if (ch === "\n")
+          return yield* this.pushCount(1);
+        else if (ch === "\r" && this.charAt(1) === "\n")
+          return yield* this.pushCount(2);
+        else
+          return 0;
+      }
+      *pushSpaces(allowTabs) {
+        let i = this.pos - 1;
+        let ch;
+        do {
+          ch = this.buffer[++i];
+        } while (ch === " " || allowTabs && ch === "	");
+        const n = i - this.pos;
+        if (n > 0) {
+          yield this.buffer.substr(this.pos, n);
+          this.pos = i;
+        }
+        return n;
+      }
+      *pushUntil(test) {
+        let i = this.pos;
+        let ch = this.buffer[i];
+        while (!test(ch))
+          ch = this.buffer[++i];
+        return yield* this.pushToIndex(i, false);
+      }
+    };
+    exports.Lexer = Lexer;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/parse/line-counter.js
+var require_line_counter = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/parse/line-counter.js"(exports) {
+    "use strict";
+    var LineCounter = class {
+      constructor() {
+        this.lineStarts = [];
+        this.addNewLine = (offset) => this.lineStarts.push(offset);
+        this.linePos = (offset) => {
+          let low = 0;
+          let high = this.lineStarts.length;
+          while (low < high) {
+            const mid = low + high >> 1;
+            if (this.lineStarts[mid] < offset)
+              low = mid + 1;
+            else
+              high = mid;
+          }
+          if (this.lineStarts[low] === offset)
+            return { line: low + 1, col: 1 };
+          if (low === 0)
+            return { line: 0, col: offset };
+          const start = this.lineStarts[low - 1];
+          return { line: low, col: offset - start + 1 };
+        };
+      }
+    };
+    exports.LineCounter = LineCounter;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/parse/parser.js
+var require_parser = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/parse/parser.js"(exports) {
+    "use strict";
+    var node_process = __require("process");
+    var cst = require_cst();
+    var lexer = require_lexer();
+    function includesToken(list, type) {
+      for (let i = 0; i < list.length; ++i)
+        if (list[i].type === type)
+          return true;
+      return false;
+    }
+    function findNonEmptyIndex(list) {
+      for (let i = 0; i < list.length; ++i) {
+        switch (list[i].type) {
+          case "space":
+          case "comment":
+          case "newline":
+            break;
+          default:
+            return i;
+        }
+      }
+      return -1;
+    }
+    function isFlowToken(token) {
+      switch (token?.type) {
+        case "alias":
+        case "scalar":
+        case "single-quoted-scalar":
+        case "double-quoted-scalar":
+        case "flow-collection":
+          return true;
+        default:
+          return false;
+      }
+    }
+    function getPrevProps(parent) {
+      switch (parent.type) {
+        case "document":
+          return parent.start;
+        case "block-map": {
+          const it = parent.items[parent.items.length - 1];
+          return it.sep ?? it.start;
+        }
+        case "block-seq":
+          return parent.items[parent.items.length - 1].start;
+        /* istanbul ignore next should not happen */
+        default:
+          return [];
+      }
+    }
+    function getFirstKeyStartProps(prev) {
+      if (prev.length === 0)
+        return [];
+      let i = prev.length;
+      loop: while (--i >= 0) {
+        switch (prev[i].type) {
+          case "doc-start":
+          case "explicit-key-ind":
+          case "map-value-ind":
+          case "seq-item-ind":
+          case "newline":
+            break loop;
+        }
+      }
+      while (prev[++i]?.type === "space") {
+      }
+      return prev.splice(i, prev.length);
+    }
+    function arrayPushArray(target, source) {
+      if (source.length < 1e5)
+        Array.prototype.push.apply(target, source);
+      else
+        for (let i = 0; i < source.length; ++i)
+          target.push(source[i]);
+    }
+    function fixFlowSeqItems(fc) {
+      if (fc.start.type === "flow-seq-start") {
+        for (const it of fc.items) {
+          if (it.sep && !it.value && !includesToken(it.start, "explicit-key-ind") && !includesToken(it.sep, "map-value-ind")) {
+            if (it.key)
+              it.value = it.key;
+            delete it.key;
+            if (isFlowToken(it.value)) {
+              if (it.value.end)
+                arrayPushArray(it.value.end, it.sep);
+              else
+                it.value.end = it.sep;
+            } else
+              arrayPushArray(it.start, it.sep);
+            delete it.sep;
+          }
+        }
+      }
+    }
+    var Parser = class {
+      /**
+       * @param onNewLine - If defined, called separately with the start position of
+       *   each new line (in `parse()`, including the start of input).
+       */
+      constructor(onNewLine) {
+        this.atNewLine = true;
+        this.atScalar = false;
+        this.indent = 0;
+        this.offset = 0;
+        this.onKeyLine = false;
+        this.stack = [];
+        this.source = "";
+        this.type = "";
+        this.lexer = new lexer.Lexer();
+        this.onNewLine = onNewLine;
+      }
+      /**
+       * Parse `source` as a YAML stream.
+       * If `incomplete`, a part of the last line may be left as a buffer for the next call.
+       *
+       * Errors are not thrown, but yielded as `{ type: 'error', message }` tokens.
+       *
+       * @returns A generator of tokens representing each directive, document, and other structure.
+       */
+      *parse(source, incomplete = false) {
+        if (this.onNewLine && this.offset === 0)
+          this.onNewLine(0);
+        for (const lexeme of this.lexer.lex(source, incomplete))
+          yield* this.next(lexeme);
+        if (!incomplete)
+          yield* this.end();
+      }
+      /**
+       * Advance the parser by the `source` of one lexical token.
+       */
+      *next(source) {
+        this.source = source;
+        if (node_process.env.LOG_TOKENS)
+          console.log("|", cst.prettyToken(source));
+        if (this.atScalar) {
+          this.atScalar = false;
+          yield* this.step();
+          this.offset += source.length;
+          return;
+        }
+        const type = cst.tokenType(source);
+        if (!type) {
+          const message = `Not a YAML token: ${source}`;
+          yield* this.pop({ type: "error", offset: this.offset, message, source });
+          this.offset += source.length;
+        } else if (type === "scalar") {
+          this.atNewLine = false;
+          this.atScalar = true;
+          this.type = "scalar";
+        } else {
+          this.type = type;
+          yield* this.step();
+          switch (type) {
+            case "newline":
+              this.atNewLine = true;
+              this.indent = 0;
+              if (this.onNewLine)
+                this.onNewLine(this.offset + source.length);
+              break;
+            case "space":
+              if (this.atNewLine && source[0] === " ")
+                this.indent += source.length;
+              break;
+            case "explicit-key-ind":
+            case "map-value-ind":
+            case "seq-item-ind":
+              if (this.atNewLine)
+                this.indent += source.length;
+              break;
+            case "doc-mode":
+            case "flow-error-end":
+              return;
+            default:
+              this.atNewLine = false;
+          }
+          this.offset += source.length;
+        }
+      }
+      /** Call at end of input to push out any remaining constructions */
+      *end() {
+        while (this.stack.length > 0)
+          yield* this.pop();
+      }
+      get sourceToken() {
+        const st = {
+          type: this.type,
+          offset: this.offset,
+          indent: this.indent,
+          source: this.source
+        };
+        return st;
+      }
+      *step() {
+        const top = this.peek(1);
+        if (this.type === "doc-end" && top?.type !== "doc-end") {
+          while (this.stack.length > 0)
+            yield* this.pop();
+          this.stack.push({
+            type: "doc-end",
+            offset: this.offset,
+            source: this.source
+          });
+          return;
+        }
+        if (!top)
+          return yield* this.stream();
+        switch (top.type) {
+          case "document":
+            return yield* this.document(top);
+          case "alias":
+          case "scalar":
+          case "single-quoted-scalar":
+          case "double-quoted-scalar":
+            return yield* this.scalar(top);
+          case "block-scalar":
+            return yield* this.blockScalar(top);
+          case "block-map":
+            return yield* this.blockMap(top);
+          case "block-seq":
+            return yield* this.blockSequence(top);
+          case "flow-collection":
+            return yield* this.flowCollection(top);
+          case "doc-end":
+            return yield* this.documentEnd(top);
+        }
+        yield* this.pop();
+      }
+      peek(n) {
+        return this.stack[this.stack.length - n];
+      }
+      *pop(error) {
+        const token = error ?? this.stack.pop();
+        if (!token) {
+          const message = "Tried to pop an empty stack";
+          yield { type: "error", offset: this.offset, source: "", message };
+        } else if (this.stack.length === 0) {
+          yield token;
+        } else {
+          const top = this.peek(1);
+          if (token.type === "block-scalar") {
+            token.indent = "indent" in top ? top.indent : 0;
+          } else if (token.type === "flow-collection" && top.type === "document") {
+            token.indent = 0;
+          }
+          if (token.type === "flow-collection")
+            fixFlowSeqItems(token);
+          switch (top.type) {
+            case "document":
+              top.value = token;
+              break;
+            case "block-scalar":
+              top.props.push(token);
+              break;
+            case "block-map": {
+              const it = top.items[top.items.length - 1];
+              if (it.value) {
+                top.items.push({ start: [], key: token, sep: [] });
+                this.onKeyLine = true;
+                return;
+              } else if (it.sep) {
+                it.value = token;
+              } else {
+                Object.assign(it, { key: token, sep: [] });
+                this.onKeyLine = !it.explicitKey;
+                return;
+              }
+              break;
+            }
+            case "block-seq": {
+              const it = top.items[top.items.length - 1];
+              if (it.value)
+                top.items.push({ start: [], value: token });
+              else
+                it.value = token;
+              break;
+            }
+            case "flow-collection": {
+              const it = top.items[top.items.length - 1];
+              if (!it || it.value)
+                top.items.push({ start: [], key: token, sep: [] });
+              else if (it.sep)
+                it.value = token;
+              else
+                Object.assign(it, { key: token, sep: [] });
+              return;
+            }
+            /* istanbul ignore next should not happen */
+            default:
+              yield* this.pop();
+              yield* this.pop(token);
+          }
+          if ((top.type === "document" || top.type === "block-map" || top.type === "block-seq") && (token.type === "block-map" || token.type === "block-seq")) {
+            const last = token.items[token.items.length - 1];
+            if (last && !last.sep && !last.value && last.start.length > 0 && findNonEmptyIndex(last.start) === -1 && (token.indent === 0 || last.start.every((st) => st.type !== "comment" || st.indent < token.indent))) {
+              if (top.type === "document")
+                top.end = last.start;
+              else
+                top.items.push({ start: last.start });
+              token.items.splice(-1, 1);
+            }
+          }
+        }
+      }
+      *stream() {
+        switch (this.type) {
+          case "directive-line":
+            yield { type: "directive", offset: this.offset, source: this.source };
+            return;
+          case "byte-order-mark":
+          case "space":
+          case "comment":
+          case "newline":
+            yield this.sourceToken;
+            return;
+          case "doc-mode":
+          case "doc-start": {
+            const doc = {
+              type: "document",
+              offset: this.offset,
+              start: []
+            };
+            if (this.type === "doc-start")
+              doc.start.push(this.sourceToken);
+            this.stack.push(doc);
+            return;
+          }
+        }
+        yield {
+          type: "error",
+          offset: this.offset,
+          message: `Unexpected ${this.type} token in YAML stream`,
+          source: this.source
+        };
+      }
+      *document(doc) {
+        if (doc.value)
+          return yield* this.lineEnd(doc);
+        switch (this.type) {
+          case "doc-start": {
+            if (findNonEmptyIndex(doc.start) !== -1) {
+              yield* this.pop();
+              yield* this.step();
+            } else
+              doc.start.push(this.sourceToken);
+            return;
+          }
+          case "anchor":
+          case "tag":
+          case "space":
+          case "comment":
+          case "newline":
+            doc.start.push(this.sourceToken);
+            return;
+        }
+        const bv = this.startBlockValue(doc);
+        if (bv)
+          this.stack.push(bv);
+        else {
+          yield {
+            type: "error",
+            offset: this.offset,
+            message: `Unexpected ${this.type} token in YAML document`,
+            source: this.source
+          };
+        }
+      }
+      *scalar(scalar) {
+        if (this.type === "map-value-ind") {
+          const prev = getPrevProps(this.peek(2));
+          const start = getFirstKeyStartProps(prev);
+          let sep;
+          if (scalar.end) {
+            sep = scalar.end;
+            sep.push(this.sourceToken);
+            delete scalar.end;
+          } else
+            sep = [this.sourceToken];
+          const map = {
+            type: "block-map",
+            offset: scalar.offset,
+            indent: scalar.indent,
+            items: [{ start, key: scalar, sep }]
+          };
+          this.onKeyLine = true;
+          this.stack[this.stack.length - 1] = map;
+        } else
+          yield* this.lineEnd(scalar);
+      }
+      *blockScalar(scalar) {
+        switch (this.type) {
+          case "space":
+          case "comment":
+          case "newline":
+            scalar.props.push(this.sourceToken);
+            return;
+          case "scalar":
+            scalar.source = this.source;
+            this.atNewLine = true;
+            this.indent = 0;
+            if (this.onNewLine) {
+              let nl = this.source.indexOf("\n") + 1;
+              while (nl !== 0) {
+                this.onNewLine(this.offset + nl);
+                nl = this.source.indexOf("\n", nl) + 1;
+              }
+            }
+            yield* this.pop();
+            break;
+          /* istanbul ignore next should not happen */
+          default:
+            yield* this.pop();
+            yield* this.step();
+        }
+      }
+      *blockMap(map) {
+        const it = map.items[map.items.length - 1];
+        switch (this.type) {
+          case "newline":
+            this.onKeyLine = false;
+            if (it.value) {
+              const end = "end" in it.value ? it.value.end : void 0;
+              const last = Array.isArray(end) ? end[end.length - 1] : void 0;
+              if (last?.type === "comment")
+                end?.push(this.sourceToken);
+              else
+                map.items.push({ start: [this.sourceToken] });
+            } else if (it.sep) {
+              it.sep.push(this.sourceToken);
+            } else {
+              it.start.push(this.sourceToken);
+            }
+            return;
+          case "space":
+          case "comment":
+            if (it.value) {
+              map.items.push({ start: [this.sourceToken] });
+            } else if (it.sep) {
+              it.sep.push(this.sourceToken);
+            } else {
+              if (this.atIndentedComment(it.start, map.indent)) {
+                const prev = map.items[map.items.length - 2];
+                const end = prev?.value?.end;
+                if (Array.isArray(end)) {
+                  arrayPushArray(end, it.start);
+                  end.push(this.sourceToken);
+                  map.items.pop();
+                  return;
+                }
+              }
+              it.start.push(this.sourceToken);
+            }
+            return;
+        }
+        if (this.indent >= map.indent) {
+          const atMapIndent = !this.onKeyLine && this.indent === map.indent;
+          const atNextItem = atMapIndent && (it.sep || it.explicitKey) && this.type !== "seq-item-ind";
+          let start = [];
+          if (atNextItem && it.sep && !it.value) {
+            const nl = [];
+            for (let i = 0; i < it.sep.length; ++i) {
+              const st = it.sep[i];
+              switch (st.type) {
+                case "newline":
+                  nl.push(i);
+                  break;
+                case "space":
+                  break;
+                case "comment":
+                  if (st.indent > map.indent)
+                    nl.length = 0;
+                  break;
+                default:
+                  nl.length = 0;
+              }
+            }
+            if (nl.length >= 2)
+              start = it.sep.splice(nl[1]);
+          }
+          switch (this.type) {
+            case "anchor":
+            case "tag":
+              if (atNextItem || it.value) {
+                start.push(this.sourceToken);
+                map.items.push({ start });
+                this.onKeyLine = true;
+              } else if (it.sep) {
+                it.sep.push(this.sourceToken);
+              } else {
+                it.start.push(this.sourceToken);
+              }
+              return;
+            case "explicit-key-ind":
+              if (!it.sep && !it.explicitKey) {
+                it.start.push(this.sourceToken);
+                it.explicitKey = true;
+              } else if (atNextItem || it.value) {
+                start.push(this.sourceToken);
+                map.items.push({ start, explicitKey: true });
+              } else {
+                this.stack.push({
+                  type: "block-map",
+                  offset: this.offset,
+                  indent: this.indent,
+                  items: [{ start: [this.sourceToken], explicitKey: true }]
+                });
+              }
+              this.onKeyLine = true;
+              return;
+            case "map-value-ind":
+              if (it.explicitKey) {
+                if (!it.sep) {
+                  if (includesToken(it.start, "newline")) {
+                    Object.assign(it, { key: null, sep: [this.sourceToken] });
+                  } else {
+                    const start2 = getFirstKeyStartProps(it.start);
+                    this.stack.push({
+                      type: "block-map",
+                      offset: this.offset,
+                      indent: this.indent,
+                      items: [{ start: start2, key: null, sep: [this.sourceToken] }]
+                    });
+                  }
+                } else if (it.value) {
+                  map.items.push({ start: [], key: null, sep: [this.sourceToken] });
+                } else if (includesToken(it.sep, "map-value-ind")) {
+                  this.stack.push({
+                    type: "block-map",
+                    offset: this.offset,
+                    indent: this.indent,
+                    items: [{ start, key: null, sep: [this.sourceToken] }]
+                  });
+                } else if (isFlowToken(it.key) && !includesToken(it.sep, "newline")) {
+                  const start2 = getFirstKeyStartProps(it.start);
+                  const key = it.key;
+                  const sep = it.sep;
+                  sep.push(this.sourceToken);
+                  delete it.key;
+                  delete it.sep;
+                  this.stack.push({
+                    type: "block-map",
+                    offset: this.offset,
+                    indent: this.indent,
+                    items: [{ start: start2, key, sep }]
+                  });
+                } else if (start.length > 0) {
+                  it.sep = it.sep.concat(start, this.sourceToken);
+                } else {
+                  it.sep.push(this.sourceToken);
+                }
+              } else {
+                if (!it.sep) {
+                  Object.assign(it, { key: null, sep: [this.sourceToken] });
+                } else if (it.value || atNextItem) {
+                  map.items.push({ start, key: null, sep: [this.sourceToken] });
+                } else if (includesToken(it.sep, "map-value-ind")) {
+                  this.stack.push({
+                    type: "block-map",
+                    offset: this.offset,
+                    indent: this.indent,
+                    items: [{ start: [], key: null, sep: [this.sourceToken] }]
+                  });
+                } else {
+                  it.sep.push(this.sourceToken);
+                }
+              }
+              this.onKeyLine = true;
+              return;
+            case "alias":
+            case "scalar":
+            case "single-quoted-scalar":
+            case "double-quoted-scalar": {
+              const fs = this.flowScalar(this.type);
+              if (atNextItem || it.value) {
+                map.items.push({ start, key: fs, sep: [] });
+                this.onKeyLine = true;
+              } else if (it.sep) {
+                this.stack.push(fs);
+              } else {
+                Object.assign(it, { key: fs, sep: [] });
+                this.onKeyLine = true;
+              }
+              return;
+            }
+            default: {
+              const bv = this.startBlockValue(map);
+              if (bv) {
+                if (bv.type === "block-seq") {
+                  if (!it.explicitKey && it.sep && !includesToken(it.sep, "newline")) {
+                    yield* this.pop({
+                      type: "error",
+                      offset: this.offset,
+                      message: "Unexpected block-seq-ind on same line with key",
+                      source: this.source
+                    });
+                    return;
+                  }
+                } else if (atMapIndent) {
+                  map.items.push({ start });
+                }
+                this.stack.push(bv);
+                return;
+              }
+            }
+          }
+        }
+        yield* this.pop();
+        yield* this.step();
+      }
+      *blockSequence(seq) {
+        const it = seq.items[seq.items.length - 1];
+        switch (this.type) {
+          case "newline":
+            if (it.value) {
+              const end = "end" in it.value ? it.value.end : void 0;
+              const last = Array.isArray(end) ? end[end.length - 1] : void 0;
+              if (last?.type === "comment")
+                end?.push(this.sourceToken);
+              else
+                seq.items.push({ start: [this.sourceToken] });
+            } else
+              it.start.push(this.sourceToken);
+            return;
+          case "space":
+          case "comment":
+            if (it.value)
+              seq.items.push({ start: [this.sourceToken] });
+            else {
+              if (this.atIndentedComment(it.start, seq.indent)) {
+                const prev = seq.items[seq.items.length - 2];
+                const end = prev?.value?.end;
+                if (Array.isArray(end)) {
+                  arrayPushArray(end, it.start);
+                  end.push(this.sourceToken);
+                  seq.items.pop();
+                  return;
+                }
+              }
+              it.start.push(this.sourceToken);
+            }
+            return;
+          case "anchor":
+          case "tag":
+            if (it.value || this.indent <= seq.indent)
+              break;
+            it.start.push(this.sourceToken);
+            return;
+          case "seq-item-ind":
+            if (this.indent !== seq.indent)
+              break;
+            if (it.value || includesToken(it.start, "seq-item-ind"))
+              seq.items.push({ start: [this.sourceToken] });
+            else
+              it.start.push(this.sourceToken);
+            return;
+        }
+        if (this.indent > seq.indent) {
+          const bv = this.startBlockValue(seq);
+          if (bv) {
+            this.stack.push(bv);
+            return;
+          }
+        }
+        yield* this.pop();
+        yield* this.step();
+      }
+      *flowCollection(fc) {
+        const it = fc.items[fc.items.length - 1];
+        if (this.type === "flow-error-end") {
+          let top;
+          do {
+            yield* this.pop();
+            top = this.peek(1);
+          } while (top?.type === "flow-collection");
+        } else if (fc.end.length === 0) {
+          switch (this.type) {
+            case "comma":
+            case "explicit-key-ind":
+              if (!it || it.sep)
+                fc.items.push({ start: [this.sourceToken] });
+              else
+                it.start.push(this.sourceToken);
+              return;
+            case "map-value-ind":
+              if (!it || it.value)
+                fc.items.push({ start: [], key: null, sep: [this.sourceToken] });
+              else if (it.sep)
+                it.sep.push(this.sourceToken);
+              else
+                Object.assign(it, { key: null, sep: [this.sourceToken] });
+              return;
+            case "space":
+            case "comment":
+            case "newline":
+            case "anchor":
+            case "tag":
+              if (!it || it.value)
+                fc.items.push({ start: [this.sourceToken] });
+              else if (it.sep)
+                it.sep.push(this.sourceToken);
+              else
+                it.start.push(this.sourceToken);
+              return;
+            case "alias":
+            case "scalar":
+            case "single-quoted-scalar":
+            case "double-quoted-scalar": {
+              const fs = this.flowScalar(this.type);
+              if (!it || it.value)
+                fc.items.push({ start: [], key: fs, sep: [] });
+              else if (it.sep)
+                this.stack.push(fs);
+              else
+                Object.assign(it, { key: fs, sep: [] });
+              return;
+            }
+            case "flow-map-end":
+            case "flow-seq-end":
+              fc.end.push(this.sourceToken);
+              return;
+          }
+          const bv = this.startBlockValue(fc);
+          if (bv)
+            this.stack.push(bv);
+          else {
+            yield* this.pop();
+            yield* this.step();
+          }
+        } else {
+          const parent = this.peek(2);
+          if (parent.type === "block-map" && (this.type === "map-value-ind" && parent.indent === fc.indent || this.type === "newline" && !parent.items[parent.items.length - 1].sep)) {
+            yield* this.pop();
+            yield* this.step();
+          } else if (this.type === "map-value-ind" && parent.type !== "flow-collection") {
+            const prev = getPrevProps(parent);
+            const start = getFirstKeyStartProps(prev);
+            fixFlowSeqItems(fc);
+            const sep = fc.end.splice(1, fc.end.length);
+            sep.push(this.sourceToken);
+            const map = {
+              type: "block-map",
+              offset: fc.offset,
+              indent: fc.indent,
+              items: [{ start, key: fc, sep }]
+            };
+            this.onKeyLine = true;
+            this.stack[this.stack.length - 1] = map;
+          } else {
+            yield* this.lineEnd(fc);
+          }
+        }
+      }
+      flowScalar(type) {
+        if (this.onNewLine) {
+          let nl = this.source.indexOf("\n") + 1;
+          while (nl !== 0) {
+            this.onNewLine(this.offset + nl);
+            nl = this.source.indexOf("\n", nl) + 1;
+          }
+        }
+        return {
+          type,
+          offset: this.offset,
+          indent: this.indent,
+          source: this.source
+        };
+      }
+      startBlockValue(parent) {
+        switch (this.type) {
+          case "alias":
+          case "scalar":
+          case "single-quoted-scalar":
+          case "double-quoted-scalar":
+            return this.flowScalar(this.type);
+          case "block-scalar-header":
+            return {
+              type: "block-scalar",
+              offset: this.offset,
+              indent: this.indent,
+              props: [this.sourceToken],
+              source: ""
+            };
+          case "flow-map-start":
+          case "flow-seq-start":
+            return {
+              type: "flow-collection",
+              offset: this.offset,
+              indent: this.indent,
+              start: this.sourceToken,
+              items: [],
+              end: []
+            };
+          case "seq-item-ind":
+            return {
+              type: "block-seq",
+              offset: this.offset,
+              indent: this.indent,
+              items: [{ start: [this.sourceToken] }]
+            };
+          case "explicit-key-ind": {
+            this.onKeyLine = true;
+            const prev = getPrevProps(parent);
+            const start = getFirstKeyStartProps(prev);
+            start.push(this.sourceToken);
+            return {
+              type: "block-map",
+              offset: this.offset,
+              indent: this.indent,
+              items: [{ start, explicitKey: true }]
+            };
+          }
+          case "map-value-ind": {
+            this.onKeyLine = true;
+            const prev = getPrevProps(parent);
+            const start = getFirstKeyStartProps(prev);
+            return {
+              type: "block-map",
+              offset: this.offset,
+              indent: this.indent,
+              items: [{ start, key: null, sep: [this.sourceToken] }]
+            };
+          }
+        }
+        return null;
+      }
+      atIndentedComment(start, indent) {
+        if (this.type !== "comment")
+          return false;
+        if (this.indent <= indent)
+          return false;
+        return start.every((st) => st.type === "newline" || st.type === "space");
+      }
+      *documentEnd(docEnd) {
+        if (this.type !== "doc-mode") {
+          if (docEnd.end)
+            docEnd.end.push(this.sourceToken);
+          else
+            docEnd.end = [this.sourceToken];
+          if (this.type === "newline")
+            yield* this.pop();
+        }
+      }
+      *lineEnd(token) {
+        switch (this.type) {
+          case "comma":
+          case "doc-start":
+          case "doc-end":
+          case "flow-seq-end":
+          case "flow-map-end":
+          case "map-value-ind":
+            yield* this.pop();
+            yield* this.step();
+            break;
+          case "newline":
+            this.onKeyLine = false;
+          // fallthrough
+          case "space":
+          case "comment":
+          default:
+            if (token.end)
+              token.end.push(this.sourceToken);
+            else
+              token.end = [this.sourceToken];
+            if (this.type === "newline")
+              yield* this.pop();
+        }
+      }
+    };
+    exports.Parser = Parser;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/public-api.js
+var require_public_api = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/public-api.js"(exports) {
+    "use strict";
+    var composer = require_composer();
+    var Document = require_Document();
+    var errors = require_errors();
+    var log = require_log();
+    var identity = require_identity();
+    var lineCounter = require_line_counter();
+    var parser = require_parser();
+    function parseOptions(options) {
+      const prettyErrors = options.prettyErrors !== false;
+      const lineCounter$1 = options.lineCounter || prettyErrors && new lineCounter.LineCounter() || null;
+      return { lineCounter: lineCounter$1, prettyErrors };
+    }
+    function parseAllDocuments(source, options = {}) {
+      const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options);
+      const parser$1 = new parser.Parser(lineCounter2?.addNewLine);
+      const composer$1 = new composer.Composer(options);
+      const docs = Array.from(composer$1.compose(parser$1.parse(source)));
+      if (prettyErrors && lineCounter2)
+        for (const doc of docs) {
+          doc.errors.forEach(errors.prettifyError(source, lineCounter2));
+          doc.warnings.forEach(errors.prettifyError(source, lineCounter2));
+        }
+      if (docs.length > 0)
+        return docs;
+      return Object.assign([], { empty: true }, composer$1.streamInfo());
+    }
+    function parseDocument(source, options = {}) {
+      const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options);
+      const parser$1 = new parser.Parser(lineCounter2?.addNewLine);
+      const composer$1 = new composer.Composer(options);
+      let doc = null;
+      for (const _doc of composer$1.compose(parser$1.parse(source), true, source.length)) {
+        if (!doc)
+          doc = _doc;
+        else if (doc.options.logLevel !== "silent") {
+          doc.errors.push(new errors.YAMLParseError(_doc.range.slice(0, 2), "MULTIPLE_DOCS", "Source contains multiple documents; please use YAML.parseAllDocuments()"));
+          break;
+        }
+      }
+      if (prettyErrors && lineCounter2) {
+        doc.errors.forEach(errors.prettifyError(source, lineCounter2));
+        doc.warnings.forEach(errors.prettifyError(source, lineCounter2));
+      }
+      return doc;
+    }
+    function parse(src, reviver, options) {
+      let _reviver = void 0;
+      if (typeof reviver === "function") {
+        _reviver = reviver;
+      } else if (options === void 0 && reviver && typeof reviver === "object") {
+        options = reviver;
+      }
+      const doc = parseDocument(src, options);
+      if (!doc)
+        return null;
+      doc.warnings.forEach((warning) => log.warn(doc.options.logLevel, warning));
+      if (doc.errors.length > 0) {
+        if (doc.options.logLevel !== "silent")
+          throw doc.errors[0];
+        else
+          doc.errors = [];
+      }
+      return doc.toJS(Object.assign({ reviver: _reviver }, options));
+    }
+    function stringify(value, replacer, options) {
+      let _replacer = null;
+      if (typeof replacer === "function" || Array.isArray(replacer)) {
+        _replacer = replacer;
+      } else if (options === void 0 && replacer) {
+        options = replacer;
+      }
+      if (typeof options === "string")
+        options = options.length;
+      if (typeof options === "number") {
+        const indent = Math.round(options);
+        options = indent < 1 ? void 0 : indent > 8 ? { indent: 8 } : { indent };
+      }
+      if (value === void 0) {
+        const { keepUndefined } = options ?? replacer ?? {};
+        if (!keepUndefined)
+          return void 0;
+      }
+      if (identity.isDocument(value) && !_replacer)
+        return value.toString(options);
+      return new Document.Document(value, _replacer, options).toString(options);
+    }
+    exports.parse = parse;
+    exports.parseAllDocuments = parseAllDocuments;
+    exports.parseDocument = parseDocument;
+    exports.stringify = stringify;
+  }
+});
+
+// node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/index.js
+var require_dist = __commonJS({
+  "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/index.js"(exports) {
+    "use strict";
+    var composer = require_composer();
+    var Document = require_Document();
+    var Schema = require_Schema();
+    var errors = require_errors();
+    var Alias = require_Alias();
+    var identity = require_identity();
+    var Pair = require_Pair();
+    var Scalar = require_Scalar();
+    var YAMLMap = require_YAMLMap();
+    var YAMLSeq = require_YAMLSeq();
+    var cst = require_cst();
+    var lexer = require_lexer();
+    var lineCounter = require_line_counter();
+    var parser = require_parser();
+    var publicApi = require_public_api();
+    var visit = require_visit();
+    exports.Composer = composer.Composer;
+    exports.Document = Document.Document;
+    exports.Schema = Schema.Schema;
+    exports.YAMLError = errors.YAMLError;
+    exports.YAMLParseError = errors.YAMLParseError;
+    exports.YAMLWarning = errors.YAMLWarning;
+    exports.Alias = Alias.Alias;
+    exports.isAlias = identity.isAlias;
+    exports.isCollection = identity.isCollection;
+    exports.isDocument = identity.isDocument;
+    exports.isMap = identity.isMap;
+    exports.isNode = identity.isNode;
+    exports.isPair = identity.isPair;
+    exports.isScalar = identity.isScalar;
+    exports.isSeq = identity.isSeq;
+    exports.Pair = Pair.Pair;
+    exports.Scalar = Scalar.Scalar;
+    exports.YAMLMap = YAMLMap.YAMLMap;
+    exports.YAMLSeq = YAMLSeq.YAMLSeq;
+    exports.CST = cst;
+    exports.Lexer = lexer.Lexer;
+    exports.LineCounter = lineCounter.LineCounter;
+    exports.Parser = parser.Parser;
+    exports.parse = publicApi.parse;
+    exports.parseAllDocuments = publicApi.parseAllDocuments;
+    exports.parseDocument = publicApi.parseDocument;
+    exports.stringify = publicApi.stringify;
+    exports.visit = visit.visit;
+    exports.visitAsync = visit.visitAsync;
+  }
+});
 
 // src/protocol.ts
 var MAX_REQUEST_BYTES = 60 * 1024;
@@ -59,12 +7417,3272 @@ function errorResponse(code, message, details, identityEpoch) {
   return identityEpoch ? { ok: false, error, identityEpoch } : { ok: false, error };
 }
 
+// src/worker/k8s/transport.ts
+import http from "node:http";
+import https from "node:https";
+import { createGunzip, createInflate } from "node:zlib";
+
+// src/worker/kubeconfig/auth.ts
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+// src/worker/security/redact.ts
+var REDACTED = "[REDACTED]";
+var PEM_PRIVATE_KEY_RE = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g;
+var AUTH_HEADER_VALUE_RE = /\b(Bearer|Basic)\s+[A-Za-z0-9\-._~+/=]{4,}/gi;
+var INLINE_SECRET_KV_RE = /((?:"|')?(?:client-key-data|clientKeyData|password|token|id-token|refresh-token|access-token|client-secret|authorization|x-api-key)(?:"|')?\s*[:=]\s*(?:"|')?)([^\s"',}\]]+)/gi;
+var URL_USERINFO_RE = /(https?:\/\/)([^/\s:@]+):([^/\s@]+)@/gi;
+var SENSITIVE_QUERY_KEYS = /* @__PURE__ */ new Set([
+  "token",
+  "access_token",
+  "id_token",
+  "refresh_token",
+  "auth",
+  "key",
+  "api_key",
+  "apikey",
+  "password",
+  "passwd",
+  "secret",
+  "client_secret"
+]);
+var SENSITIVE_OBJECT_KEYS = /* @__PURE__ */ new Set([
+  "authorization",
+  "proxy-authorization",
+  "cookie",
+  "set-cookie",
+  "x-api-key",
+  "token",
+  "access_token",
+  "access-token",
+  "id_token",
+  "id-token",
+  "refresh_token",
+  "refresh-token",
+  "password",
+  "passwd",
+  "secret",
+  "client-secret",
+  "client_secret",
+  "client-key-data",
+  "clientkeydata",
+  "privatekey",
+  "private_key",
+  "private-key"
+]);
+function redactUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.username || parsed.password) {
+      parsed.username = parsed.username ? REDACTED : "";
+      parsed.password = parsed.password ? REDACTED : "";
+    }
+    for (const key of [...parsed.searchParams.keys()]) {
+      if (SENSITIVE_QUERY_KEYS.has(key.toLowerCase())) {
+        parsed.searchParams.set(key, REDACTED);
+      }
+    }
+    return parsed.toString();
+  } catch {
+    return rawUrl.replace(URL_USERINFO_RE, `$1${REDACTED}:${REDACTED}@`).replace(
+      /([?&](?:token|access_token|id_token|refresh_token|auth|key|api_key|password|secret|client_secret)=)([^&#\s]+)/gi,
+      `$1${REDACTED}`
+    );
+  }
+}
+function redactText(input, extraSecrets) {
+  if (!input) {
+    return input;
+  }
+  let output = input;
+  output = output.replace(PEM_PRIVATE_KEY_RE, `-----BEGIN PRIVATE KEY-----
+${REDACTED}
+-----END PRIVATE KEY-----`);
+  output = output.replace(AUTH_HEADER_VALUE_RE, (_m, scheme) => `${scheme} ${REDACTED}`);
+  output = output.replace(URL_USERINFO_RE, `$1${REDACTED}:${REDACTED}@`);
+  output = output.replace(
+    /([?&](?:token|access_token|id_token|refresh_token|auth|key|api_key|password|secret|client_secret)=)([^&#\s]+)/gi,
+    `$1${REDACTED}`
+  );
+  output = output.replace(INLINE_SECRET_KV_RE, (_m, prefix) => `${prefix}${REDACTED}`);
+  if (extraSecrets && extraSecrets.length > 0) {
+    for (const secret of extraSecrets) {
+      if (secret && secret.length >= 6) {
+        output = output.split(secret).join(REDACTED);
+      }
+    }
+  }
+  return output;
+}
+function redactUnknown(value, extraSecrets, seen = /* @__PURE__ */ new WeakSet()) {
+  if (value === null || value === void 0) {
+    return value;
+  }
+  if (typeof value === "string") {
+    return redactText(value, extraSecrets);
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return value;
+  }
+  if (value instanceof Error) {
+    return {
+      name: value.name,
+      message: redactText(value.message, extraSecrets)
+    };
+  }
+  if (Buffer.isBuffer(value)) {
+    return `<Buffer ${value.byteLength} bytes>`;
+  }
+  if (Array.isArray(value)) {
+    if (seen.has(value)) return "[Circular]";
+    seen.add(value);
+    return value.map((item) => redactUnknown(item, extraSecrets, seen));
+  }
+  if (typeof value === "object") {
+    if (seen.has(value)) return "[Circular]";
+    seen.add(value);
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (SENSITIVE_OBJECT_KEYS.has(k.toLowerCase())) {
+        out[k] = REDACTED;
+      } else {
+        out[k] = redactUnknown(v, extraSecrets, seen);
+      }
+    }
+    return out;
+  }
+  return redactText(String(value), extraSecrets);
+}
+function redactErrorMessage(error, extraSecrets) {
+  const raw = error instanceof Error ? error.message || error.name : typeof error === "string" ? error : String(error);
+  return redactText(raw, extraSecrets);
+}
+
+// src/worker/kubeconfig/auth.ts
+var DEFAULT_EXEC_TIMEOUT_MS = 15e3;
+var DEFAULT_EXEC_CACHE_TTL_MS = 5 * 60 * 1e3;
+var EXEC_EXPIRY_SKEW_MS = 15e3;
+var EXEC_MAX_BUFFER_BYTES = 1024 * 1024;
+var KubeAuthError = class extends Error {
+  code;
+  details;
+  constructor(code, message, details) {
+    super(redactErrorMessage(message));
+    this.name = "KubeAuthError";
+    this.code = code;
+    this.details = details;
+  }
+};
+function resolveRelativeFile(filePath, sourceDir) {
+  return path.isAbsolute(filePath) ? filePath : path.resolve(sourceDir, filePath);
+}
+async function readMaterial(inlineBase64, filePath, sourceDir, label) {
+  if (inlineBase64) {
+    return Buffer.from(inlineBase64, "base64");
+  }
+  if (filePath) {
+    const resolved = resolveRelativeFile(filePath, sourceDir);
+    try {
+      return await readFile(resolved);
+    } catch (err) {
+      throw new KubeAuthError(
+        "UNAUTHORIZED",
+        `Failed to read ${label} from ${resolved}: ${redactErrorMessage(err)}`
+      );
+    }
+  }
+  return void 0;
+}
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function resolveExecCommandPath(command, sourceDir) {
+  if (command.includes("/") || command.includes("\\")) {
+    return resolveRelativeFile(command, sourceDir);
+  }
+  return command;
+}
+function runExecFile(command, args, env, timeoutMs, signal) {
+  return new Promise((resolve, reject) => {
+    execFile(
+      command,
+      args,
+      {
+        env,
+        timeout: timeoutMs,
+        maxBuffer: EXEC_MAX_BUFFER_BYTES,
+        windowsHide: true,
+        signal
+      },
+      (error, stdout, stderr) => {
+        if (error) {
+          const errObj = error;
+          if (errObj.name === "AbortError" || signal?.aborted) {
+            reject(new KubeAuthError("CANCELLED", "ExecCredential plugin was cancelled."));
+            return;
+          }
+          if (errObj.killed) {
+            reject(
+              new KubeAuthError(
+                "TIMEOUT",
+                `ExecCredential plugin "${path.basename(command)}" timed out after ${timeoutMs}ms.`
+              )
+            );
+            return;
+          }
+          const detail = stderr ? `: ${redactErrorMessage(stderr.trim())}` : "";
+          reject(
+            new KubeAuthError(
+              "UNAUTHORIZED",
+              `ExecCredential plugin "${path.basename(command)}" failed${detail}`
+            )
+          );
+          return;
+        }
+        resolve(stdout);
+      }
+    );
+  });
+}
+var AuthResolver = class {
+  loader;
+  execTimeoutMs;
+  defaultExecCacheTtlMs;
+  now;
+  execCache = /* @__PURE__ */ new Map();
+  execInFlight = /* @__PURE__ */ new Map();
+  constructor(options) {
+    this.loader = options.loader;
+    this.execTimeoutMs = options.execTimeoutMs ?? DEFAULT_EXEC_TIMEOUT_MS;
+    this.defaultExecCacheTtlMs = options.defaultExecCacheTtlMs ?? DEFAULT_EXEC_CACHE_TTL_MS;
+    this.now = options.now ?? (() => Date.now());
+  }
+  invalidate(cacheKey) {
+    if (!cacheKey) return;
+    this.execCache.delete(cacheKey);
+  }
+  invalidateContext(sourceIdentity, userName) {
+    this.execCache.delete(`${sourceIdentity}:${userName}`);
+  }
+  clearCache() {
+    this.execCache.clear();
+  }
+  cacheSize() {
+    return this.execCache.size;
+  }
+  /**
+   * Lazily resolves TLS material and authentication headers for a single cluster request.
+   * Performs post-auth source identity recheck after any async file/exec resolution.
+   */
+  async resolveAuth(snapshot, contextName, signal) {
+    const context = snapshot.contexts.get(contextName);
+    if (!context) {
+      throw new KubeAuthError("NOT_FOUND", `Kubernetes context "${contextName}" not found.`);
+    }
+    const cluster = snapshot.clusters.get(context.cluster);
+    if (!cluster) {
+      throw new KubeAuthError(
+        "NOT_FOUND",
+        `Cluster "${context.cluster}" referenced by context "${contextName}" not found.`
+      );
+    }
+    let parsedServer;
+    try {
+      parsedServer = new URL(cluster.server);
+    } catch {
+      throw new KubeAuthError(
+        "INVALID_PARAMS",
+        `Cluster "${cluster.name}" has an invalid server URL.`
+      );
+    }
+    if (parsedServer.protocol !== "https:" && parsedServer.protocol !== "http:") {
+      throw new KubeAuthError(
+        "INVALID_PARAMS",
+        `Cluster "${cluster.name}" uses unsupported protocol "${parsedServer.protocol}".`
+      );
+    }
+    const user = context.user ? snapshot.users.get(context.user) : void 0;
+    let performedAsyncAuth = false;
+    const secretValues = [];
+    const ca = await readMaterial(
+      cluster.certificateAuthorityData,
+      cluster.certificateAuthority,
+      cluster.sourceDir,
+      "certificate-authority"
+    );
+    let cert;
+    let key;
+    const headers = {};
+    let authMethod = "none";
+    let cacheKey;
+    if (user) {
+      cert = await readMaterial(
+        user.clientCertificateData,
+        user.clientCertificate,
+        user.sourceDir,
+        "client-certificate"
+      );
+      key = await readMaterial(
+        user.clientKeyData,
+        user.clientKey,
+        user.sourceDir,
+        "client-key"
+      );
+      if (cert && key) {
+        authMethod = "mtls";
+      }
+      if (user.exec) {
+        performedAsyncAuth = true;
+        cacheKey = `${snapshot.sourceIdentity}:${user.name}`;
+        const execCred = await this.resolveExecCredential(
+          cacheKey,
+          user.exec,
+          user.sourceDir,
+          cluster,
+          signal
+        );
+        if (execCred.token) {
+          headers.Authorization = `Bearer ${execCred.token}`;
+          secretValues.push(execCred.token);
+        }
+        if (execCred.cert && execCred.key) {
+          cert = execCred.cert;
+          key = execCred.key;
+        }
+        authMethod = "exec";
+      } else if (user.tokenFile) {
+        performedAsyncAuth = true;
+        const resolvedTokenFile = resolveRelativeFile(user.tokenFile, user.sourceDir);
+        let tokenContent;
+        try {
+          tokenContent = (await readFile(resolvedTokenFile, "utf8")).trim();
+        } catch (err) {
+          throw new KubeAuthError(
+            "UNAUTHORIZED",
+            `Failed to read tokenFile "${resolvedTokenFile}": ${redactErrorMessage(err)}`
+          );
+        }
+        if (!tokenContent) {
+          throw new KubeAuthError(
+            "UNAUTHORIZED",
+            `tokenFile "${resolvedTokenFile}" is empty.`
+          );
+        }
+        headers.Authorization = `Bearer ${tokenContent}`;
+        secretValues.push(tokenContent);
+        authMethod = "token-file";
+      } else if (user.token) {
+        headers.Authorization = `Bearer ${user.token}`;
+        secretValues.push(user.token);
+        authMethod = "bearer";
+      } else if (user.username !== void 0 && user.password !== void 0) {
+        const encoded = Buffer.from(`${user.username}:${user.password}`, "utf8").toString("base64");
+        headers.Authorization = `Basic ${encoded}`;
+        if (user.password) secretValues.push(user.password);
+        secretValues.push(encoded);
+        authMethod = "basic";
+      }
+    }
+    if (performedAsyncAuth) {
+      const stillValid = await this.loader.verifySourceIdentity(snapshot);
+      if (!stillValid) {
+        if (cacheKey) {
+          this.execCache.delete(cacheKey);
+        }
+        throw new KubeAuthError(
+          "EXPIRED",
+          "Kubeconfig source changed during authentication. Refresh explorer state before retrying."
+        );
+      }
+    }
+    return {
+      server: cluster.server.replace(/\/+$/, ""),
+      ca,
+      cert,
+      key,
+      rejectUnauthorized: !cluster.insecureSkipTlsVerify,
+      headers,
+      authMethod,
+      cacheKey,
+      sourceIdentity: snapshot.sourceIdentity,
+      secretValues
+    };
+  }
+  async resolveExecCredential(cacheKey, execCfg, sourceDir, cluster, signal) {
+    if (execCfg.interactiveMode === "Always") {
+      throw new KubeAuthError(
+        "UNAUTHORIZED",
+        "Interactive-only ExecCredential plugins (interactiveMode: Always) are not supported in non-interactive worker mode."
+      );
+    }
+    const nowMs = this.now();
+    const cached = this.execCache.get(cacheKey);
+    if (cached && cached.expiresAt > nowMs) {
+      return cached;
+    }
+    const existingFlight = this.execInFlight.get(cacheKey);
+    if (existingFlight) {
+      return existingFlight;
+    }
+    const promise = (async () => {
+      const apiVersion = execCfg.apiVersion ?? "client.authentication.k8s.io/v1";
+      const execInfo = {
+        apiVersion,
+        kind: "ExecCredential",
+        spec: {
+          interactive: false,
+          ...execCfg.provideClusterInfo ? {
+            cluster: {
+              server: cluster.server,
+              ...cluster.insecureSkipTlsVerify ? { insecureSkipTLSVerify: true } : {}
+            }
+          } : {}
+        }
+      };
+      const env = {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        LANG: process.env.LANG,
+        KUBERNETES_EXEC_INFO: JSON.stringify(execInfo)
+      };
+      if (execCfg.env) {
+        for (const item of execCfg.env) {
+          env[item.name] = item.value;
+        }
+      }
+      const command = resolveExecCommandPath(execCfg.command, sourceDir);
+      const args = execCfg.args ?? [];
+      const stdout = await runExecFile(command, args, env, this.execTimeoutMs, signal);
+      let parsed;
+      try {
+        parsed = JSON.parse(stdout);
+      } catch {
+        throw new KubeAuthError(
+          "UNAUTHORIZED",
+          `ExecCredential plugin "${path.basename(command)}" returned invalid JSON.`
+        );
+      }
+      if (!isRecord(parsed) || parsed.kind !== "ExecCredential" || !isRecord(parsed.status)) {
+        throw new KubeAuthError(
+          "UNAUTHORIZED",
+          `ExecCredential plugin "${path.basename(command)}" did not return a valid ExecCredential status.`
+        );
+      }
+      const status = parsed.status;
+      const token = typeof status.token === "string" && status.token.trim().length > 0 ? status.token.trim() : void 0;
+      const certData = typeof status.clientCertificateData === "string" && status.clientCertificateData.trim().length > 0 ? Buffer.from(status.clientCertificateData, "utf8") : void 0;
+      const keyData = typeof status.clientKeyData === "string" && status.clientKeyData.trim().length > 0 ? Buffer.from(status.clientKeyData, "utf8") : void 0;
+      if (!token && !(certData && keyData)) {
+        throw new KubeAuthError(
+          "UNAUTHORIZED",
+          `ExecCredential plugin "${path.basename(command)}" returned neither token nor client certificate data.`
+        );
+      }
+      const currentNow = this.now();
+      let expiresAt = currentNow + this.defaultExecCacheTtlMs;
+      if (typeof status.expirationTimestamp === "string") {
+        const parsedExp = Date.parse(status.expirationTimestamp);
+        if (Number.isFinite(parsedExp)) {
+          expiresAt = Math.min(expiresAt, parsedExp - EXEC_EXPIRY_SKEW_MS);
+        }
+      }
+      const entry = {
+        token,
+        cert: certData,
+        key: keyData,
+        expiresAt
+      };
+      if (expiresAt > currentNow) {
+        this.execCache.set(cacheKey, entry);
+      }
+      return entry;
+    })();
+    this.execInFlight.set(cacheKey, promise);
+    try {
+      return await promise;
+    } finally {
+      this.execInFlight.delete(cacheKey);
+    }
+  }
+};
+
+// src/worker/k8s/transport.ts
+var MAX_K8S_RESPONSE_BYTES = 2e6;
+var DEFAULT_K8S_REQUEST_TIMEOUT_MS = 2e4;
+var PARTIAL_OBJECT_METADATA_ACCEPT = "application/json;as=PartialObjectMetadataList;v=v1;g=meta.k8s.io, application/json;as=PartialObjectMetadataList;v=v1beta1;g=meta.k8s.io, application/json";
+var K8sTransportError = class extends Error {
+  code;
+  statusCode;
+  details;
+  constructor(code, message, statusCode, details) {
+    super(message);
+    this.name = "K8sTransportError";
+    this.code = code;
+    this.statusCode = statusCode;
+    this.details = details;
+  }
+};
+function buildTargetUrl(serverBase, reqPath, query) {
+  const normalizedPath = reqPath.startsWith("/") ? reqPath : `/${reqPath}`;
+  const url = new URL(`${serverBase}${normalizedPath}`);
+  if (query) {
+    for (const [k, v] of Object.entries(query)) {
+      if (v === void 0) continue;
+      url.searchParams.set(k, String(v));
+    }
+  }
+  return url;
+}
+function mapStatusToErrorCode(statusCode) {
+  if (statusCode >= 300 && statusCode < 400) return "REDIRECT_REFUSED";
+  if (statusCode === 400 || statusCode === 422) return "INVALID_PARAMS";
+  if (statusCode === 401) return "UNAUTHORIZED";
+  if (statusCode === 403) return "FORBIDDEN";
+  if (statusCode === 404) return "NOT_FOUND";
+  if (statusCode === 409) return "CONFLICT";
+  if (statusCode === 410) return "EXPIRED";
+  if (statusCode === 413) return "TOO_LARGE";
+  if (statusCode === 408 || statusCode === 504) return "TIMEOUT";
+  return "UNAVAILABLE";
+}
+function extractK8sStatusMessage(rawBody, statusCode) {
+  try {
+    const parsed = JSON.parse(rawBody);
+    if (typeof parsed.message === "string" && parsed.message.trim().length > 0) {
+      return parsed.message.trim();
+    }
+    if (typeof parsed.reason === "string" && parsed.reason.trim().length > 0) {
+      return `${parsed.reason.trim()} (HTTP ${statusCode})`;
+    }
+  } catch {
+  }
+  const snippet = rawBody.trim().slice(0, 240);
+  return snippet ? `HTTP ${statusCode}: ${snippet}` : `Kubernetes API returned HTTP ${statusCode}`;
+}
+var K8sTransport = class {
+  authResolver;
+  defaultTimeoutMs;
+  maxResponseBytes;
+  activeRequests = /* @__PURE__ */ new Set();
+  constructor(config) {
+    this.authResolver = config.authResolver;
+    this.defaultTimeoutMs = config.defaultTimeoutMs ?? DEFAULT_K8S_REQUEST_TIMEOUT_MS;
+    this.maxResponseBytes = config.maxResponseBytes ?? MAX_K8S_RESPONSE_BYTES;
+  }
+  close() {
+    for (const req of this.activeRequests) {
+      try {
+        req.destroy(new Error("Transport closed"));
+      } catch {
+      }
+    }
+    this.activeRequests.clear();
+  }
+  async requestJson(snapshot, contextName, options) {
+    let auth;
+    try {
+      auth = await this.authResolver.resolveAuth(snapshot, contextName, options.signal);
+    } catch (err) {
+      if (err instanceof KubeAuthError) {
+        throw new K8sTransportError(err.code, err.message, void 0, err.details);
+      }
+      throw new K8sTransportError("UNAUTHORIZED", redactErrorMessage(err));
+    }
+    const url = buildTargetUrl(auth.server, options.path, options.query);
+    const maxBytes = options.maxBytes ?? this.maxResponseBytes;
+    const timeoutMs = options.timeoutMs ?? this.defaultTimeoutMs;
+    const acceptHeader = options.accept ?? (options.preferPartialMetadata ? PARTIAL_OBJECT_METADATA_ACCEPT : "application/json");
+    const headers = {
+      Accept: acceptHeader,
+      "Accept-Encoding": "gzip, deflate",
+      "User-Agent": "orca-kubernetes/1.0.0",
+      ...auth.headers
+    };
+    const raw = await this.executeRequest(url, auth, {
+      method: options.method ?? "GET",
+      headers,
+      maxBytes,
+      timeoutMs,
+      signal: options.signal,
+      budgetStage: options.budgetStage
+    });
+    if (raw.statusCode === 401) {
+      this.authResolver.invalidate(auth.cacheKey);
+      const msg = redactErrorMessage(
+        extractK8sStatusMessage(raw.body, raw.statusCode),
+        auth.secretValues
+      );
+      throw new K8sTransportError("UNAUTHORIZED", msg, 401, {
+        endpoint: redactUrl(url.toString())
+      });
+    }
+    if (raw.statusCode < 200 || raw.statusCode >= 300) {
+      const code = mapStatusToErrorCode(raw.statusCode);
+      const msg = redactErrorMessage(
+        extractK8sStatusMessage(raw.body, raw.statusCode),
+        auth.secretValues
+      );
+      throw new K8sTransportError(code, msg, raw.statusCode, {
+        endpoint: redactUrl(url.toString()),
+        ...options.budgetStage ? { budgetStage: options.budgetStage } : {}
+      });
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(raw.body);
+    } catch {
+      throw new K8sTransportError(
+        "UNAVAILABLE",
+        `Kubernetes API returned invalid JSON for ${redactUrl(url.toString())}`,
+        raw.statusCode
+      );
+    }
+    const kind = typeof parsed === "object" && parsed !== null && "kind" in parsed ? String(parsed.kind) : "";
+    return {
+      statusCode: raw.statusCode,
+      headers: raw.headers,
+      data: parsed,
+      bytesReceived: raw.bytesReceived,
+      isPartialMetadata: kind === "PartialObjectMetadataList" || kind === "PartialObjectMetadata"
+    };
+  }
+  executeRequest(url, auth, params) {
+    return new Promise((resolve, reject) => {
+      if (params.signal?.aborted) {
+        reject(new K8sTransportError("CANCELLED", "Kubernetes API request was cancelled."));
+        return;
+      }
+      let settled = false;
+      const finishError = (err) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(err);
+      };
+      const finishOk = (value) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(value);
+      };
+      const isHttps = url.protocol === "https:";
+      const requestFn = isHttps ? https.request : http.request;
+      const reqOptions = {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        port: url.port || (isHttps ? 443 : 80),
+        path: `${url.pathname}${url.search}`,
+        method: params.method,
+        headers: params.headers,
+        agent: false,
+        ...isHttps ? {
+          ca: auth.ca,
+          cert: auth.cert,
+          key: auth.key,
+          rejectUnauthorized: auth.rejectUnauthorized
+        } : {}
+      };
+      const req = requestFn(reqOptions, (res) => {
+        const statusCode = res.statusCode ?? 0;
+        if (statusCode >= 300 && statusCode < 400) {
+          res.resume();
+          req.destroy();
+          finishError(
+            new K8sTransportError(
+              "REDIRECT_REFUSED",
+              `Kubernetes API server returned HTTP ${statusCode} redirect, which is refused.`,
+              statusCode,
+              { endpoint: redactUrl(url.toString()) }
+            )
+          );
+          return;
+        }
+        const contentLengthHeader = res.headers["content-length"];
+        if (typeof contentLengthHeader === "string") {
+          const declaredLength = Number(contentLengthHeader);
+          if (Number.isFinite(declaredLength) && declaredLength > params.maxBytes) {
+            res.destroy();
+            req.destroy();
+            finishError(
+              new K8sTransportError(
+                "TOO_LARGE",
+                `Kubernetes API response (${declaredLength} bytes) exceeds the ${params.maxBytes}-byte receive budget.`,
+                statusCode,
+                {
+                  limit: params.maxBytes,
+                  received: declaredLength,
+                  ...params.budgetStage ? { budgetStage: params.budgetStage } : {}
+                }
+              )
+            );
+            return;
+          }
+        }
+        const encoding = String(res.headers["content-encoding"] ?? "").toLowerCase().trim();
+        let stream = res;
+        if (encoding === "gzip") {
+          const gunzip = createGunzip();
+          res.pipe(gunzip);
+          stream = gunzip;
+        } else if (encoding === "deflate") {
+          const inflate = createInflate();
+          res.pipe(inflate);
+          stream = inflate;
+        }
+        const chunks = [];
+        let totalBytes = 0;
+        stream.on("data", (chunk) => {
+          if (settled) return;
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          totalBytes += buf.byteLength;
+          if (totalBytes > params.maxBytes) {
+            res.destroy();
+            req.destroy();
+            finishError(
+              new K8sTransportError(
+                "TOO_LARGE",
+                `Kubernetes API response exceeded the ${params.maxBytes}-byte receive budget.`,
+                statusCode,
+                {
+                  limit: params.maxBytes,
+                  received: totalBytes,
+                  ...params.budgetStage ? { budgetStage: params.budgetStage } : {}
+                }
+              )
+            );
+            return;
+          }
+          chunks.push(buf);
+        });
+        stream.on("error", (err) => {
+          finishError(
+            new K8sTransportError(
+              "UNAVAILABLE",
+              `Failed reading Kubernetes API response: ${redactErrorMessage(err, auth.secretValues)}`,
+              statusCode
+            )
+          );
+        });
+        stream.on("end", () => {
+          const body = Buffer.concat(chunks, totalBytes).toString("utf8");
+          finishOk({
+            statusCode,
+            headers: res.headers,
+            body,
+            bytesReceived: totalBytes
+          });
+        });
+      });
+      this.activeRequests.add(req);
+      const onAbort = () => {
+        req.destroy();
+        finishError(new K8sTransportError("CANCELLED", "Kubernetes API request was cancelled."));
+      };
+      params.signal?.addEventListener("abort", onAbort, { once: true });
+      const timer = setTimeout(() => {
+        req.destroy();
+        finishError(
+          new K8sTransportError(
+            "TIMEOUT",
+            `Kubernetes API request timed out after ${params.timeoutMs}ms.`
+          )
+        );
+      }, params.timeoutMs);
+      const cleanup = () => {
+        clearTimeout(timer);
+        params.signal?.removeEventListener("abort", onAbort);
+        this.activeRequests.delete(req);
+      };
+      req.on("error", (err) => {
+        if (settled) return;
+        const msg = redactErrorMessage(err, auth.secretValues);
+        finishError(
+          new K8sTransportError(
+            "UNAVAILABLE",
+            `Kubernetes API request failed (${redactUrl(url.toString())}): ${msg}`
+          )
+        );
+      });
+      req.end();
+    });
+  }
+};
+
+// src/worker/k8s/coordinator.ts
+var QueryCoordinator = class {
+  maxEntries;
+  defaultTtlMs;
+  maxInFlight;
+  maxQueued;
+  failureCooldownMs;
+  now;
+  cache = /* @__PURE__ */ new Map();
+  inFlight = /* @__PURE__ */ new Map();
+  cooldowns = /* @__PURE__ */ new Map();
+  queue = [];
+  activeCount = 0;
+  constructor(options = {}) {
+    this.maxEntries = options.maxEntries ?? 128;
+    this.defaultTtlMs = options.defaultTtlMs ?? 15e3;
+    this.maxInFlight = options.maxInFlight ?? 6;
+    this.maxQueued = options.maxQueued ?? 48;
+    this.failureCooldownMs = options.failureCooldownMs ?? 5e3;
+    this.now = options.now ?? (() => Date.now());
+  }
+  size() {
+    return this.cache.size;
+  }
+  getStats() {
+    return {
+      cacheEntries: this.cache.size,
+      inFlight: this.activeCount,
+      queued: this.queue.length
+    };
+  }
+  invalidateScope(scopePrefix) {
+    let removed = 0;
+    for (const [key, entry] of this.cache.entries()) {
+      if (entry.scopeKey === scopePrefix || entry.scopeKey.startsWith(`${scopePrefix}:`)) {
+        this.cache.delete(key);
+        removed += 1;
+      }
+    }
+    for (const key of [...this.cooldowns.keys()]) {
+      if (key === scopePrefix || key.startsWith(`${scopePrefix}:`)) {
+        this.cooldowns.delete(key);
+      }
+    }
+    return removed;
+  }
+  clearAll() {
+    const count = this.cache.size;
+    this.cache.clear();
+    this.cooldowns.clear();
+    return count;
+  }
+  async execute(options, fetcher) {
+    const priority = options.priority ?? "manual";
+    const ttlMs = options.ttlMs ?? this.defaultTtlMs;
+    const nowMs = this.now();
+    if (!options.forceRefresh) {
+      const cached = this.getFreshCacheEntry(options.cacheKey, nowMs);
+      if (cached !== void 0) {
+        return { value: cached, fromCache: true };
+      }
+      if (priority === "background") {
+        const cooldownUntil = this.cooldowns.get(options.scopeKey);
+        if (cooldownUntil && cooldownUntil > nowMs) {
+          throw new K8sTransportError(
+            "UNAVAILABLE",
+            `Background read for "${options.scopeKey}" is cooling down after a recent failure.`
+          );
+        }
+      }
+      const existingFlight = this.inFlight.get(options.cacheKey);
+      if (existingFlight) {
+        const value = await existingFlight;
+        return { value, fromCache: false };
+      }
+    } else {
+      this.cache.delete(options.cacheKey);
+      this.cooldowns.delete(options.scopeKey);
+    }
+    const flightPromise = this.schedule(priority, options.signal, async () => {
+      try {
+        const value = await fetcher();
+        this.cooldowns.delete(options.scopeKey);
+        if (ttlMs > 0) {
+          this.setCacheEntry(options.cacheKey, options.scopeKey, value, ttlMs);
+        }
+        return value;
+      } catch (err) {
+        this.cooldowns.set(options.scopeKey, this.now() + this.failureCooldownMs);
+        throw err;
+      }
+    });
+    if (!options.forceRefresh) {
+      this.inFlight.set(options.cacheKey, flightPromise);
+    }
+    try {
+      const value = await flightPromise;
+      return { value, fromCache: false };
+    } finally {
+      if (this.inFlight.get(options.cacheKey) === flightPromise) {
+        this.inFlight.delete(options.cacheKey);
+      }
+    }
+  }
+  getFreshCacheEntry(key, nowMs) {
+    const entry = this.cache.get(key);
+    if (!entry) return void 0;
+    if (entry.expiresAt <= nowMs) {
+      this.cache.delete(key);
+      return void 0;
+    }
+    this.cache.delete(key);
+    this.cache.set(key, entry);
+    return entry.value;
+  }
+  setCacheEntry(key, scopeKey, value, ttlMs) {
+    if (this.cache.has(key)) {
+      this.cache.delete(key);
+    }
+    while (this.cache.size >= this.maxEntries) {
+      const oldestKey = this.cache.keys().next().value;
+      if (oldestKey === void 0) break;
+      this.cache.delete(oldestKey);
+    }
+    const nowMs = this.now();
+    this.cache.set(key, {
+      value,
+      scopeKey,
+      storedAt: nowMs,
+      expiresAt: nowMs + ttlMs
+    });
+  }
+  schedule(priority, signal, task) {
+    if (signal?.aborted) {
+      return Promise.reject(new K8sTransportError("CANCELLED", "Query was cancelled."));
+    }
+    return new Promise((resolve, reject) => {
+      const startTask = () => {
+        if (signal?.aborted) {
+          reject(new K8sTransportError("CANCELLED", "Query was cancelled."));
+          this.drainQueue();
+          return;
+        }
+        this.activeCount += 1;
+        task().then(resolve, reject).finally(() => {
+          this.activeCount = Math.max(0, this.activeCount - 1);
+          this.drainQueue();
+        });
+      };
+      if (this.activeCount < this.maxInFlight) {
+        startTask();
+        return;
+      }
+      if (this.queue.length >= this.maxQueued) {
+        if (priority === "manual") {
+          const bgIdx = this.queue.findLastIndex((item) => item.priority === "background");
+          if (bgIdx >= 0) {
+            const evicted = this.queue.splice(bgIdx, 1)[0];
+            if (evicted) {
+              if (evicted.onAbort && evicted.signal) {
+                evicted.signal.removeEventListener("abort", evicted.onAbort);
+              }
+              evicted.reject(
+                new K8sTransportError("UNAVAILABLE", "Background query evicted for manual read.")
+              );
+            }
+          } else {
+            reject(new K8sTransportError("UNAVAILABLE", "Query queue is full. Please retry shortly."));
+            return;
+          }
+        } else {
+          reject(new K8sTransportError("UNAVAILABLE", "Background query queue is full."));
+          return;
+        }
+      }
+      const queued = {
+        priority,
+        run: startTask,
+        reject,
+        signal
+      };
+      if (signal) {
+        const onAbort = () => {
+          const idx = this.queue.indexOf(queued);
+          if (idx >= 0) {
+            this.queue.splice(idx, 1);
+            reject(new K8sTransportError("CANCELLED", "Queued query was cancelled."));
+          }
+        };
+        queued.onAbort = onAbort;
+        signal.addEventListener("abort", onAbort, { once: true });
+      }
+      if (priority === "manual") {
+        const firstBgIdx = this.queue.findIndex((item) => item.priority === "background");
+        if (firstBgIdx >= 0) {
+          this.queue.splice(firstBgIdx, 0, queued);
+        } else {
+          this.queue.push(queued);
+        }
+      } else {
+        this.queue.push(queued);
+      }
+    });
+  }
+  drainQueue() {
+    while (this.activeCount < this.maxInFlight && this.queue.length > 0) {
+      const next = this.queue.shift();
+      if (!next) break;
+      if (next.onAbort && next.signal) {
+        next.signal.removeEventListener("abort", next.onAbort);
+      }
+      next.run();
+    }
+  }
+};
+
+// src/shared/tree-types.ts
+var EXPLORER_GROUP_SPECS = Object.freeze([
+  { key: "namespaces", label: "Namespaces", icon: "namespace" },
+  { key: "nodes", label: "Nodes", icon: "node" },
+  { key: "workloads", label: "Workloads", icon: "workload" },
+  { key: "network", label: "Network", icon: "network" },
+  { key: "storage", label: "Storage", icon: "storage" },
+  { key: "configuration", label: "Configuration", icon: "config" },
+  { key: "custom-resources", label: "Custom Resources", icon: "crd" },
+  { key: "helm-releases", label: "Helm Releases", icon: "helm" }
+]);
+
+// src/worker/security/kubernetes.ts
+var LAST_APPLIED_ANNOTATION = "kubectl.kubernetes.io/last-applied-configuration";
+function isRecord2(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function redactRecordValues(map) {
+  if (!isRecord2(map)) {
+    return void 0;
+  }
+  const out = {};
+  for (const key of Object.keys(map)) {
+    out[key] = REDACTED;
+  }
+  return out;
+}
+function sanitizeLastAppliedAnnotation(rawValue, parentIsSecret) {
+  if (typeof rawValue !== "string") {
+    return rawValue;
+  }
+  try {
+    const parsed = JSON.parse(rawValue);
+    if (isRecord2(parsed)) {
+      const isSecret = parentIsSecret || parsed.kind === "Secret";
+      if (isSecret) {
+        const sanitized = sanitizeKubernetesObject(parsed);
+        return JSON.stringify(sanitized);
+      }
+    }
+  } catch {
+    if (parentIsSecret) {
+      return REDACTED;
+    }
+  }
+  return redactText(rawValue);
+}
+function sanitizeKubernetesObject(obj) {
+  if (!isRecord2(obj)) {
+    return obj;
+  }
+  const clone = { ...obj };
+  const kind = typeof clone.kind === "string" ? clone.kind : "";
+  const isSecret = kind === "Secret";
+  if (isSecret) {
+    if ("data" in clone) {
+      clone.data = redactRecordValues(clone.data);
+    }
+    if ("stringData" in clone) {
+      clone.stringData = redactRecordValues(clone.stringData);
+    }
+  }
+  if (kind === "ExecCredential" && isRecord2(clone.status)) {
+    const statusClone = { ...clone.status };
+    if (typeof statusClone.token === "string") {
+      statusClone.token = REDACTED;
+    }
+    if (typeof statusClone.clientKeyData === "string") {
+      statusClone.clientKeyData = REDACTED;
+    }
+    clone.status = statusClone;
+  }
+  if (isRecord2(clone.metadata)) {
+    const metaClone = { ...clone.metadata };
+    if (isRecord2(metaClone.annotations)) {
+      const annotationsClone = { ...metaClone.annotations };
+      if (LAST_APPLIED_ANNOTATION in annotationsClone) {
+        annotationsClone[LAST_APPLIED_ANNOTATION] = sanitizeLastAppliedAnnotation(
+          annotationsClone[LAST_APPLIED_ANNOTATION],
+          isSecret
+        );
+      }
+      metaClone.annotations = annotationsClone;
+    }
+    clone.metadata = metaClone;
+  }
+  if (Array.isArray(clone.items)) {
+    clone.items = clone.items.map((item) => sanitizeKubernetesObject(item));
+  }
+  return clone;
+}
+function extractSecretKeyNames(secretObj) {
+  if (!isRecord2(secretObj)) {
+    return [];
+  }
+  const keys = /* @__PURE__ */ new Set();
+  if (isRecord2(secretObj.data)) {
+    for (const key of Object.keys(secretObj.data)) {
+      keys.add(key);
+    }
+  }
+  if (isRecord2(secretObj.stringData)) {
+    for (const key of Object.keys(secretObj.stringData)) {
+      keys.add(key);
+    }
+  }
+  return [...keys].sort((a, b) => a.localeCompare(b));
+}
+function extractConfigMapKeyNames(configMapObj) {
+  if (!isRecord2(configMapObj)) {
+    return [];
+  }
+  const keys = /* @__PURE__ */ new Set();
+  if (isRecord2(configMapObj.data)) {
+    for (const key of Object.keys(configMapObj.data)) {
+      keys.add(key);
+    }
+  }
+  if (isRecord2(configMapObj.binaryData)) {
+    for (const key of Object.keys(configMapObj.binaryData)) {
+      keys.add(key);
+    }
+  }
+  return [...keys].sort((a, b) => a.localeCompare(b));
+}
+
+// src/worker/k8s/tree-projection.ts
+var WORKLOAD_SUBGROUPS = [
+  { key: "deployments", label: "Deployments", icon: "deployment" },
+  { key: "statefulsets", label: "StatefulSets", icon: "workload" },
+  { key: "daemonsets", label: "DaemonSets", icon: "workload" },
+  { key: "jobs", label: "Jobs", icon: "workload" },
+  { key: "cronjobs", label: "CronJobs", icon: "workload" },
+  { key: "pods", label: "Pods", icon: "pod" }
+];
+var NETWORK_SUBGROUPS = [
+  { key: "services", label: "Services", icon: "service" },
+  { key: "endpoints", label: "Endpoints", icon: "network" },
+  { key: "ingresses", label: "Ingress", icon: "network" }
+];
+var STORAGE_SUBGROUPS = [
+  { key: "persistentvolumes", label: "Persistent Volumes", icon: "storage" },
+  { key: "persistentvolumeclaims", label: "Persistent Volume Claims", icon: "storage" },
+  { key: "storageclasses", label: "Storage Classes", icon: "storage" }
+];
+var CONFIGURATION_SUBGROUPS = [
+  { key: "configmaps", label: "Config Maps", icon: "config" },
+  { key: "secrets", label: "Secrets", icon: "secret" }
+];
+function isRecord3(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function getMetadata(item) {
+  if (!isRecord3(item) || !isRecord3(item.metadata)) return {};
+  return item.metadata;
+}
+function sortByName(items, getName) {
+  return [...items].sort((a, b) => getName(a).localeCompare(getName(b)));
+}
+function encodeSeg(value) {
+  return encodeURIComponent(value);
+}
+function derivePodStatus(pod) {
+  const meta = getMetadata(pod);
+  const spec = isRecord3(pod.spec) ? pod.spec : {};
+  const statusObj = isRecord3(pod.status) ? pod.status : {};
+  const phase = typeof statusObj.phase === "string" ? statusObj.phase : "Unknown";
+  const podIp = typeof statusObj.podIP === "string" ? statusObj.podIP : "";
+  const specContainers = Array.isArray(spec.containers) ? spec.containers : [];
+  const containerStatuses = Array.isArray(statusObj.containerStatuses) ? statusObj.containerStatuses.filter(isRecord3) : [];
+  const initStatuses = Array.isArray(statusObj.initContainerStatuses) ? statusObj.initContainerStatuses.filter(isRecord3) : [];
+  const totalCount = Math.max(specContainers.length, containerStatuses.length);
+  const readyCount = containerStatuses.filter((c) => c.ready === true).length;
+  if (meta.deletionTimestamp) {
+    return {
+      status: "Terminating",
+      readyCount,
+      totalCount,
+      podIp,
+      tone: "warning",
+      icon: "status-warning"
+    };
+  }
+  let errorReason;
+  let progressingReason;
+  for (const cs of [...initStatuses, ...containerStatuses]) {
+    const state = isRecord3(cs.state) ? cs.state : void 0;
+    const waiting = state && isRecord3(state.waiting) ? state.waiting : void 0;
+    const terminated = state && isRecord3(state.terminated) ? state.terminated : void 0;
+    if (waiting && typeof waiting.reason === "string" && waiting.reason) {
+      const reason = waiting.reason;
+      if (reason === "CrashLoopBackOff" || reason === "ImagePullBackOff" || reason === "ErrImagePull" || reason === "CreateContainerConfigError" || reason === "InvalidImageName" || reason === "RunContainerError") {
+        errorReason = reason;
+      } else if (!progressingReason) {
+        progressingReason = reason;
+      }
+    } else if (terminated) {
+      const reason = typeof terminated.reason === "string" ? terminated.reason : "";
+      const exitCode = typeof terminated.exitCode === "number" ? terminated.exitCode : 0;
+      if (reason === "OOMKilled" || reason === "Error" || exitCode !== 0) {
+        errorReason = reason || `Error(${exitCode})`;
+      }
+    }
+  }
+  if (errorReason) {
+    return { status: errorReason, readyCount, totalCount, podIp, tone: "error", icon: "status-error" };
+  }
+  if (progressingReason) {
+    return {
+      status: progressingReason,
+      readyCount,
+      totalCount,
+      podIp,
+      tone: "progressing",
+      icon: "status-progressing"
+    };
+  }
+  if (phase === "Running") {
+    const allReady = totalCount === 0 || readyCount >= totalCount;
+    return {
+      status: "Running",
+      readyCount,
+      totalCount,
+      podIp,
+      tone: allReady ? "ready" : "progressing",
+      icon: allReady ? "status-ready" : "status-progressing"
+    };
+  }
+  if (phase === "Succeeded") {
+    return { status: "Succeeded", readyCount, totalCount, podIp, tone: "ready", icon: "status-ready" };
+  }
+  if (phase === "Pending") {
+    return { status: "Pending", readyCount, totalCount, podIp, tone: "progressing", icon: "status-progressing" };
+  }
+  if (phase === "Failed") {
+    return { status: "Failed", readyCount, totalCount, podIp, tone: "error", icon: "status-error" };
+  }
+  return { status: phase, readyCount, totalCount, podIp, tone: "muted", icon: "status-unknown" };
+}
+function deriveDeploymentStatus(dep) {
+  const spec = isRecord3(dep.spec) ? dep.spec : {};
+  const status = isRecord3(dep.status) ? dep.status : {};
+  const desired = typeof spec.replicas === "number" ? spec.replicas : 1;
+  const ready = typeof status.readyReplicas === "number" ? status.readyReplicas : 0;
+  const available = typeof status.availableReplicas === "number" ? status.availableReplicas : 0;
+  const conditions = Array.isArray(status.conditions) ? status.conditions.filter(isRecord3) : [];
+  const replicaFailure = conditions.find((c) => c.type === "ReplicaFailure" && c.status === "True");
+  const progressDeadline = conditions.find(
+    (c) => c.type === "Progressing" && c.status === "False" && c.reason === "ProgressDeadlineExceeded"
+  );
+  let tone;
+  let icon;
+  if (replicaFailure || progressDeadline) {
+    tone = "error";
+    icon = "status-error";
+  } else if (desired === 0) {
+    tone = "muted";
+    icon = "deployment";
+  } else if (ready >= desired && available >= desired) {
+    tone = "ready";
+    icon = "status-ready";
+  } else if (ready > 0) {
+    tone = "progressing";
+    icon = "status-progressing";
+  } else {
+    tone = "warning";
+    icon = "status-warning";
+  }
+  return { desired, ready, available, tone, icon, description: `${ready}/${desired}` };
+}
+function formatServicePorts(spec) {
+  if (!Array.isArray(spec.ports)) return "";
+  const parts = [];
+  for (const p of spec.ports) {
+    if (!isRecord3(p)) continue;
+    if (typeof p.port === "number") {
+      const proto = typeof p.protocol === "string" ? p.protocol : "TCP";
+      parts.push(`${p.port}/${proto}`);
+    }
+  }
+  return parts.join(", ");
+}
+function mapPodsToNodes(contextName, items, idScope, includeNamespaceInDesc) {
+  const sorted = sortByName(items, (item) => getMetadata(item).name ?? "");
+  const out = [];
+  for (const item of sorted) {
+    if (!isRecord3(item)) continue;
+    const meta = getMetadata(item);
+    const name = meta.name;
+    if (!name) continue;
+    const ns = meta.namespace ?? "default";
+    const spec = isRecord3(item.spec) ? item.spec : {};
+    const nodeName = typeof spec.nodeName === "string" ? spec.nodeName : void 0;
+    const podInfo = derivePodStatus(item);
+    const readyText = `${podInfo.readyCount}/${podInfo.totalCount}`;
+    const descParts = [`${podInfo.status} (${readyText})`];
+    if (includeNamespaceInDesc) {
+      descParts.push(ns);
+    }
+    out.push({
+      id: `${contextName}:${idScope}:pod:${ns}:${name}`,
+      kind: "pod",
+      label: name,
+      copyValue: name,
+      description: descParts.join(" \xB7 "),
+      tooltip: `Pod ${ns}/${name}
+Status: ${podInfo.status} (${readyText})
+IP: ${podInfo.podIp || "<none>"}${nodeName ? `
+Node: ${nodeName}` : ""}`,
+      icon: podInfo.icon,
+      tone: podInfo.tone,
+      expandable: true,
+      context: contextName,
+      namespace: ns,
+      resource: {
+        group: "",
+        version: "v1",
+        kind: "Pod",
+        plural: "pods",
+        name,
+        namespace: ns,
+        uid: meta.uid,
+        resourceVersion: meta.resourceVersion,
+        creationTimestamp: meta.creationTimestamp,
+        namespaced: true,
+        nodeName,
+        podStatus: podInfo.status,
+        podReady: readyText,
+        podIp: podInfo.podIp,
+        status: podInfo.status
+      },
+      actions: ["refresh-branch", "copy-name", "show-info"]
+    });
+  }
+  return out;
+}
+function buildPodInfoLeaves(contextName, namespace, podName, resource, status, readyText, podIp, tone, icon) {
+  const finalIp = podIp && podIp.length > 0 ? podIp : "<none>";
+  const baseId = `${contextName}:pod-info:${namespace}:${podName}`;
+  return [
+    {
+      id: `${baseId}:status`,
+      kind: "pod-info",
+      label: `${status} (${readyText})`,
+      copyValue: `${status} (${readyText})`,
+      tooltip: `Pod status: ${status}, ready containers: ${readyText}`,
+      icon,
+      tone,
+      expandable: false,
+      context: contextName,
+      namespace,
+      resource: { ...resource, podStatus: status, podReady: readyText },
+      actions: ["copy-name"]
+    },
+    {
+      id: `${baseId}:ip`,
+      kind: "pod-info",
+      label: `IP: ${finalIp}`,
+      copyValue: finalIp === "<none>" ? "" : finalIp,
+      tooltip: `Pod IP: ${finalIp}`,
+      icon: "network",
+      tone: finalIp === "<none>" ? "muted" : "neutral",
+      expandable: false,
+      context: contextName,
+      namespace,
+      resource: { ...resource, podIp: finalIp },
+      actions: finalIp === "<none>" ? [] : ["copy-name"]
+    }
+  ];
+}
+function fitTreeResponseToIpcBudget(response, maxBytes = MAX_RESPONSE_BYTES) {
+  const measure = (candidate) => Buffer.byteLength(JSON.stringify(candidate), "utf8");
+  if (measure(response) <= maxBytes) {
+    return response;
+  }
+  const truncationWarning = response.warning ?? `Result truncated to stay within the ${Math.floor(maxBytes / 1024)} KiB Orca IPC response budget.`;
+  let low = 0;
+  let high = response.nodes.length;
+  let bestCount = 0;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const candidate = {
+      ...response,
+      nodes: response.nodes.slice(0, mid),
+      truncated: true,
+      warning: truncationWarning
+    };
+    if (measure(candidate) <= maxBytes) {
+      bestCount = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return {
+    ...response,
+    nodes: response.nodes.slice(0, bestCount),
+    truncated: true,
+    warning: truncationWarning
+  };
+}
+function buildNodeInfoSummary(snapshot, req) {
+  const ctx = snapshot.contexts.get(req.context);
+  const cluster = ctx ? snapshot.clusters.get(ctx.cluster) : void 0;
+  const res = req.resource;
+  const fields = [];
+  const warnings = [];
+  fields.push({ label: "Context", value: req.context, mono: true });
+  if (ctx?.cluster) fields.push({ label: "Cluster", value: ctx.cluster, mono: true });
+  if (cluster?.server) fields.push({ label: "API Server", value: cluster.server, mono: true });
+  if (req.namespace ?? res?.namespace) {
+    fields.push({ label: "Namespace", value: req.namespace ?? res?.namespace, mono: true });
+  }
+  if (res?.kind) fields.push({ label: "Kind", value: res.kind });
+  if (res?.name) fields.push({ label: "Name", value: res.name, mono: true });
+  if (res?.group !== void 0 || res?.version) {
+    const apiVer = res.group ? `${res.group}/${res.version ?? ""}` : res.version ?? "";
+    if (apiVer) fields.push({ label: "API Version", value: apiVer, mono: true });
+  }
+  if (res?.uid) fields.push({ label: "UID", value: res.uid, mono: true });
+  if (res?.resourceVersion) fields.push({ label: "Resource Version", value: res.resourceVersion, mono: true });
+  if (res?.namespaced !== void 0) {
+    fields.push({ label: "Scope", value: res.namespaced ? "Namespaced" : "Cluster" });
+  }
+  if (res?.status ?? res?.podStatus) {
+    fields.push({ label: "Status", value: res.status ?? res.podStatus });
+  }
+  if (res?.podReady) fields.push({ label: "Ready", value: res.podReady, mono: true });
+  if (res?.podIp) fields.push({ label: "Pod IP", value: res.podIp, mono: true });
+  if (res?.nodeName) fields.push({ label: "Node", value: res.nodeName, mono: true });
+  if (res?.replicas) fields.push({ label: "Replicas", value: res.replicas, mono: true });
+  if (res?.serviceType) fields.push({ label: "Service Type", value: res.serviceType });
+  if (res?.clusterIp) fields.push({ label: "Cluster IP", value: res.clusterIp, mono: true });
+  if (res?.ports) fields.push({ label: "Ports", value: res.ports, mono: true });
+  if (res?.key) fields.push({ label: "Key", value: res.key, mono: true });
+  if (res?.chart) fields.push({ label: "Chart", value: res.chart, mono: true });
+  if (res?.appVersion) fields.push({ label: "App Version", value: res.appVersion, mono: true });
+  if (res?.revision !== void 0) fields.push({ label: "Revision", value: String(res.revision), mono: true });
+  if (res?.updated) fields.push({ label: "Updated", value: res.updated, mono: true });
+  if (res?.creationTimestamp) fields.push({ label: "Created", value: res.creationTimestamp, mono: true });
+  if (req.nodeKind === "context" && ctx?.sourcePath) {
+    fields.push({ label: "Kubeconfig Source", value: ctx.sourcePath, mono: true });
+  }
+  if (res?.selectorError) warnings.push(res.selectorError);
+  if (req.nodeKind === "secret" || req.nodeKind === "data-key" && res?.kind === "Secret") {
+    warnings.push("Secret values are never exposed in tree listings.");
+  }
+  return {
+    nodeId: req.nodeId,
+    nodeKind: req.nodeKind,
+    title: res?.key ?? res?.name ?? req.context,
+    subtitle: res?.kind ? `${res.kind}${req.namespace ? ` \xB7 ${req.namespace}` : ""}` : req.nodeKind,
+    fields,
+    ...warnings.length > 0 ? { warnings } : {}
+  };
+}
+
+// src/worker/k8s/crd-service.ts
+function parseCrdNameParts(crdName) {
+  const dotIdx = crdName.indexOf(".");
+  if (dotIdx <= 0) {
+    return { plural: crdName, group: "" };
+  }
+  return {
+    plural: crdName.slice(0, dotIdx),
+    group: crdName.slice(dotIdx + 1)
+  };
+}
+function selectServedCrdVersion(crd) {
+  const versions = crd.spec?.versions;
+  if (!Array.isArray(versions) || versions.length === 0) return void 0;
+  const storageServed = versions.find((v) => v.served === true && v.storage === true && v.name);
+  if (storageServed?.name) return storageServed.name;
+  const firstServed = versions.find((v) => v.served === true && v.name);
+  return firstServed?.name;
+}
+async function listCrdDefinitions(deps, snapshot, contextName, activeNs, forceRefresh, signal) {
+  const scopeKey = `${snapshot.identityEpoch}:${contextName}:crds`;
+  const { value: list } = await deps.coordinator.execute(
+    { cacheKey: scopeKey, scopeKey, forceRefresh, signal },
+    async () => (await deps.transport.requestJson(snapshot, contextName, {
+      path: "/apis/apiextensions.k8s.io/v1/customresourcedefinitions",
+      preferPartialMetadata: true,
+      budgetStage: "crd-definition-list",
+      signal
+    })).data
+  );
+  const parsedEntries = (list.items ?? []).map((item) => {
+    const meta = getMetadata(item);
+    const crdName = meta.name;
+    if (!crdName) return null;
+    const fromName = parseCrdNameParts(crdName);
+    const plural = item.spec?.names?.plural || fromName.plural;
+    const group = item.spec?.group || fromName.group;
+    const servedVersion = selectServedCrdVersion(item);
+    return {
+      crdName,
+      plural,
+      group,
+      version: servedVersion,
+      uid: meta.uid,
+      resourceVersion: meta.resourceVersion,
+      creationTimestamp: meta.creationTimestamp,
+      scope: item.spec?.scope,
+      kind: item.spec?.names?.kind,
+      listKind: item.spec?.names?.listKind
+    };
+  }).filter((entry) => entry !== null);
+  const pluralCounts = /* @__PURE__ */ new Map();
+  for (const entry of parsedEntries) {
+    pluralCounts.set(entry.plural, (pluralCounts.get(entry.plural) ?? 0) + 1);
+  }
+  parsedEntries.sort((a, b) => {
+    const byPlural = a.plural.localeCompare(b.plural);
+    return byPlural !== 0 ? byPlural : a.group.localeCompare(b.group);
+  });
+  const nodes = parsedEntries.map((entry) => {
+    const groupVersion = entry.version ? `${entry.group}/${entry.version}` : entry.group;
+    const isDuplicatePlural = (pluralCounts.get(entry.plural) ?? 0) > 1;
+    return {
+      id: `${contextName}:crd:${entry.crdName}`,
+      kind: "crd",
+      label: entry.plural,
+      copyValue: entry.crdName,
+      description: isDuplicatePlural ? entry.group : void 0,
+      tooltip: `${entry.plural} (${groupVersion || entry.crdName})
+CRD: ${entry.crdName}`,
+      icon: "crd",
+      tone: "neutral",
+      expandable: true,
+      context: contextName,
+      namespace: activeNs,
+      resource: {
+        crdName: entry.crdName,
+        name: entry.crdName,
+        plural: entry.plural,
+        group: entry.group,
+        version: entry.version,
+        kind: entry.kind ?? "CustomResourceDefinition",
+        listKind: entry.listKind,
+        namespaced: entry.scope ? entry.scope === "Namespaced" : void 0,
+        uid: entry.uid,
+        resourceVersion: entry.resourceVersion,
+        creationTimestamp: entry.creationTimestamp
+      },
+      actions: ["refresh-branch", "copy-name", "show-info"]
+    };
+  });
+  return {
+    nodes,
+    listResourceVersion: list.metadata?.resourceVersion,
+    fetchedAt: deps.now()
+  };
+}
+async function listCrdInstances(deps, snapshot, contextName, activeNs, resource, cursor, forceRefresh, signal) {
+  const crdName = cursor?.crdName ?? resource?.crdName ?? resource?.name ?? "";
+  if (!crdName) {
+    throw new K8sTransportError("INVALID_PARAMS", "CRD name is required to list custom resource instances.");
+  }
+  if (cursor && deps.now() > cursor.expiresAt) {
+    throw new K8sTransportError(
+      "EXPIRED",
+      "Continuation cursor expired. Refresh the CRD branch to reload instances."
+    );
+  }
+  const crdRes = await deps.transport.requestJson(snapshot, contextName, {
+    path: `/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${encodeSeg(crdName)}`,
+    preferPartialMetadata: false,
+    budgetStage: "crd-definition-verify",
+    signal
+  });
+  const crdObj = crdRes.data;
+  const liveMeta = getMetadata(crdObj);
+  const liveUid = liveMeta.uid ?? "";
+  const liveRv = liveMeta.resourceVersion ?? "";
+  const expectedUid = cursor?.crdUid ?? resource?.uid;
+  const expectedRv = cursor?.crdResourceVersion ?? resource?.resourceVersion;
+  if (expectedUid && liveUid && expectedUid !== liveUid) {
+    throw new K8sTransportError(
+      "RESOURCE_CHANGED",
+      `CRD "${crdName}" UID changed (${expectedUid} -> ${liveUid}). Refresh Custom Resources and retry.`
+    );
+  }
+  if (expectedRv && liveRv && expectedRv !== liveRv) {
+    throw new K8sTransportError(
+      "RESOURCE_CHANGED",
+      `CRD "${crdName}" resourceVersion changed (${expectedRv} -> ${liveRv}). Refresh Custom Resources and retry.`
+    );
+  }
+  const group = crdObj.spec?.group;
+  const plural = crdObj.spec?.names?.plural;
+  const expectedKind = crdObj.spec?.names?.kind;
+  const expectedListKind = crdObj.spec?.names?.listKind ?? (expectedKind ? `${expectedKind}List` : void 0);
+  const scope = crdObj.spec?.scope;
+  const version = selectServedCrdVersion(crdObj);
+  if (!group || !plural || !version || scope !== "Namespaced" && scope !== "Cluster") {
+    throw new K8sTransportError(
+      "CONFLICT",
+      `CRD "${crdName}" does not declare a valid served group/version/plural/scope.`
+    );
+  }
+  const isNamespaced = scope === "Namespaced";
+  const discoveryRes = await deps.transport.requestJson(snapshot, contextName, {
+    path: `/apis/${encodeSeg(group)}/${encodeSeg(version)}`,
+    preferPartialMetadata: false,
+    signal
+  });
+  const liveResource = (discoveryRes.data.resources ?? []).find((r) => r.name === plural);
+  if (!liveResource) {
+    throw new K8sTransportError(
+      "CONFLICT",
+      `CRD "${crdName}" (${group}/${version}/${plural}) is not served in live API discovery.`
+    );
+  }
+  if (liveResource.namespaced !== isNamespaced) {
+    throw new K8sTransportError(
+      "CONFLICT",
+      `CRD "${crdName}" scope mismatch between CRD (${scope}) and live API discovery.`
+    );
+  }
+  if (expectedKind && liveResource.kind && liveResource.kind !== expectedKind) {
+    throw new K8sTransportError(
+      "CONFLICT",
+      `CRD "${crdName}" kind mismatch (${expectedKind} vs ${liveResource.kind}).`
+    );
+  }
+  const effectiveNs = isNamespaced ? activeNs : void 0;
+  const queryKey = `${snapshot.identityEpoch}:${contextName}:crd-instances:${group}/${version}/${plural}:${effectiveNs ?? "_cluster"}`;
+  if (cursor) {
+    if (cursor.queryKey !== queryKey) {
+      throw new K8sTransportError(
+        "EXPIRED",
+        "Continuation cursor does not match the current query context or namespace."
+      );
+    }
+    if (cursor.group !== group || cursor.version !== version || cursor.plural !== plural || cursor.namespaced !== isNamespaced) {
+      throw new K8sTransportError(
+        "RESOURCE_CHANGED",
+        "Continuation cursor no longer matches the served CRD GVR."
+      );
+    }
+  }
+  const listPath = isNamespaced ? `/apis/${encodeSeg(group)}/${encodeSeg(version)}/namespaces/${encodeSeg(activeNs)}/${encodeSeg(plural)}` : `/apis/${encodeSeg(group)}/${encodeSeg(version)}/${encodeSeg(plural)}`;
+  const fetchInstances = async () => {
+    const res = await deps.transport.requestJson(snapshot, contextName, {
+      path: listPath,
+      query: {
+        limit: deps.crdPageLimit,
+        ...cursor ? { continue: cursor.token } : {}
+      },
+      preferPartialMetadata: true,
+      budgetStage: "crd-instance-list",
+      signal
+    });
+    return res.data;
+  };
+  const list = cursor ? await fetchInstances() : (await deps.coordinator.execute(
+    {
+      cacheKey: queryKey,
+      scopeKey: `${snapshot.identityEpoch}:${contextName}:crds:${crdName}`,
+      forceRefresh,
+      signal
+    },
+    fetchInstances
+  )).value;
+  const listRv = list.metadata?.resourceVersion ?? "";
+  if (expectedListKind && list.kind && list.kind !== "PartialObjectMetadataList" && list.kind !== expectedListKind) {
+    throw new K8sTransportError(
+      "CONFLICT",
+      `CRD "${crdName}" listKind mismatch (expected ${expectedListKind}, received ${list.kind}).`
+    );
+  }
+  if (cursor && cursor.listResourceVersion && listRv && cursor.listResourceVersion !== listRv) {
+    throw new K8sTransportError(
+      "EXPIRED",
+      `CRD instance list resourceVersion changed during pagination (${cursor.listResourceVersion} -> ${listRv}). Refresh to reload.`
+    );
+  }
+  const recheckRes = await deps.transport.requestJson(snapshot, contextName, {
+    path: `/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${encodeSeg(crdName)}`,
+    preferPartialMetadata: false,
+    budgetStage: "crd-definition-verify",
+    signal
+  });
+  const recheckMeta = getMetadata(recheckRes.data);
+  if (liveUid && recheckMeta.uid && recheckMeta.uid !== liveUid || liveRv && recheckMeta.resourceVersion && recheckMeta.resourceVersion !== liveRv) {
+    throw new K8sTransportError(
+      "RESOURCE_CHANGED",
+      `CRD "${crdName}" definition changed while listing instances. Refresh Custom Resources and retry.`
+    );
+  }
+  const items = sortByName(list.items ?? [], (item) => getMetadata(item).name ?? "");
+  const nodes = items.map((item) => {
+    const meta = getMetadata(item);
+    const name = meta.name;
+    if (!name) return null;
+    const itemNs = isNamespaced ? meta.namespace ?? activeNs : void 0;
+    return {
+      id: `${contextName}:crd-inst:${crdName}:${itemNs ?? "_cluster"}:${name}`,
+      kind: "crd-instance",
+      label: name,
+      copyValue: name,
+      tooltip: `${expectedKind ?? plural} (${group}/${version})
+${itemNs ? `${itemNs}/${name}` : name}`,
+      icon: "crd",
+      tone: "neutral",
+      expandable: false,
+      context: contextName,
+      namespace: itemNs,
+      resource: {
+        group,
+        version,
+        kind: expectedKind ?? plural,
+        listKind: expectedListKind,
+        plural,
+        crdName,
+        name,
+        namespace: itemNs,
+        uid: meta.uid,
+        resourceVersion: meta.resourceVersion,
+        creationTimestamp: meta.creationTimestamp,
+        namespaced: isNamespaced
+      },
+      actions: ["copy-name", "show-info"]
+    };
+  }).filter((n) => n !== null);
+  const nextContinue = list.metadata?.continue;
+  if (typeof nextContinue === "string" && nextContinue.length > 0) {
+    const nextCursor = {
+      token: nextContinue,
+      group,
+      version,
+      plural,
+      crdName,
+      namespaced: isNamespaced,
+      namespace: effectiveNs,
+      crdUid: liveUid,
+      crdResourceVersion: liveRv,
+      listResourceVersion: listRv || cursor?.listResourceVersion || "",
+      queryKey,
+      expiresAt: deps.now() + deps.crdCursorTtlMs
+    };
+    nodes.push({
+      id: `${contextName}:load-more:${crdName}:${nextContinue.slice(0, 16)}`,
+      kind: "load-more",
+      label: "Load more...",
+      copyValue: "",
+      description: `${group}/${version}`,
+      tooltip: `Load next page of ${plural} (${group}/${version})`,
+      icon: "more",
+      tone: "progressing",
+      expandable: false,
+      context: contextName,
+      namespace: effectiveNs,
+      resource: {
+        crdName,
+        group,
+        version,
+        plural,
+        namespaced: isNamespaced
+      },
+      cursor: nextCursor,
+      actions: ["load-more"]
+    });
+  }
+  return {
+    nodes,
+    listResourceVersion: listRv || void 0,
+    fetchedAt: deps.now()
+  };
+}
+
+// src/worker/k8s/helm-secrets.ts
+import { gunzipSync } from "node:zlib";
+var MAX_HELM_INFLATED_BYTES = 2 * 1024 * 1024;
+var MAX_HELM_ENCODED_BYTES = 2 * 1024 * 1024;
+function isRecord4(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isGzipMagic(buf) {
+  return buf.byteLength >= 2 && buf[0] === 31 && buf[1] === 139;
+}
+function mapHelmStatusToTone(status) {
+  const lower = status.toLowerCase();
+  if (lower === "deployed") return "ready";
+  if (lower.startsWith("pending")) return "progressing";
+  if (lower === "failed") return "error";
+  if (lower === "superseded" || lower === "uninstalled" || lower === "uninstalling") return "muted";
+  return "warning";
+}
+function formatRelativeTime(isoTimestamp, nowMs = Date.now()) {
+  if (!isoTimestamp) return "";
+  const ts = Date.parse(isoTimestamp);
+  if (!Number.isFinite(ts)) return "";
+  const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1e3));
+  if (diffSec < 60) return `${diffSec}s ago`;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 30) return `${diffDay}d ago`;
+  const diffMo = Math.floor(diffDay / 30);
+  return `${diffMo}mo ago`;
+}
+function decodeHelmReleaseSecret(secretObj, maxInflatedBytes = MAX_HELM_INFLATED_BYTES) {
+  if (!isRecord4(secretObj)) return null;
+  const meta = isRecord4(secretObj.metadata) ? secretObj.metadata : void 0;
+  const labels = meta && isRecord4(meta.labels) ? meta.labels : void 0;
+  const secretName = typeof meta?.name === "string" ? meta.name : "";
+  const namespace = typeof meta?.namespace === "string" ? meta.namespace : "default";
+  const owner = typeof labels?.owner === "string" ? labels.owner : "";
+  const secretType = typeof secretObj.type === "string" ? secretObj.type : "";
+  if (owner !== "helm" && secretType !== "helm.sh/release.v1") {
+    return null;
+  }
+  const data = isRecord4(secretObj.data) ? secretObj.data : void 0;
+  const encodedRelease = typeof data?.release === "string" ? data.release.trim() : "";
+  if (!encodedRelease || Buffer.byteLength(encodedRelease, "utf8") > MAX_HELM_ENCODED_BYTES) {
+    return null;
+  }
+  let payloadBuf = Buffer.from(encodedRelease, "base64");
+  if (!isGzipMagic(payloadBuf)) {
+    const innerText = payloadBuf.toString("utf8").trim();
+    if (innerText.length > 0 && innerText.length <= MAX_HELM_ENCODED_BYTES) {
+      const decodedSecond = Buffer.from(innerText, "base64");
+      if (isGzipMagic(decodedSecond) || decodedSecond.toString("utf8").trimStart().startsWith("{")) {
+        payloadBuf = decodedSecond;
+      }
+    }
+  }
+  let jsonText;
+  if (isGzipMagic(payloadBuf)) {
+    try {
+      const inflated = gunzipSync(payloadBuf, { maxOutputLength: maxInflatedBytes });
+      jsonText = inflated.toString("utf8");
+    } catch {
+      return null;
+    }
+  } else {
+    if (payloadBuf.byteLength > maxInflatedBytes) {
+      return null;
+    }
+    jsonText = payloadBuf.toString("utf8");
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return null;
+  }
+  if (!isRecord4(parsed)) return null;
+  const releaseName = typeof parsed.name === "string" && parsed.name.trim() || typeof labels?.name === "string" && labels.name.trim() || "";
+  if (!releaseName) return null;
+  const rawRevision = typeof parsed.version === "number" ? parsed.version : typeof labels?.version === "string" ? Number(labels.version) : NaN;
+  if (!Number.isInteger(rawRevision) || rawRevision < 1) {
+    return null;
+  }
+  const info = isRecord4(parsed.info) ? parsed.info : void 0;
+  const chartObj = isRecord4(parsed.chart) ? parsed.chart : void 0;
+  const chartMeta = chartObj && isRecord4(chartObj.metadata) ? chartObj.metadata : void 0;
+  const status = typeof info?.status === "string" && info.status.trim() || typeof labels?.status === "string" && labels.status.trim() || "unknown";
+  const chartName = typeof chartMeta?.name === "string" ? chartMeta.name : void 0;
+  const chartVersion = typeof chartMeta?.version === "string" ? chartMeta.version : void 0;
+  const chart = chartName && chartVersion ? `${chartName}-${chartVersion}` : chartName;
+  return {
+    release: releaseName,
+    namespace: typeof parsed.namespace === "string" && parsed.namespace.trim() || namespace,
+    revision: rawRevision,
+    status,
+    updated: typeof info?.last_deployed === "string" ? info.last_deployed : void 0,
+    chart,
+    appVersion: typeof chartMeta?.appVersion === "string" ? chartMeta.appVersion : void 0,
+    description: typeof info?.description === "string" ? info.description.slice(0, 160) : void 0,
+    secretName
+  };
+}
+function groupHelmReleaseSecrets(secretItems, maxInflatedBytes = MAX_HELM_INFLATED_BYTES) {
+  const byRelease = /* @__PURE__ */ new Map();
+  for (const item of secretItems) {
+    const summary = decodeHelmReleaseSecret(item, maxInflatedBytes);
+    if (!summary) continue;
+    const key = `${summary.namespace}/${summary.release}`;
+    const list = byRelease.get(key) ?? [];
+    list.push(summary);
+    byRelease.set(key, list);
+  }
+  const groups = [];
+  for (const revisions of byRelease.values()) {
+    revisions.sort((a, b) => b.revision - a.revision);
+    const latest = revisions[0];
+    if (!latest) continue;
+    groups.push({
+      release: latest.release,
+      namespace: latest.namespace,
+      latestRevision: latest.revision,
+      status: latest.status,
+      tone: mapHelmStatusToTone(latest.status),
+      updated: latest.updated,
+      chart: latest.chart,
+      appVersion: latest.appVersion,
+      revisions
+    });
+  }
+  groups.sort((a, b) => a.release.localeCompare(b.release));
+  return groups;
+}
+
+// src/worker/k8s/selectors.ts
+var LABEL_PREFIX_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
+var LABEL_NAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$/;
+var LABEL_VALUE_RE = /^(?:[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?)?$/;
+function isRecord5(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isValidLabelKey(key) {
+  if (!key || key.length > 317) return false;
+  const slashIdx = key.indexOf("/");
+  if (slashIdx === -1) {
+    return key.length <= 63 && LABEL_NAME_RE.test(key);
+  }
+  const prefix = key.slice(0, slashIdx);
+  const name = key.slice(slashIdx + 1);
+  if (!prefix || prefix.length > 253 || !name || name.length > 63 || name.includes("/")) {
+    return false;
+  }
+  return LABEL_PREFIX_RE.test(prefix) && LABEL_NAME_RE.test(name);
+}
+function isValidLabelValue(value) {
+  return value.length <= 63 && LABEL_VALUE_RE.test(value);
+}
+function buildControllerLabelSelector(rawSelector) {
+  if (!isRecord5(rawSelector)) {
+    return { valid: false, reason: "Selector is missing or not an object." };
+  }
+  const clauses = [];
+  if (rawSelector.matchLabels !== void 0) {
+    if (!isRecord5(rawSelector.matchLabels)) {
+      return { valid: false, reason: "selector.matchLabels must be a key-value map." };
+    }
+    const entries = Object.entries(rawSelector.matchLabels).sort(([a], [b]) => a.localeCompare(b));
+    for (const [key, val] of entries) {
+      if (typeof val !== "string") {
+        return { valid: false, reason: `Label value for "${key}" must be a string.` };
+      }
+      if (!isValidLabelKey(key)) {
+        return { valid: false, reason: `Invalid label key "${key}".` };
+      }
+      if (!isValidLabelValue(val)) {
+        return { valid: false, reason: `Invalid label value for "${key}".` };
+      }
+      clauses.push(`${key}=${val}`);
+    }
+  }
+  if (rawSelector.matchExpressions !== void 0) {
+    if (!Array.isArray(rawSelector.matchExpressions)) {
+      return { valid: false, reason: "selector.matchExpressions must be an array." };
+    }
+    for (const expr of rawSelector.matchExpressions) {
+      if (!isRecord5(expr)) {
+        return { valid: false, reason: "matchExpressions entry must be an object." };
+      }
+      const key = typeof expr.key === "string" ? expr.key : "";
+      const operator = typeof expr.operator === "string" ? expr.operator : "";
+      if (!isValidLabelKey(key)) {
+        return { valid: false, reason: `Invalid matchExpression label key "${key}".` };
+      }
+      if (operator === "Exists") {
+        if (Array.isArray(expr.values) && expr.values.length > 0) {
+          return { valid: false, reason: `Operator "Exists" for "${key}" must not specify values.` };
+        }
+        clauses.push(key);
+      } else if (operator === "DoesNotExist") {
+        if (Array.isArray(expr.values) && expr.values.length > 0) {
+          return {
+            valid: false,
+            reason: `Operator "DoesNotExist" for "${key}" must not specify values.`
+          };
+        }
+        clauses.push(`!${key}`);
+      } else if (operator === "In" || operator === "NotIn") {
+        if (!Array.isArray(expr.values) || expr.values.length === 0) {
+          return {
+            valid: false,
+            reason: `Operator "${operator}" for "${key}" requires non-empty values.`
+          };
+        }
+        const validatedValues = [];
+        for (const item of expr.values) {
+          if (typeof item !== "string" || !isValidLabelValue(item)) {
+            return {
+              valid: false,
+              reason: `Invalid matchExpression value for "${key}".`
+            };
+          }
+          validatedValues.push(item);
+        }
+        const opToken = operator === "In" ? "in" : "notin";
+        clauses.push(`${key} ${opToken} (${validatedValues.join(",")})`);
+      } else {
+        return { valid: false, reason: `Unsupported matchExpression operator "${operator}".` };
+      }
+    }
+  }
+  if (clauses.length === 0) {
+    return { valid: false, reason: "Selector is empty and would match all Pods." };
+  }
+  return { valid: true, selector: clauses.join(",") };
+}
+function buildServiceLabelSelector(rawSelector) {
+  if (!isRecord5(rawSelector)) {
+    return { valid: false, reason: "Service has no selector." };
+  }
+  const entries = Object.entries(rawSelector).sort(([a], [b]) => a.localeCompare(b));
+  if (entries.length === 0) {
+    return { valid: false, reason: "Service selector is empty." };
+  }
+  const clauses = [];
+  for (const [key, val] of entries) {
+    if (typeof val !== "string") {
+      return { valid: false, reason: `Service selector value for "${key}" must be a string.` };
+    }
+    if (!isValidLabelKey(key)) {
+      return { valid: false, reason: `Invalid Service selector key "${key}".` };
+    }
+    if (!isValidLabelValue(val)) {
+      return { valid: false, reason: `Invalid Service selector value for "${key}".` };
+    }
+    clauses.push(`${key}=${val}`);
+  }
+  return { valid: true, selector: clauses.join(",") };
+}
+function formatNodeFieldSelector(nodeName) {
+  return `spec.nodeName=${nodeName}`;
+}
+
+// src/worker/k8s/tree-service.ts
+var DEFAULT_CRD_PAGE_LIMIT = 100;
+var DEFAULT_CRD_CURSOR_TTL_MS = 2 * 60 * 1e3;
+var PARTIAL_SUBGROUP_CONFIGS = {
+  statefulsets: {
+    path: (ns) => `/apis/apps/v1/namespaces/${encodeSeg(ns)}/statefulsets`,
+    nodeKind: "statefulset",
+    kind: "StatefulSet",
+    group: "apps",
+    version: "v1",
+    plural: "statefulsets",
+    icon: "workload",
+    expandable: true,
+    namespaced: true
+  },
+  daemonsets: {
+    path: (ns) => `/apis/apps/v1/namespaces/${encodeSeg(ns)}/daemonsets`,
+    nodeKind: "daemonset",
+    kind: "DaemonSet",
+    group: "apps",
+    version: "v1",
+    plural: "daemonsets",
+    icon: "workload",
+    expandable: true,
+    namespaced: true
+  },
+  jobs: {
+    path: (ns) => `/apis/batch/v1/namespaces/${encodeSeg(ns)}/jobs`,
+    nodeKind: "job",
+    kind: "Job",
+    group: "batch",
+    version: "v1",
+    plural: "jobs",
+    icon: "workload",
+    expandable: true,
+    namespaced: true
+  },
+  cronjobs: {
+    path: (ns) => `/apis/batch/v1/namespaces/${encodeSeg(ns)}/cronjobs`,
+    nodeKind: "cronjob",
+    kind: "CronJob",
+    group: "batch",
+    version: "v1",
+    plural: "cronjobs",
+    icon: "workload",
+    expandable: false,
+    namespaced: true
+  },
+  endpoints: {
+    path: (ns) => `/api/v1/namespaces/${encodeSeg(ns)}/endpoints`,
+    nodeKind: "endpoint",
+    kind: "Endpoints",
+    group: "",
+    version: "v1",
+    plural: "endpoints",
+    icon: "network",
+    expandable: false,
+    namespaced: true
+  },
+  ingresses: {
+    path: (ns) => `/apis/networking.k8s.io/v1/namespaces/${encodeSeg(ns)}/ingresses`,
+    nodeKind: "ingress",
+    kind: "Ingress",
+    group: "networking.k8s.io",
+    version: "v1",
+    plural: "ingresses",
+    icon: "network",
+    expandable: false,
+    namespaced: true
+  },
+  persistentvolumes: {
+    path: () => "/api/v1/persistentvolumes",
+    nodeKind: "persistentvolume",
+    kind: "PersistentVolume",
+    group: "",
+    version: "v1",
+    plural: "persistentvolumes",
+    icon: "storage",
+    expandable: false,
+    namespaced: false
+  },
+  persistentvolumeclaims: {
+    path: (ns) => `/api/v1/namespaces/${encodeSeg(ns)}/persistentvolumeclaims`,
+    nodeKind: "persistentvolumeclaim",
+    kind: "PersistentVolumeClaim",
+    group: "",
+    version: "v1",
+    plural: "persistentvolumeclaims",
+    icon: "storage",
+    expandable: false,
+    namespaced: true
+  },
+  storageclasses: {
+    path: () => "/apis/storage.k8s.io/v1/storageclasses",
+    nodeKind: "storageclass",
+    kind: "StorageClass",
+    group: "storage.k8s.io",
+    version: "v1",
+    plural: "storageclasses",
+    icon: "storage",
+    expandable: false,
+    namespaced: false
+  },
+  configmaps: {
+    path: (ns) => `/api/v1/namespaces/${encodeSeg(ns)}/configmaps`,
+    nodeKind: "configmap",
+    kind: "ConfigMap",
+    group: "",
+    version: "v1",
+    plural: "configmaps",
+    icon: "config",
+    expandable: true,
+    namespaced: true
+  },
+  secrets: {
+    path: (ns) => `/api/v1/namespaces/${encodeSeg(ns)}/secrets`,
+    nodeKind: "secret",
+    kind: "Secret",
+    group: "",
+    version: "v1",
+    plural: "secrets",
+    icon: "secret",
+    expandable: true,
+    namespaced: true
+  }
+};
+var ClustersTreeService = class {
+  transport;
+  coordinator;
+  crdPageLimit;
+  crdCursorTtlMs;
+  maxIpcResponseBytes;
+  now;
+  constructor(options) {
+    this.transport = options.transport;
+    this.coordinator = options.coordinator;
+    this.crdPageLimit = options.crdPageLimit ?? DEFAULT_CRD_PAGE_LIMIT;
+    this.crdCursorTtlMs = options.crdCursorTtlMs ?? DEFAULT_CRD_CURSOR_TTL_MS;
+    this.maxIpcResponseBytes = options.maxIpcResponseBytes ?? MAX_RESPONSE_BYTES;
+    this.now = options.now ?? (() => Date.now());
+  }
+  buildRootContextNodes(snapshot) {
+    const nodes = [];
+    for (const ctx of snapshot.contexts.values()) {
+      const cluster = snapshot.clusters.get(ctx.cluster);
+      const isCurrent = snapshot.activeContext === ctx.name;
+      const effectiveNs = (isCurrent ? snapshot.activeNamespace : void 0) ?? ctx.namespace ?? "default";
+      nodes.push({
+        id: `context:${ctx.name}`,
+        kind: "context",
+        label: ctx.name,
+        copyValue: ctx.name,
+        description: isCurrent ? effectiveNs : void 0,
+        tooltip: cluster?.server ? `${ctx.name}
+${cluster.server}
+Namespace: ${effectiveNs}` : `${ctx.name}
+Namespace: ${effectiveNs}`,
+        icon: "cluster",
+        tone: isCurrent ? "ready" : "muted",
+        expandable: isCurrent,
+        expanded: isCurrent,
+        context: ctx.name,
+        namespace: effectiveNs,
+        resource: { kind: "Context", name: ctx.name, namespace: effectiveNs },
+        actions: isCurrent ? ["refresh-branch", "copy-name", "show-info"] : ["copy-name", "show-info"],
+        children: isCurrent ? this.buildGroupNodes(ctx.name, effectiveNs) : void 0
+      });
+    }
+    return nodes;
+  }
+  buildGroupNodes(contextName, namespace) {
+    return EXPLORER_GROUP_SPECS.map((spec) => ({
+      id: `${contextName}:group:${spec.key}`,
+      kind: "group",
+      label: spec.label,
+      copyValue: spec.label,
+      icon: spec.icon,
+      expandable: true,
+      expanded: false,
+      context: contextName,
+      namespace,
+      resource: { groupKey: spec.key, name: spec.label },
+      actions: ["refresh-branch", "show-info"]
+    }));
+  }
+  getNodeInfo(snapshot, req) {
+    return buildNodeInfoSummary(snapshot, req);
+  }
+  async getChildren(snapshot, req, signal) {
+    const contextName = req.context;
+    const ctxConfig = snapshot.contexts.get(contextName);
+    if (!ctxConfig) {
+      throw new K8sTransportError("NOT_FOUND", `Context "${contextName}" was not found.`);
+    }
+    if (snapshot.activeContext !== contextName) {
+      throw new K8sTransportError(
+        "FORBIDDEN",
+        `Context "${contextName}" is inactive. Switch to it before expanding cluster branches.`
+      );
+    }
+    const activeNs = req.namespace ?? snapshot.activeNamespace ?? ctxConfig.namespace ?? "default";
+    const rawResponse = await this.resolveChildren(snapshot, req, contextName, activeNs, signal);
+    return fitTreeResponseToIpcBudget(rawResponse, this.maxIpcResponseBytes);
+  }
+  get crdDeps() {
+    return {
+      transport: this.transport,
+      coordinator: this.coordinator,
+      crdPageLimit: this.crdPageLimit,
+      crdCursorTtlMs: this.crdCursorTtlMs,
+      now: this.now
+    };
+  }
+  async resolveChildren(snapshot, req, contextName, activeNs, signal) {
+    const fetchedAt = this.now();
+    const force = Boolean(req.forceRefresh);
+    switch (req.nodeKind) {
+      case "context":
+        return { nodes: this.buildGroupNodes(contextName, activeNs), fetchedAt };
+      case "group": {
+        const groupKey = req.resource?.groupKey ?? this.extractKey(req.nodeId, ":group:");
+        return this.resolveGroup(snapshot, contextName, activeNs, groupKey, force, signal);
+      }
+      case "subgroup": {
+        const subKey = req.resource?.subgroupKey ?? this.extractKey(req.nodeId, ":subgroup:");
+        return this.resolveSubgroup(snapshot, contextName, activeNs, subKey, force, signal);
+      }
+      case "node":
+        return req.resource?.name ? this.listPodsForNode(snapshot, contextName, req.resource.name, force, signal) : { nodes: [], fetchedAt };
+      case "deployment":
+      case "statefulset":
+      case "daemonset":
+      case "job":
+      case "service":
+        return this.listPodsForOwner(
+          snapshot,
+          contextName,
+          req.namespace ?? activeNs,
+          req.nodeKind,
+          req.resource,
+          force,
+          signal
+        );
+      case "pod":
+        return this.resolvePodInfo(snapshot, contextName, req.namespace ?? activeNs, req.resource, force, signal);
+      case "configmap":
+        return this.listDataKeys(snapshot, contextName, req.namespace ?? activeNs, req.resource?.name ?? "", "configmap", force, signal);
+      case "secret":
+        return this.listDataKeys(snapshot, contextName, req.namespace ?? activeNs, req.resource?.name ?? "", "secret", force, signal);
+      case "crd":
+        return listCrdInstances(this.crdDeps, snapshot, contextName, activeNs, req.resource, void 0, force, signal);
+      case "load-more":
+        if (!req.cursor) {
+          throw new K8sTransportError("INVALID_PARAMS", "Missing pagination cursor for Load more.");
+        }
+        return listCrdInstances(
+          this.crdDeps,
+          snapshot,
+          contextName,
+          req.cursor.namespace ?? activeNs,
+          req.resource,
+          req.cursor,
+          true,
+          signal
+        );
+      case "helm-release":
+        return this.listHelmRevisions(
+          snapshot,
+          contextName,
+          req.namespace ?? activeNs,
+          req.resource?.release ?? req.resource?.name ?? "",
+          force,
+          signal
+        );
+      default:
+        return { nodes: [], fetchedAt };
+    }
+  }
+  extractKey(nodeId, marker) {
+    const idx = nodeId.indexOf(marker);
+    return idx === -1 ? void 0 : nodeId.slice(idx + marker.length);
+  }
+  makeSubgroupNodes(contextName, namespace, specs) {
+    return specs.map((sub) => ({
+      id: `${contextName}:subgroup:${sub.key}`,
+      kind: "subgroup",
+      label: sub.label,
+      copyValue: sub.label,
+      icon: sub.icon,
+      expandable: true,
+      expanded: false,
+      context: contextName,
+      namespace,
+      resource: { subgroupKey: sub.key, name: sub.label },
+      actions: ["refresh-branch", "show-info"]
+    }));
+  }
+  async resolveGroup(snapshot, contextName, activeNs, groupKey, forceRefresh, signal) {
+    const fetchedAt = this.now();
+    switch (groupKey) {
+      case "namespaces":
+        return this.listNamespaces(snapshot, contextName, activeNs, forceRefresh, signal);
+      case "nodes":
+        return this.listNodes(snapshot, contextName, forceRefresh, signal);
+      case "workloads":
+        return { nodes: this.makeSubgroupNodes(contextName, activeNs, WORKLOAD_SUBGROUPS), fetchedAt };
+      case "network":
+        return { nodes: this.makeSubgroupNodes(contextName, activeNs, NETWORK_SUBGROUPS), fetchedAt };
+      case "storage":
+        return { nodes: this.makeSubgroupNodes(contextName, activeNs, STORAGE_SUBGROUPS), fetchedAt };
+      case "configuration":
+        return { nodes: this.makeSubgroupNodes(contextName, activeNs, CONFIGURATION_SUBGROUPS), fetchedAt };
+      case "custom-resources":
+        return listCrdDefinitions(this.crdDeps, snapshot, contextName, activeNs, forceRefresh, signal);
+      case "helm-releases":
+        return this.listHelmReleases(snapshot, contextName, activeNs, forceRefresh, signal);
+      default:
+        throw new K8sTransportError("INVALID_PARAMS", `Unknown explorer group "${String(groupKey)}".`);
+    }
+  }
+  async resolveSubgroup(snapshot, contextName, activeNs, subgroupKey, forceRefresh, signal) {
+    if (subgroupKey === "deployments") {
+      return this.listDeployments(snapshot, contextName, activeNs, forceRefresh, signal);
+    }
+    if (subgroupKey === "pods") {
+      return this.listPods(snapshot, contextName, activeNs, void 0, void 0, forceRefresh, signal);
+    }
+    if (subgroupKey === "services") {
+      return this.listServices(snapshot, contextName, activeNs, forceRefresh, signal);
+    }
+    const partialCfg = subgroupKey ? PARTIAL_SUBGROUP_CONFIGS[subgroupKey] : void 0;
+    if (!partialCfg) {
+      throw new K8sTransportError("INVALID_PARAMS", `Unknown subgroup "${String(subgroupKey)}".`);
+    }
+    return this.listPartialBuiltIn(
+      snapshot,
+      contextName,
+      partialCfg.namespaced ? activeNs : void 0,
+      partialCfg,
+      forceRefresh,
+      signal
+    );
+  }
+  async listNamespaces(snapshot, contextName, activeNs, forceRefresh, signal) {
+    const scopeKey = `${snapshot.identityEpoch}:${contextName}:namespaces`;
+    const { value: list } = await this.coordinator.execute(
+      { cacheKey: scopeKey, scopeKey, forceRefresh, signal },
+      async () => (await this.transport.requestJson(snapshot, contextName, {
+        path: "/api/v1/namespaces",
+        preferPartialMetadata: true,
+        signal
+      })).data
+    );
+    const items = sortByName(list.items ?? [], (item) => getMetadata(item).name ?? "");
+    const nodes = items.map((item) => {
+      const meta = getMetadata(item);
+      const name = meta.name;
+      if (!name) return null;
+      const isActive = name === activeNs;
+      return {
+        id: `${contextName}:namespace:${name}`,
+        kind: "namespace",
+        label: isActive ? `* ${name}` : name,
+        copyValue: name,
+        tooltip: isActive ? `${name} (current namespace)` : name,
+        icon: "namespace",
+        tone: isActive ? "ready" : "neutral",
+        expandable: false,
+        context: contextName,
+        namespace: name,
+        resource: {
+          group: "",
+          version: "v1",
+          kind: "Namespace",
+          plural: "namespaces",
+          name,
+          uid: meta.uid,
+          resourceVersion: meta.resourceVersion,
+          creationTimestamp: meta.creationTimestamp,
+          namespaced: false
+        },
+        actions: ["copy-name", "show-info"]
+      };
+    }).filter((n) => n !== null);
+    return { nodes, listResourceVersion: list.metadata?.resourceVersion, fetchedAt: this.now() };
+  }
+  async listNodes(snapshot, contextName, forceRefresh, signal) {
+    const scopeKey = `${snapshot.identityEpoch}:${contextName}:nodes`;
+    const { value: list } = await this.coordinator.execute(
+      { cacheKey: scopeKey, scopeKey, forceRefresh, signal },
+      async () => (await this.transport.requestJson(snapshot, contextName, {
+        path: "/api/v1/nodes",
+        preferPartialMetadata: true,
+        signal
+      })).data
+    );
+    const items = sortByName(list.items ?? [], (item) => getMetadata(item).name ?? "");
+    const nodes = items.map((item) => {
+      const meta = getMetadata(item);
+      const name = meta.name;
+      if (!name) return null;
+      return {
+        id: `${contextName}:node:${name}`,
+        kind: "node",
+        label: name,
+        copyValue: name,
+        tooltip: `Node ${name}`,
+        icon: "node",
+        tone: "neutral",
+        expandable: true,
+        context: contextName,
+        resource: {
+          group: "",
+          version: "v1",
+          kind: "Node",
+          plural: "nodes",
+          name,
+          nodeName: name,
+          uid: meta.uid,
+          resourceVersion: meta.resourceVersion,
+          creationTimestamp: meta.creationTimestamp,
+          namespaced: false
+        },
+        actions: ["refresh-branch", "copy-name", "show-info"]
+      };
+    }).filter((n) => n !== null);
+    return { nodes, listResourceVersion: list.metadata?.resourceVersion, fetchedAt: this.now() };
+  }
+  async listPartialBuiltIn(snapshot, contextName, namespace, cfg, forceRefresh, signal) {
+    const scopeKey = `${snapshot.identityEpoch}:${contextName}:${cfg.plural}:${namespace ?? "_cluster"}`;
+    const { value: list } = await this.coordinator.execute(
+      { cacheKey: scopeKey, scopeKey, forceRefresh, signal },
+      async () => (await this.transport.requestJson(snapshot, contextName, {
+        path: cfg.path(namespace),
+        preferPartialMetadata: true,
+        signal
+      })).data
+    );
+    const items = sortByName(list.items ?? [], (item) => getMetadata(item).name ?? "");
+    const actions = cfg.expandable ? ["refresh-branch", "copy-name", "show-info"] : ["copy-name", "show-info"];
+    const nodes = items.map((item) => {
+      const meta = getMetadata(item);
+      const name = meta.name;
+      if (!name) return null;
+      const itemNs = meta.namespace ?? namespace;
+      return {
+        id: `${contextName}:${cfg.nodeKind}:${itemNs ?? "_cluster"}:${name}`,
+        kind: cfg.nodeKind,
+        label: name,
+        copyValue: name,
+        tooltip: itemNs ? `${cfg.kind} ${itemNs}/${name}` : `${cfg.kind} ${name}`,
+        icon: cfg.icon,
+        tone: "neutral",
+        expandable: cfg.expandable,
+        context: contextName,
+        namespace: itemNs,
+        resource: {
+          group: cfg.group,
+          version: cfg.version,
+          kind: cfg.kind,
+          plural: cfg.plural,
+          name,
+          namespace: itemNs,
+          uid: meta.uid,
+          resourceVersion: meta.resourceVersion,
+          creationTimestamp: meta.creationTimestamp,
+          namespaced: cfg.namespaced
+        },
+        actions
+      };
+    }).filter((n) => n !== null);
+    return { nodes, listResourceVersion: list.metadata?.resourceVersion, fetchedAt: this.now() };
+  }
+  async listDeployments(snapshot, contextName, namespace, forceRefresh, signal) {
+    const scopeKey = `${snapshot.identityEpoch}:${contextName}:deployments:${namespace}`;
+    const { value: list } = await this.coordinator.execute(
+      { cacheKey: scopeKey, scopeKey, forceRefresh, signal },
+      async () => (await this.transport.requestJson(snapshot, contextName, {
+        path: `/apis/apps/v1/namespaces/${encodeSeg(namespace)}/deployments`,
+        preferPartialMetadata: false,
+        signal
+      })).data
+    );
+    const items = sortByName(list.items ?? [], (item) => getMetadata(item).name ?? "");
+    const nodes = items.map((item) => {
+      if (!isRecord3(item)) return null;
+      const meta = getMetadata(item);
+      const name = meta.name;
+      if (!name) return null;
+      const itemNs = meta.namespace ?? namespace;
+      const spec = isRecord3(item.spec) ? item.spec : {};
+      const depStatus = deriveDeploymentStatus(item);
+      const sel = buildControllerLabelSelector(spec.selector);
+      return {
+        id: `${contextName}:deployment:${itemNs}:${name}`,
+        kind: "deployment",
+        label: name,
+        copyValue: name,
+        description: depStatus.description,
+        tooltip: `Deployment ${itemNs}/${name}
+Ready: ${depStatus.ready}/${depStatus.desired}`,
+        icon: depStatus.icon,
+        tone: depStatus.tone,
+        expandable: true,
+        context: contextName,
+        namespace: itemNs,
+        resource: {
+          group: "apps",
+          version: "v1",
+          kind: "Deployment",
+          plural: "deployments",
+          name,
+          namespace: itemNs,
+          uid: meta.uid,
+          resourceVersion: meta.resourceVersion,
+          creationTimestamp: meta.creationTimestamp,
+          namespaced: true,
+          replicas: depStatus.description,
+          selector: sel.valid ? sel.selector : void 0,
+          selectorError: sel.valid ? void 0 : sel.reason
+        },
+        actions: ["refresh-branch", "copy-name", "show-info"]
+      };
+    }).filter((n) => n !== null);
+    return { nodes, listResourceVersion: list.metadata?.resourceVersion, fetchedAt: this.now() };
+  }
+  async listServices(snapshot, contextName, namespace, forceRefresh, signal) {
+    const scopeKey = `${snapshot.identityEpoch}:${contextName}:services:${namespace}`;
+    const { value: list } = await this.coordinator.execute(
+      { cacheKey: scopeKey, scopeKey, forceRefresh, signal },
+      async () => (await this.transport.requestJson(snapshot, contextName, {
+        path: `/api/v1/namespaces/${encodeSeg(namespace)}/services`,
+        preferPartialMetadata: false,
+        signal
+      })).data
+    );
+    const items = sortByName(list.items ?? [], (item) => getMetadata(item).name ?? "");
+    const nodes = items.map((item) => {
+      if (!isRecord3(item)) return null;
+      const meta = getMetadata(item);
+      const name = meta.name;
+      if (!name) return null;
+      const itemNs = meta.namespace ?? namespace;
+      const spec = isRecord3(item.spec) ? item.spec : {};
+      const svcType = typeof spec.type === "string" ? spec.type : "ClusterIP";
+      const clusterIp = typeof spec.clusterIP === "string" ? spec.clusterIP : "";
+      const ports = formatServicePorts(spec);
+      const sel = buildServiceLabelSelector(spec.selector);
+      return {
+        id: `${contextName}:service:${itemNs}:${name}`,
+        kind: "service",
+        label: name,
+        copyValue: name,
+        description: ports ? `${svcType} \xB7 ${ports}` : svcType,
+        tooltip: `Service ${itemNs}/${name}
+Type: ${svcType}${clusterIp ? `
+ClusterIP: ${clusterIp}` : ""}${ports ? `
+Ports: ${ports}` : ""}`,
+        icon: "service",
+        tone: "neutral",
+        expandable: true,
+        context: contextName,
+        namespace: itemNs,
+        resource: {
+          group: "",
+          version: "v1",
+          kind: "Service",
+          plural: "services",
+          name,
+          namespace: itemNs,
+          uid: meta.uid,
+          resourceVersion: meta.resourceVersion,
+          creationTimestamp: meta.creationTimestamp,
+          namespaced: true,
+          serviceType: svcType,
+          clusterIp,
+          ports,
+          selector: sel.valid ? sel.selector : void 0,
+          selectorError: sel.valid ? void 0 : sel.reason
+        },
+        actions: ["refresh-branch", "copy-name", "show-info"]
+      };
+    }).filter((n) => n !== null);
+    return { nodes, listResourceVersion: list.metadata?.resourceVersion, fetchedAt: this.now() };
+  }
+  async listPodsForNode(snapshot, contextName, nodeName, forceRefresh, signal) {
+    const scopeKey = `${snapshot.identityEpoch}:${contextName}:node-pods:${nodeName}`;
+    const { value: list } = await this.coordinator.execute(
+      { cacheKey: scopeKey, scopeKey, forceRefresh, signal },
+      async () => (await this.transport.requestJson(snapshot, contextName, {
+        path: "/api/v1/pods",
+        query: { fieldSelector: formatNodeFieldSelector(nodeName) },
+        preferPartialMetadata: false,
+        signal
+      })).data
+    );
+    return {
+      nodes: mapPodsToNodes(contextName, list.items ?? [], `node:${nodeName}`, true),
+      listResourceVersion: list.metadata?.resourceVersion,
+      fetchedAt: this.now()
+    };
+  }
+  async listPodsForOwner(snapshot, contextName, namespace, ownerKind, resource, forceRefresh, signal) {
+    const ownerName = resource?.name ?? "";
+    if (!ownerName) return { nodes: [], fetchedAt: this.now() };
+    let selector = resource?.selector;
+    let selectorError = resource?.selectorError;
+    if (!selector && !selectorError) {
+      const ns = encodeSeg(namespace);
+      const n = encodeSeg(ownerName);
+      const pathMap = {
+        deployment: `/apis/apps/v1/namespaces/${ns}/deployments/${n}`,
+        statefulset: `/apis/apps/v1/namespaces/${ns}/statefulsets/${n}`,
+        daemonset: `/apis/apps/v1/namespaces/${ns}/daemonsets/${n}`,
+        job: `/apis/batch/v1/namespaces/${ns}/jobs/${n}`,
+        service: `/api/v1/namespaces/${ns}/services/${n}`
+      };
+      const cacheKey = `${snapshot.identityEpoch}:${contextName}:owner:${ownerKind}:${namespace}:${ownerName}`;
+      const { value: obj } = await this.coordinator.execute(
+        { cacheKey, scopeKey: cacheKey, forceRefresh, signal },
+        async () => (await this.transport.requestJson(snapshot, contextName, {
+          path: pathMap[ownerKind],
+          preferPartialMetadata: false,
+          signal
+        })).data
+      );
+      const spec = isRecord3(obj.spec) ? obj.spec : {};
+      const built = ownerKind === "service" ? buildServiceLabelSelector(spec.selector) : buildControllerLabelSelector(spec.selector);
+      if (built.valid) selector = built.selector;
+      else selectorError = built.reason;
+    }
+    if (!selector || selectorError) {
+      return {
+        nodes: [],
+        warning: selectorError ?? "Selector is invalid or empty; refusing to list all Pods.",
+        fetchedAt: this.now()
+      };
+    }
+    return this.listPods(
+      snapshot,
+      contextName,
+      namespace,
+      selector,
+      `${ownerKind}:${ownerName}`,
+      forceRefresh,
+      signal
+    );
+  }
+  async listPods(snapshot, contextName, namespace, labelSelector, idPrefix, forceRefresh, signal) {
+    const scopeKey = `${snapshot.identityEpoch}:${contextName}:pods:${namespace}`;
+    const cacheKey = labelSelector ? `${scopeKey}:sel:${labelSelector}` : scopeKey;
+    const { value: list } = await this.coordinator.execute(
+      { cacheKey, scopeKey, forceRefresh, signal },
+      async () => (await this.transport.requestJson(snapshot, contextName, {
+        path: `/api/v1/namespaces/${encodeSeg(namespace)}/pods`,
+        query: labelSelector ? { labelSelector } : void 0,
+        preferPartialMetadata: false,
+        signal
+      })).data
+    );
+    return {
+      nodes: mapPodsToNodes(contextName, list.items ?? [], idPrefix ?? "pods", false),
+      listResourceVersion: list.metadata?.resourceVersion,
+      fetchedAt: this.now()
+    };
+  }
+  async resolvePodInfo(snapshot, contextName, namespace, resource, forceRefresh, signal) {
+    const podName = resource?.name ?? "";
+    let status = resource?.podStatus;
+    let readyText = resource?.podReady;
+    let podIp = resource?.podIp ?? "";
+    let tone = "neutral";
+    let icon = "info";
+    if (forceRefresh || !status || readyText === void 0) {
+      if (podName) {
+        const cacheKey = `${snapshot.identityEpoch}:${contextName}:pod:${namespace}:${podName}`;
+        const { value: pod } = await this.coordinator.execute(
+          { cacheKey, scopeKey: cacheKey, forceRefresh, signal },
+          async () => (await this.transport.requestJson(snapshot, contextName, {
+            path: `/api/v1/namespaces/${encodeSeg(namespace)}/pods/${encodeSeg(podName)}`,
+            preferPartialMetadata: false,
+            signal
+          })).data
+        );
+        const derived = derivePodStatus(pod);
+        status = derived.status;
+        readyText = `${derived.readyCount}/${derived.totalCount}`;
+        podIp = derived.podIp;
+        tone = derived.tone;
+        icon = derived.icon;
+      }
+    } else {
+      const lower = status.toLowerCase();
+      if (lower === "running" || lower === "succeeded") {
+        tone = "ready";
+        icon = "status-ready";
+      } else if (lower === "pending" || lower === "containercreating" || lower === "podinitializing") {
+        tone = "progressing";
+        icon = "status-progressing";
+      } else if (lower === "terminating") {
+        tone = "warning";
+        icon = "status-warning";
+      } else {
+        tone = "error";
+        icon = "status-error";
+      }
+    }
+    return {
+      nodes: buildPodInfoLeaves(
+        contextName,
+        namespace,
+        podName,
+        resource,
+        status ?? "Unknown",
+        readyText ?? "0/0",
+        podIp,
+        tone,
+        icon
+      ),
+      fetchedAt: this.now()
+    };
+  }
+  async listDataKeys(snapshot, contextName, namespace, name, kind, forceRefresh, signal) {
+    if (!name) return { nodes: [], fetchedAt: this.now() };
+    const plural = kind === "secret" ? "secrets" : "configmaps";
+    const displayKind = kind === "secret" ? "Secret" : "ConfigMap";
+    const cacheKey = `${snapshot.identityEpoch}:${contextName}:${kind}-keys:${namespace}:${name}`;
+    const { value: keys } = await this.coordinator.execute(
+      { cacheKey, scopeKey: `${snapshot.identityEpoch}:${contextName}:${plural}:${namespace}`, forceRefresh, signal },
+      async () => {
+        const res = await this.transport.requestJson(snapshot, contextName, {
+          path: `/api/v1/namespaces/${encodeSeg(namespace)}/${plural}/${encodeSeg(name)}`,
+          preferPartialMetadata: false,
+          signal
+        });
+        return kind === "secret" ? extractSecretKeyNames(res.data) : extractConfigMapKeyNames(res.data);
+      }
+    );
+    const nodes = keys.map((key) => ({
+      id: `${contextName}:${kind}-key:${namespace}:${name}:${key}`,
+      kind: "data-key",
+      label: key,
+      copyValue: key,
+      tooltip: kind === "secret" ? `Secret ${namespace}/${name} key "${key}" (values hidden in tree)` : `ConfigMap ${namespace}/${name} key "${key}"`,
+      icon: kind === "secret" ? "secret" : "file",
+      tone: "neutral",
+      expandable: false,
+      context: contextName,
+      namespace,
+      resource: { kind: displayKind, name, namespace, key },
+      actions: ["copy-name", "show-info"]
+    }));
+    return { nodes, fetchedAt: this.now() };
+  }
+  async fetchHelmGroups(snapshot, contextName, namespace, forceRefresh, signal) {
+    const scopeKey = `${snapshot.identityEpoch}:${contextName}:helm-releases:${namespace}`;
+    const { value } = await this.coordinator.execute(
+      { cacheKey: scopeKey, scopeKey, forceRefresh, signal },
+      async () => {
+        const res = await this.transport.requestJson(snapshot, contextName, {
+          path: `/api/v1/namespaces/${encodeSeg(namespace)}/secrets`,
+          query: { labelSelector: "owner=helm" },
+          preferPartialMetadata: false,
+          signal
+        });
+        return groupHelmReleaseSecrets(res.data.items ?? []);
+      }
+    );
+    return value;
+  }
+  async listHelmReleases(snapshot, contextName, namespace, forceRefresh, signal) {
+    const groups = await this.fetchHelmGroups(snapshot, contextName, namespace, forceRefresh, signal);
+    const nodes = groups.map((group) => ({
+      id: `${contextName}:helm-release:${group.namespace}:${group.release}`,
+      kind: "helm-release",
+      label: group.release,
+      copyValue: group.release,
+      description: `${group.status} \xB7 rev ${group.latestRevision}`,
+      tooltip: `Helm Release ${group.namespace}/${group.release}
+Status: ${group.status}
+Latest Revision: ${group.latestRevision}${group.chart ? `
+Chart: ${group.chart}` : ""}`,
+      icon: "helm",
+      tone: group.tone,
+      expandable: true,
+      context: contextName,
+      namespace: group.namespace,
+      resource: {
+        kind: "HelmRelease",
+        name: group.release,
+        release: group.release,
+        namespace: group.namespace,
+        revision: group.latestRevision,
+        status: group.status,
+        chart: group.chart,
+        appVersion: group.appVersion,
+        updated: group.updated
+      },
+      actions: ["refresh-branch", "copy-name", "show-info"]
+    }));
+    return { nodes, fetchedAt: this.now() };
+  }
+  async listHelmRevisions(snapshot, contextName, namespace, releaseName, forceRefresh, signal) {
+    if (!releaseName) return { nodes: [], fetchedAt: this.now() };
+    const groups = await this.fetchHelmGroups(snapshot, contextName, namespace, forceRefresh, signal);
+    const match = groups.find((g) => g.release === releaseName);
+    if (!match) return { nodes: [], fetchedAt: this.now() };
+    const nowMs = this.now();
+    const nodes = match.revisions.map((rev) => {
+      const relTime = formatRelativeTime(rev.updated, nowMs);
+      return {
+        id: `${contextName}:helm-revision:${rev.namespace}:${rev.release}:${rev.revision}`,
+        kind: "helm-revision",
+        label: `Revision ${rev.revision}`,
+        copyValue: String(rev.revision),
+        description: relTime ? `${rev.status} \xB7 ${relTime}` : rev.status,
+        tooltip: `Release: ${rev.release}
+Revision: ${rev.revision}
+Status: ${rev.status}${rev.chart ? `
+Chart: ${rev.chart}` : ""}${rev.updated ? `
+Updated: ${rev.updated}` : ""}`,
+        icon: rev.status === "deployed" ? "status-ready" : rev.status === "failed" ? "status-error" : "helm",
+        tone: mapHelmStatusToTone(rev.status),
+        expandable: false,
+        context: contextName,
+        namespace: rev.namespace,
+        resource: {
+          kind: "HelmRevision",
+          name: `${rev.release}-r${rev.revision}`,
+          release: rev.release,
+          namespace: rev.namespace,
+          revision: rev.revision,
+          status: rev.status,
+          chart: rev.chart,
+          appVersion: rev.appVersion,
+          updated: rev.updated
+        },
+        actions: ["copy-name", "show-info"]
+      };
+    });
+    return { nodes, fetchedAt: nowMs };
+  }
+};
+
+// src/worker/kubeconfig/loader.ts
+var import_yaml = __toESM(require_dist(), 1);
+import { createHmac, randomBytes } from "node:crypto";
+import { readFile as readFile2, stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import path2 from "node:path";
+function isRecord6(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function asNonEmptyString(value) {
+  if (typeof value !== "string") return void 0;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : void 0;
+}
+function expandHomePath(rawPath, homeDir) {
+  if (rawPath === "~") {
+    return homeDir;
+  }
+  if (rawPath.startsWith("~/") || rawPath.startsWith("~\\")) {
+    return path2.join(homeDir, rawPath.slice(2));
+  }
+  return rawPath;
+}
+function splitKubeconfigPaths(raw, homeDir = homedir(), delimiter = path2.delimiter) {
+  if (!raw || typeof raw !== "string") {
+    return [];
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const part of raw.split(delimiter)) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const expanded = path2.resolve(expandHomePath(trimmed, homeDir));
+    if (!seen.has(expanded)) {
+      seen.add(expanded);
+      out.push(expanded);
+    }
+  }
+  return out;
+}
+function isMinikubeContext(contextName, clusterName, server) {
+  const ctxLower = contextName.toLowerCase();
+  const clusterLower = (clusterName ?? "").toLowerCase();
+  if (ctxLower === "minikube" || ctxLower.startsWith("minikube-") || clusterLower === "minikube" || clusterLower.startsWith("minikube-")) {
+    return true;
+  }
+  if (server && /192\.168\.49\.\d+/.test(server)) {
+    return true;
+  }
+  return false;
+}
+function parseExecConfig(raw) {
+  if (!isRecord6(raw)) return void 0;
+  const command = asNonEmptyString(raw.command);
+  if (!command) return void 0;
+  const args = Array.isArray(raw.args) ? raw.args.filter((item) => typeof item === "string") : void 0;
+  let env;
+  if (Array.isArray(raw.env)) {
+    env = [];
+    for (const entry of raw.env) {
+      if (isRecord6(entry) && typeof entry.name === "string" && typeof entry.value === "string") {
+        env.push({ name: entry.name, value: entry.value });
+      }
+    }
+  }
+  return {
+    apiVersion: asNonEmptyString(raw.apiVersion),
+    command,
+    args,
+    env,
+    interactiveMode: asNonEmptyString(raw.interactiveMode),
+    provideClusterInfo: raw.provideClusterInfo === true
+  };
+}
+var KubeconfigLoader = class {
+  hmacKey;
+  constructor(hmacKey) {
+    this.hmacKey = hmacKey ?? randomBytes(32);
+  }
+  computeSourceIdentity(sources) {
+    const hmac = createHmac("sha256", this.hmacKey);
+    for (const src of sources) {
+      hmac.update(`${src.path}|${src.exists ? "1" : "0"}|${src.mtimeMs}|${src.size}
+`);
+    }
+    return hmac.digest("hex").slice(0, 24);
+  }
+  computeIdentityEpoch(discoveryMode, sourceIdentity, activeContext, activeNamespace) {
+    const hmac = createHmac("sha256", this.hmacKey);
+    hmac.update(`mode=${discoveryMode}
+`);
+    hmac.update(`src=${sourceIdentity}
+`);
+    hmac.update(`ctx=${activeContext ?? ""}
+`);
+    hmac.update(`ns=${activeNamespace ?? ""}
+`);
+    return `k8s-${hmac.digest("hex").slice(0, 24)}`;
+  }
+  /**
+   * Re-stats the kubeconfig candidate paths from a snapshot and verifies whether
+   * any source file appeared, disappeared, or changed mtime/size.
+   */
+  async verifySourceIdentity(snapshot) {
+    const freshMeta = [];
+    for (const candidate of snapshot.candidatePaths) {
+      try {
+        const info = await stat(candidate);
+        freshMeta.push({
+          path: candidate,
+          exists: info.isFile(),
+          mtimeMs: Math.trunc(info.mtimeMs),
+          size: info.size
+        });
+      } catch {
+        freshMeta.push({
+          path: candidate,
+          exists: false,
+          mtimeMs: 0,
+          size: 0
+        });
+      }
+    }
+    return this.computeSourceIdentity(freshMeta) === snapshot.sourceIdentity;
+  }
+  /**
+   * Discovers and merges kubeconfig files strictly lazily:
+   * NEVER reads client keys, certs, tokenFiles, or runs ExecCredential plugins.
+   */
+  async discover(options = {}) {
+    const env = options.env ?? process.env;
+    const homeDir = options.homeDir ?? homedir();
+    const delimiter = options.delimiter ?? path2.delimiter;
+    let discoveryMode;
+    let candidatePaths;
+    const settingsPathRaw = options.settingsKubeconfigPath?.trim() ?? "";
+    const envKubeconfigRaw = env.KUBECONFIG?.trim() ?? "";
+    if (settingsPathRaw.length > 0) {
+      discoveryMode = "settings";
+      candidatePaths = splitKubeconfigPaths(settingsPathRaw, homeDir, delimiter);
+    } else if (envKubeconfigRaw.length > 0) {
+      discoveryMode = "env";
+      candidatePaths = splitKubeconfigPaths(envKubeconfigRaw, homeDir, delimiter);
+    } else {
+      discoveryMode = "default";
+      candidatePaths = [path2.resolve(path2.join(homeDir, ".kube", "config"))];
+    }
+    const sources = [];
+    const existingSources = [];
+    const warnings = [];
+    const contexts = /* @__PURE__ */ new Map();
+    const clusters = /* @__PURE__ */ new Map();
+    const users = /* @__PURE__ */ new Map();
+    let currentContext;
+    for (const filePath of candidatePaths) {
+      let info;
+      try {
+        info = await stat(filePath);
+      } catch {
+        sources.push({ path: filePath, exists: false, mtimeMs: 0, size: 0 });
+        if (discoveryMode !== "default") {
+          warnings.push({
+            code: "KUBECONFIG_MISSING",
+            message: `Kubeconfig file not found: ${filePath}`,
+            source: filePath
+          });
+        }
+        continue;
+      }
+      if (!info.isFile()) {
+        sources.push({ path: filePath, exists: false, mtimeMs: 0, size: 0 });
+        warnings.push({
+          code: "KUBECONFIG_NOT_FILE",
+          message: `Kubeconfig path is not a regular file: ${filePath}`,
+          source: filePath
+        });
+        continue;
+      }
+      sources.push({
+        path: filePath,
+        exists: true,
+        mtimeMs: Math.trunc(info.mtimeMs),
+        size: info.size
+      });
+      existingSources.push(filePath);
+      let rawContent;
+      try {
+        rawContent = await readFile2(filePath, "utf8");
+      } catch (err) {
+        warnings.push({
+          code: "KUBECONFIG_READ_ERROR",
+          message: `Failed to read kubeconfig ${filePath}: ${redactErrorMessage(err)}`,
+          source: filePath
+        });
+        continue;
+      }
+      if (!rawContent.trim()) {
+        continue;
+      }
+      let parsed;
+      try {
+        parsed = (0, import_yaml.parse)(rawContent);
+      } catch (err) {
+        warnings.push({
+          code: "KUBECONFIG_PARSE_ERROR",
+          message: `Failed to parse kubeconfig ${filePath}: ${redactErrorMessage(err)}`,
+          source: filePath
+        });
+        continue;
+      }
+      if (!isRecord6(parsed)) {
+        warnings.push({
+          code: "KUBECONFIG_INVALID_ROOT",
+          message: `Kubeconfig ${filePath} did not parse into an object.`,
+          source: filePath
+        });
+        continue;
+      }
+      const sourceDir = path2.dirname(filePath);
+      if (!currentContext) {
+        const fileCurrent = asNonEmptyString(parsed["current-context"]);
+        if (fileCurrent) {
+          currentContext = fileCurrent;
+        }
+      }
+      if (Array.isArray(parsed.clusters)) {
+        for (const item of parsed.clusters) {
+          if (!isRecord6(item)) continue;
+          const name = asNonEmptyString(item.name);
+          const clusterObj = isRecord6(item.cluster) ? item.cluster : void 0;
+          const server = clusterObj ? asNonEmptyString(clusterObj.server) : void 0;
+          if (!name || !clusterObj || !server) continue;
+          if (clusters.has(name)) continue;
+          clusters.set(name, {
+            name,
+            server,
+            certificateAuthority: asNonEmptyString(clusterObj["certificate-authority"]),
+            certificateAuthorityData: asNonEmptyString(clusterObj["certificate-authority-data"]),
+            insecureSkipTlsVerify: clusterObj["insecure-skip-tls-verify"] === true,
+            sourcePath: filePath,
+            sourceDir
+          });
+        }
+      }
+      if (Array.isArray(parsed.users)) {
+        for (const item of parsed.users) {
+          if (!isRecord6(item)) continue;
+          const name = asNonEmptyString(item.name);
+          const userObj = isRecord6(item.user) ? item.user : {};
+          if (!name) continue;
+          if (users.has(name)) continue;
+          users.set(name, {
+            name,
+            token: asNonEmptyString(userObj.token),
+            tokenFile: asNonEmptyString(userObj.tokenFile),
+            username: asNonEmptyString(userObj.username),
+            password: typeof userObj.password === "string" ? userObj.password : void 0,
+            clientCertificate: asNonEmptyString(userObj["client-certificate"]),
+            clientCertificateData: asNonEmptyString(userObj["client-certificate-data"]),
+            clientKey: asNonEmptyString(userObj["client-key"]),
+            clientKeyData: asNonEmptyString(userObj["client-key-data"]),
+            exec: parseExecConfig(userObj.exec),
+            sourcePath: filePath,
+            sourceDir
+          });
+        }
+      }
+      if (Array.isArray(parsed.contexts)) {
+        for (const item of parsed.contexts) {
+          if (!isRecord6(item)) continue;
+          const name = asNonEmptyString(item.name);
+          const ctxObj = isRecord6(item.context) ? item.context : void 0;
+          if (!name || !ctxObj) continue;
+          if (contexts.has(name)) continue;
+          contexts.set(name, {
+            name,
+            cluster: asNonEmptyString(ctxObj.cluster) ?? "",
+            user: asNonEmptyString(ctxObj.user) ?? "",
+            namespace: asNonEmptyString(ctxObj.namespace),
+            sourcePath: filePath,
+            sourceDir
+          });
+        }
+      }
+    }
+    if ((discoveryMode === "settings" || discoveryMode === "env") && existingSources.length === 0 && candidatePaths.length > 0 && !warnings.some((w) => w.code === "KUBECONFIG_NONE_FOUND")) {
+      warnings.push({
+        code: "KUBECONFIG_NONE_FOUND",
+        message: `None of the configured kubeconfig paths exist (${candidatePaths.join(", ")}).`
+      });
+    }
+    let activeContext;
+    if (options.activeContextOverride && contexts.has(options.activeContextOverride)) {
+      activeContext = options.activeContextOverride;
+    } else if (currentContext && contexts.has(currentContext)) {
+      activeContext = currentContext;
+    } else if (currentContext && contexts.size > 0) {
+      warnings.push({
+        code: "CURRENT_CONTEXT_MISSING",
+        message: `current-context "${currentContext}" was not found in merged contexts.`
+      });
+    }
+    const activeCtxObj = activeContext ? contexts.get(activeContext) : void 0;
+    const activeNamespace = options.activeNamespaceOverride ?? activeCtxObj?.namespace ?? (activeContext ? "default" : void 0);
+    const sourceIdentity = this.computeSourceIdentity(sources);
+    const identityEpoch = this.computeIdentityEpoch(
+      discoveryMode,
+      sourceIdentity,
+      activeContext,
+      activeNamespace
+    );
+    return {
+      discoveryMode,
+      candidatePaths,
+      sources,
+      existingSources,
+      currentContext,
+      activeContext,
+      activeNamespace,
+      contexts,
+      clusters,
+      users,
+      warnings: options.suppressWarnings ? [] : warnings,
+      sourceIdentity,
+      identityEpoch
+    };
+  }
+  summarizeContexts(snapshot) {
+    const out = [];
+    for (const ctx of snapshot.contexts.values()) {
+      const cluster = snapshot.clusters.get(ctx.cluster);
+      const isCurrent = snapshot.activeContext === ctx.name;
+      out.push({
+        name: ctx.name,
+        cluster: ctx.cluster || void 0,
+        user: ctx.user || void 0,
+        namespace: (isCurrent ? snapshot.activeNamespace : void 0) ?? ctx.namespace ?? "default",
+        server: cluster?.server,
+        isCurrent,
+        isMinikube: isMinikubeContext(ctx.name, ctx.cluster, cluster?.server),
+        sourcePath: ctx.sourcePath
+      });
+    }
+    return out;
+  }
+};
+
+// src/worker/security/logs.ts
+function formatMeta(meta) {
+  if (meta === void 0) {
+    return "";
+  }
+  try {
+    const sanitized = redactUnknown(sanitizeKubernetesObject(meta));
+    const json = JSON.stringify(sanitized);
+    if (!json) return "";
+    return ` ${redactText(json)}`;
+  } catch {
+    return ` ${redactText(String(meta))}`;
+  }
+}
+function createWorkerLogger(sink, prefix = "[kubernetes]") {
+  const emit = (level, message, meta) => {
+    const safeMsg = redactText(message);
+    const safeMeta = formatMeta(meta);
+    sink(`${prefix} [${level.toUpperCase()}] ${safeMsg}${safeMeta}`);
+  };
+  return {
+    debug: (message, meta) => emit("debug", message, meta),
+    info: (message, meta) => emit("info", message, meta),
+    warn: (message, meta) => emit("warn", message, meta),
+    error: (message, meta) => emit("error", message, meta)
+  };
+}
+
 // src/worker/main.ts
 var PLUGIN_VERSION = "1.0.0";
 var runtime = null;
-function createIdentityEpoch() {
-  return `k8s-${randomBytes(8).toString("hex")}`;
-}
 function registerCleanup(fn) {
   if (!runtime) {
     return () => {
@@ -87,11 +10705,26 @@ async function loadSettings(orca) {
   }
   return normalizePluginSettings(raw);
 }
+async function reloadSnapshot(state) {
+  const prevEpoch = state.snapshot?.identityEpoch;
+  const next = await state.loader.discover({
+    settingsKubeconfigPath: state.settings.kubeconfigPath,
+    suppressWarnings: state.settings.suppressKubeconfigWarnings,
+    activeContextOverride: state.activeContextOverride,
+    activeNamespaceOverride: state.activeNamespaceOverride
+  });
+  state.snapshot = next;
+  if (prevEpoch && prevEpoch !== next.identityEpoch) {
+    state.coordinator.clearAll();
+    state.authResolver.clearCache();
+  }
+  return next;
+}
 function buildStatusPayload(state) {
   return {
-    connected: state.connected,
-    activeContext: state.activeContext,
-    activeNamespace: state.activeNamespace,
+    connected: Boolean(state.snapshot.activeContext),
+    activeContext: state.snapshot.activeContext,
+    activeNamespace: state.snapshot.activeNamespace,
     readOnlyMode: state.settings.readOnlyMode,
     activePortForwards: state.activePortForwards,
     activeTerminals: state.activeTerminals
@@ -108,15 +10741,17 @@ async function syncStatusBar(state) {
         visible: false
       });
     } catch (error) {
-      state.orca.log(`[kubernetes] statusBar hide failed: ${String(error)}`);
+      state.logger.warn("statusBar hide failed", { error });
     }
     return;
   }
+  const activeContext = state.snapshot.activeContext;
+  const activeNamespace = state.snapshot.activeNamespace;
   const labelParts = [];
-  if (state.activeContext) {
-    labelParts.push(state.activeContext);
-    if (state.activeNamespace) {
-      labelParts.push(`(${state.activeNamespace})`);
+  if (activeContext) {
+    labelParts.push(activeContext);
+    if (activeNamespace) {
+      labelParts.push(`(${activeNamespace})`);
     }
   } else {
     labelParts.push("Kubernetes");
@@ -132,12 +10767,12 @@ async function syncStatusBar(state) {
   let tone = "neutral";
   if (state.settings.readOnlyMode) {
     tone = "warning";
-  } else if (state.connected) {
+  } else if (activeContext) {
     tone = "success";
   }
   const tooltipLines = [
-    `Context: ${state.activeContext ?? "None"}`,
-    `Namespace: ${state.activeNamespace ?? "default"}`,
+    `Context: ${activeContext ?? "None"}`,
+    `Namespace: ${activeNamespace ?? "default"}`,
     `Mode: ${state.settings.readOnlyMode ? "Read-Only" : "Read/Write"}`,
     `Sessions: ${state.activeTerminals} terminal(s), ${state.activePortForwards} port-forward(s)`
   ];
@@ -153,126 +10788,283 @@ async function syncStatusBar(state) {
       visible: true
     });
   } catch (error) {
-    state.orca.log(`[kubernetes] statusBar update failed: ${String(error)}`);
+    state.logger.warn("statusBar update failed", { error });
   }
 }
 function broadcastStatus(state) {
   state.orca.panels.post("k8s:status", buildStatusPayload(state));
 }
-function handleBootstrap(state, input) {
-  if (input?.forceReload) {
-    state.identityEpoch = createIdentityEpoch();
+function mapErrorToResponse(err, identityEpoch) {
+  if (err instanceof K8sTransportError) {
+    return errorResponse(err.code, err.message, err.details, identityEpoch);
   }
+  if (err instanceof KubeAuthError) {
+    return errorResponse(err.code, err.message, err.details, identityEpoch);
+  }
+  return errorResponse("INTERNAL_ERROR", redactErrorMessage(err), void 0, identityEpoch);
+}
+async function handleBootstrap(state, input) {
+  if (input?.context) {
+    state.activeContextOverride = input.context;
+  }
+  if (input?.forceReload || input?.context || state.snapshot.existingSources.length === 0) {
+    await reloadSnapshot(state);
+    broadcastStatus(state);
+    await syncStatusBar(state);
+  }
+  const contexts = state.loader.summarizeContexts(state.snapshot);
+  const rootNodes = state.treeService.buildRootContextNodes(state.snapshot);
   const payload = {
     pluginVersion: PLUGIN_VERSION,
     apiVersion: {
       major: state.orca.api.major,
       minor: state.orca.api.minor
     },
-    identityEpoch: state.identityEpoch,
+    identityEpoch: state.snapshot.identityEpoch,
     settings: { ...state.settings },
-    contexts: [],
-    activeContext: state.activeContext,
-    activeNamespace: state.activeNamespace,
-    warnings: [],
+    contexts,
+    activeContext: state.snapshot.activeContext,
+    activeNamespace: state.snapshot.activeNamespace,
+    warnings: state.snapshot.warnings.map((w) => w.message),
+    kubeconfigSources: [...state.snapshot.existingSources],
+    kubeconfigWarnings: [...state.snapshot.warnings],
+    rootNodes,
     capabilities: {
       statusBar: state.orca.host.has("statusBar.update"),
       notifications: state.orca.host.has("notifications.show")
     }
   };
-  return okResponse(payload, state.identityEpoch);
+  return okResponse(payload, state.snapshot.identityEpoch);
 }
-function handleOperation(state, input) {
+async function handleOperation(state, input, ctx) {
+  const epoch = state.snapshot.identityEpoch;
   if (!input || typeof input.op !== "string" || input.op.trim().length === 0) {
-    return errorResponse("INVALID_PARAMS", 'Operation name ("op") must be a non-empty string.', void 0, state.identityEpoch);
+    return errorResponse(
+      "INVALID_PARAMS",
+      'Operation name ("op") must be a non-empty string.',
+      void 0,
+      epoch
+    );
   }
-  if (input.identityEpoch && input.identityEpoch !== state.identityEpoch) {
+  const bypassEpochCheck = input.op === "clusters.listContexts" || input.op === "clusters.refresh" || input.op === "clusters.clearCache" || input.op === "clusters.selectContext";
+  if (!bypassEpochCheck && input.identityEpoch && input.identityEpoch !== epoch) {
     return errorResponse(
       "EXPIRED",
       "Client identityEpoch is stale. Refresh explorer state before retrying.",
-      { expectedEpoch: state.identityEpoch },
-      state.identityEpoch
+      { expectedEpoch: epoch },
+      epoch
     );
   }
-  if (input.op === "health.ping") {
-    return okResponse({ pong: true, timestamp: Date.now() }, state.identityEpoch);
+  const params = input.params ?? {};
+  try {
+    switch (input.op) {
+      case "health.ping": {
+        return okResponse({ pong: true, timestamp: Date.now() }, epoch);
+      }
+      case "clusters.listContexts": {
+        if (params.forceReload === true) {
+          await reloadSnapshot(state);
+          broadcastStatus(state);
+          await syncStatusBar(state);
+        }
+        const data = {
+          contexts: state.loader.summarizeContexts(state.snapshot),
+          activeContext: state.snapshot.activeContext,
+          activeNamespace: state.snapshot.activeNamespace,
+          sources: [...state.snapshot.existingSources],
+          warnings: [...state.snapshot.warnings]
+        };
+        return okResponse(data, state.snapshot.identityEpoch);
+      }
+      case "clusters.selectContext": {
+        const nextContext = typeof params.context === "string" && params.context.trim().length > 0 ? params.context.trim() : void 0;
+        if (!nextContext) {
+          return errorResponse("INVALID_PARAMS", "Target context name is required.", void 0, epoch);
+        }
+        if (!state.snapshot.contexts.has(nextContext)) {
+          return errorResponse(
+            "NOT_FOUND",
+            `Kubernetes context "${nextContext}" was not found.`,
+            void 0,
+            epoch
+          );
+        }
+        state.activeContextOverride = nextContext;
+        state.activeNamespaceOverride = void 0;
+        await reloadSnapshot(state);
+        broadcastStatus(state);
+        await syncStatusBar(state);
+        return okResponse(
+          {
+            contexts: state.loader.summarizeContexts(state.snapshot),
+            activeContext: state.snapshot.activeContext,
+            activeNamespace: state.snapshot.activeNamespace,
+            sources: [...state.snapshot.existingSources],
+            warnings: [...state.snapshot.warnings],
+            rootNodes: state.treeService.buildRootContextNodes(state.snapshot)
+          },
+          state.snapshot.identityEpoch
+        );
+      }
+      case "clusters.getChildren": {
+        const nodeId = typeof params.nodeId === "string" ? params.nodeId : "";
+        const nodeKind = typeof params.nodeKind === "string" ? params.nodeKind : void 0;
+        const context = typeof params.context === "string" && params.context || input.context || state.snapshot.activeContext || "";
+        if (!nodeId || !nodeKind || !context) {
+          return errorResponse(
+            "INVALID_PARAMS",
+            "clusters.getChildren requires nodeId, nodeKind, and context.",
+            void 0,
+            epoch
+          );
+        }
+        const branchReq = {
+          nodeId,
+          nodeKind,
+          context,
+          namespace: typeof params.namespace === "string" ? params.namespace : input.namespace,
+          resource: params.resource && typeof params.resource === "object" ? params.resource : void 0,
+          cursor: params.cursor && typeof params.cursor === "object" ? params.cursor : void 0,
+          forceRefresh: params.forceRefresh === true
+        };
+        const result = await state.treeService.getChildren(state.snapshot, branchReq, ctx?.signal);
+        return okResponse(result, state.snapshot.identityEpoch);
+      }
+      case "clusters.getNodeInfo": {
+        const nodeId = typeof params.nodeId === "string" ? params.nodeId : "";
+        const nodeKind = typeof params.nodeKind === "string" ? params.nodeKind : void 0;
+        const context = typeof params.context === "string" && params.context || input.context || state.snapshot.activeContext || "";
+        if (!nodeId || !nodeKind || !context) {
+          return errorResponse(
+            "INVALID_PARAMS",
+            "clusters.getNodeInfo requires nodeId, nodeKind, and context.",
+            void 0,
+            epoch
+          );
+        }
+        const infoReq = {
+          nodeId,
+          nodeKind,
+          context,
+          namespace: typeof params.namespace === "string" ? params.namespace : input.namespace,
+          resource: params.resource && typeof params.resource === "object" ? params.resource : void 0
+        };
+        const info = state.treeService.getNodeInfo(state.snapshot, infoReq);
+        return okResponse(info, state.snapshot.identityEpoch);
+      }
+      case "clusters.refresh": {
+        const scopeKey = typeof params.scopeKey === "string" ? params.scopeKey : void 0;
+        let invalidated;
+        if (scopeKey) {
+          invalidated = state.coordinator.invalidateScope(scopeKey);
+        } else {
+          invalidated = state.coordinator.clearAll();
+          state.authResolver.clearCache();
+          await reloadSnapshot(state);
+          broadcastStatus(state);
+          await syncStatusBar(state);
+        }
+        return okResponse(
+          { invalidated, identityEpoch: state.snapshot.identityEpoch },
+          state.snapshot.identityEpoch
+        );
+      }
+      case "clusters.clearCache": {
+        const invalidated = state.coordinator.clearAll();
+        state.authResolver.clearCache();
+        return okResponse({ invalidated }, state.snapshot.identityEpoch);
+      }
+      default: {
+        return errorResponse(
+          "NOT_IMPLEMENTED",
+          `Operation "${input.op}" is not implemented.`,
+          { op: input.op },
+          epoch
+        );
+      }
+    }
+  } catch (err) {
+    state.logger.error(`Operation ${input.op} failed`, { error: err });
+    return mapErrorToResponse(err, state.snapshot.identityEpoch);
   }
-  return errorResponse(
-    "NOT_IMPLEMENTED",
-    `Operation "${input.op}" is not implemented in Phase 0.`,
-    { op: input.op },
-    state.identityEpoch
-  );
 }
 async function handleSettingsUpdate(state, patch) {
+  const epoch = state.snapshot.identityEpoch;
   if (!patch || typeof patch !== "object") {
-    return errorResponse("INVALID_PARAMS", "Settings update payload must be an object.", void 0, state.identityEpoch);
+    return errorResponse("INVALID_PARAMS", "Settings update payload must be an object.", void 0, epoch);
   }
   const allowedKeys = new Set(PLUGIN_SETTING_KEYS);
   const nextRaw = { ...state.settings };
   const updatedKeys = [];
   for (const [key, value] of Object.entries(patch)) {
     if (!allowedKeys.has(key)) {
-      return errorResponse(
-        "INVALID_PARAMS",
-        `Unknown setting key "${key}".`,
-        { key },
-        state.identityEpoch
-      );
+      return errorResponse("INVALID_PARAMS", `Unknown setting key "${key}".`, { key }, epoch);
     }
     nextRaw[key] = value;
     updatedKeys.push(key);
   }
   const normalized = normalizePluginSettings(nextRaw);
-  const kubeconfigChanged = normalized.kubeconfigPath !== state.settings.kubeconfigPath;
+  const kubeconfigChanged = normalized.kubeconfigPath !== state.settings.kubeconfigPath || normalized.suppressKubeconfigWarnings !== state.settings.suppressKubeconfigWarnings;
   for (const key of updatedKeys) {
     await state.orca.settings.set(key, normalized[key]);
   }
   state.settings = normalized;
   if (kubeconfigChanged) {
-    state.identityEpoch = createIdentityEpoch();
+    state.activeContextOverride = void 0;
+    state.activeNamespaceOverride = void 0;
+    await reloadSnapshot(state);
   }
   state.orca.panels.post("k8s:settings", { settings: { ...state.settings } });
   broadcastStatus(state);
   await syncStatusBar(state);
-  return okResponse({ ...state.settings }, state.identityEpoch);
+  return okResponse({ ...state.settings }, state.snapshot.identityEpoch);
 }
 function handleDiagnostics(state) {
   const summary = {
     pluginVersion: PLUGIN_VERSION,
     uptimeMs: Math.max(0, Date.now() - state.startedAt),
-    identityEpoch: state.identityEpoch,
+    identityEpoch: state.snapshot.identityEpoch,
     readOnlyMode: state.settings.readOnlyMode,
     activeWatches: state.activeWatches,
     activeLogStreams: state.activeLogStreams,
     activeTerminals: state.activeTerminals,
     activePortForwards: state.activePortForwards,
-    cacheEntries: state.cacheEntries,
+    cacheEntries: state.coordinator.size(),
     registeredCleanups: state.cleanups.size
   };
-  return okResponse(summary, state.identityEpoch);
+  return okResponse(summary, state.snapshot.identityEpoch);
 }
 function registerCommands(state) {
   const { orca } = state;
   state.disposables.push(
     orca.commands.register(COMMAND_IDS.refresh, async () => {
-      state.identityEpoch = createIdentityEpoch();
+      state.coordinator.clearAll();
+      state.authResolver.clearCache();
+      await reloadSnapshot(state);
       orca.panels.post("k8s:command", {
         commandId: COMMAND_IDS.refresh,
         timestamp: Date.now()
       });
       broadcastStatus(state);
       await syncStatusBar(state);
-      return { ok: true, identityEpoch: state.identityEpoch };
+      return { ok: true, identityEpoch: state.snapshot.identityEpoch };
     })
   );
   state.disposables.push(
-    orca.commands.register(COMMAND_IDS.switchContext, () => {
+    orca.commands.register(COMMAND_IDS.switchContext, async (args) => {
+      const requested = args && typeof args === "object" && "context" in args && typeof args.context === "string" ? args.context.trim() : void 0;
+      if (requested && state.snapshot.contexts.has(requested)) {
+        state.activeContextOverride = requested;
+        state.activeNamespaceOverride = void 0;
+        await reloadSnapshot(state);
+        broadcastStatus(state);
+        await syncStatusBar(state);
+      }
       orca.panels.post("k8s:command", {
         commandId: COMMAND_IDS.switchContext,
         timestamp: Date.now()
       });
-      return { ok: true };
+      return { ok: true, activeContext: state.snapshot.activeContext };
     })
   );
   state.disposables.push(
@@ -288,13 +11080,13 @@ function registerCommands(state) {
   );
   state.disposables.push(
     orca.commands.register(COMMAND_IDS.clearCache, () => {
-      state.cacheEntries = 0;
-      state.identityEpoch = createIdentityEpoch();
+      const invalidated = state.coordinator.clearAll();
+      state.authResolver.clearCache();
       orca.panels.post("k8s:command", {
         commandId: COMMAND_IDS.clearCache,
         timestamp: Date.now()
       });
-      return { ok: true, identityEpoch: state.identityEpoch };
+      return { ok: true, invalidated, identityEpoch: state.snapshot.identityEpoch };
     })
   );
   state.disposables.push(
@@ -311,27 +11103,46 @@ async function activate(orca) {
   if (runtime) {
     await deactivate();
   }
+  const logger = createWorkerLogger((line) => orca.log(line));
   const settings = await loadSettings(orca);
+  const loader = new KubeconfigLoader();
+  const authResolver = new AuthResolver({ loader });
+  const transport = new K8sTransport({ authResolver });
+  const coordinator = new QueryCoordinator();
+  const treeService = new ClustersTreeService({ transport, coordinator });
+  const snapshot = await loader.discover({
+    settingsKubeconfigPath: settings.kubeconfigPath,
+    suppressWarnings: settings.suppressKubeconfigWarnings
+  });
   const state = {
     orca,
+    logger,
+    loader,
+    authResolver,
+    transport,
+    coordinator,
+    treeService,
+    snapshot,
     startedAt: Date.now(),
-    identityEpoch: createIdentityEpoch(),
     settings,
-    connected: false,
     activeWatches: 0,
     activeLogStreams: 0,
     activeTerminals: 0,
     activePortForwards: 0,
-    cacheEntries: 0,
     disposables: [],
     cleanups: /* @__PURE__ */ new Set()
   };
   runtime = state;
+  state.cleanups.add(() => {
+    state.transport.close();
+    state.coordinator.clearAll();
+    state.authResolver.clearCache();
+  });
   state.disposables.push(
     orca.panels.handle("k8s:bootstrap", async (input) => handleBootstrap(state, input))
   );
   state.disposables.push(
-    orca.panels.handle("k8s:op", async (input) => handleOperation(state, input))
+    orca.panels.handle("k8s:op", async (input, ctx) => handleOperation(state, input, ctx))
   );
   state.disposables.push(
     orca.panels.handle("k8s:settings.set", async (input) => handleSettingsUpdate(state, input))
@@ -349,18 +11160,27 @@ async function activate(orca) {
         [event.key]: event.newValue
       };
       const prevKubeconfig = state.settings.kubeconfigPath;
+      const prevSuppress = state.settings.suppressKubeconfigWarnings;
       state.settings = normalizePluginSettings(nextRaw);
-      if (state.settings.kubeconfigPath !== prevKubeconfig) {
-        state.identityEpoch = createIdentityEpoch();
-      }
-      orca.panels.post("k8s:settings", { settings: { ...state.settings } });
-      broadcastStatus(state);
-      void syncStatusBar(state);
+      const finish = async () => {
+        if (state.settings.kubeconfigPath !== prevKubeconfig || state.settings.suppressKubeconfigWarnings !== prevSuppress) {
+          state.activeContextOverride = void 0;
+          state.activeNamespaceOverride = void 0;
+          await reloadSnapshot(state);
+        }
+        orca.panels.post("k8s:settings", { settings: { ...state.settings } });
+        broadcastStatus(state);
+        await syncStatusBar(state);
+      };
+      void finish();
     })
   );
   registerCommands(state);
   await syncStatusBar(state);
-  orca.log(`[kubernetes] Worker activated (API ${orca.api.major}.${orca.api.minor})`);
+  logger.info(`Worker activated (API ${orca.api.major}.${orca.api.minor})`, {
+    contexts: snapshot.contexts.size,
+    activeContext: snapshot.activeContext ?? "none"
+  });
 }
 async function deactivate() {
   const state = runtime;
@@ -374,22 +11194,21 @@ async function deactivate() {
     try {
       await cleanup();
     } catch (error) {
-      state.orca.log(`[kubernetes] cleanup failed during deactivate: ${String(error)}`);
+      state.logger.error("cleanup failed during deactivate", { error });
     }
   }
   for (const disposable of state.disposables.splice(0)) {
     try {
       disposable.dispose();
     } catch (error) {
-      state.orca.log(`[kubernetes] dispose failed during deactivate: ${String(error)}`);
+      state.logger.error("dispose failed during deactivate", { error });
     }
   }
   state.activeWatches = 0;
   state.activeLogStreams = 0;
   state.activeTerminals = 0;
   state.activePortForwards = 0;
-  state.cacheEntries = 0;
-  state.orca.log("[kubernetes] Worker deactivated cleanly.");
+  state.logger.info("Worker deactivated cleanly.");
 }
 export {
   deactivate,

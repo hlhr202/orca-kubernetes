@@ -1,3 +1,9 @@
+import type {
+  ContextSummary,
+  ExplorerNodeDto,
+  KubeconfigWarning,
+} from './shared/tree-types.ts';
+
 export const MAX_REQUEST_BYTES = 60 * 1024;
 export const MAX_RESPONSE_BYTES = 820 * 1024;
 export const MAX_PUSH_BATCH_BYTES = 180 * 1024;
@@ -122,13 +128,7 @@ export type ApiResponse<T> =
   | { ok: true; data: T; identityEpoch?: string }
   | { ok: false; error: ApiErrorBody; identityEpoch?: string };
 
-export interface KubeContextSummary {
-  name: string;
-  cluster?: string;
-  namespace?: string;
-  isCurrent: boolean;
-  isMinikube?: boolean;
-}
+export type KubeContextSummary = ContextSummary;
 
 export interface BootstrapPayload {
   pluginVersion: string;
@@ -139,6 +139,9 @@ export interface BootstrapPayload {
   activeContext?: string;
   activeNamespace?: string;
   warnings: string[];
+  kubeconfigSources?: string[];
+  kubeconfigWarnings?: KubeconfigWarning[];
+  rootNodes?: ExplorerNodeDto[];
   capabilities: {
     statusBar: boolean;
     notifications: boolean;

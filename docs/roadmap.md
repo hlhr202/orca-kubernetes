@@ -93,13 +93,13 @@ Because Orca plugins run as isolated right-sidebar HTML panels + `trusted-worker
 
 ### Phase 1 — Kubeconfig Discovery, Direct HTTPS/Metadata Transport & Full `Clusters` Explorer Tree (3 / 63 Commands)
 
-- [ ] **P1.1 Kubeconfig Discovery & Lazy Auth**: Implement kubeconfig parser and ordered multi-file merging (`settings.kubeconfigPath` → `$KUBECONFIG` → `~/.kube/config`, never falling back to `~/.kube/config` when `$KUBECONFIG` is explicitly set and missing), `suppressKubeconfigWarnings` support, `identityEpoch` HMAC source fingerprinting, and lazy on-demand credential resolution (client cert/key, bearer token, tokenFile, basic auth, and bounded non-interactive `ExecCredential` execution with short-lived in-memory cache + single-flight sharing + 401 cache invalidation without replaying failed requests). Selecting a kubeconfig source never triggers authentication.
-- [ ] **P1.2 Direct Kubernetes HTTPS Transport & Metadata Negotiation**: Implement Node.js HTTPS/TLS/mTLS Kubernetes client supporting:
+- [x] **P1.1 Kubeconfig Discovery & Lazy Auth**: Implement kubeconfig parser and ordered multi-file merging (`settings.kubeconfigPath` → `$KUBECONFIG` → `~/.kube/config`, never falling back to `~/.kube/config` when `$KUBECONFIG` is explicitly set and missing), `suppressKubeconfigWarnings` support, `identityEpoch` HMAC source fingerprinting, and lazy on-demand credential resolution (client cert/key, bearer token, tokenFile, basic auth, and bounded non-interactive `ExecCredential` execution with short-lived in-memory cache + single-flight sharing + 401 cache invalidation without replaying failed requests). Selecting a kubeconfig source never triggers authentication.
+- [x] **P1.2 Direct Kubernetes HTTPS Transport & Metadata Negotiation**: Implement Node.js HTTPS/TLS/mTLS Kubernetes client supporting:
   - `PartialObjectMetadataList` negotiation for the 13 eligible built-in list types plus CRD definitions and CRD instances (2,000,000-byte receive budget, projected identity fields only, never N+1 per-object GETs).
   - Full lists for `Pod`, `Deployment`, and `Service` where workload status, readiness, or declared ports are required.
   - Strict `3xx` redirect refusal, no silent transport fallback on TLS/HTTP error, `QueryCoordinator` (LRU cache, single-flight coalescing, bounded concurrency/queue/cooldowns, manual read priority), and worker-side 820 KiB IPC DTO projection.
   - Three-layer secret redaction (`src/worker/security/`: `kubernetes.ts`, `redact.ts`, `logs.ts`).
-- [ ] **P1.3 Complete `Clusters` Tree Model & Projection**: Implement worker tree endpoints and panel tree renderer covering all 8 groups in exact VS Code Kubernetes `1.4.1` order:
+- [x] **P1.3 Complete `Clusters` Tree Model & Projection**: Implement worker tree endpoints and panel tree renderer covering all 8 groups in exact VS Code Kubernetes `1.4.1` order:
   - Root context rows (active context expands; inactive contexts stay collapsed).
   - `Namespaces` (`* ` marker on current namespace).
   - `Nodes` → Pods scheduled on node (`fieldSelector=spec.nodeName=...` across namespaces).
@@ -109,12 +109,12 @@ Because Orca plugins run as isolated right-sidebar HTML panels + `trusted-worker
   - `Configuration`: `Config Maps`, `Secrets` (keys-only expansion; zero secret values in tree DTOs).
   - `Custom Resources`: plural type labels with tooltip disambiguation, CRD UID/RV & live GVR discovery verification before listing instances, recheck after listing, and explicit `Load more` continuation pagination bound to query & list `resourceVersion`.
   - `Helm Releases`: bounded parsing of Helm release Secrets (`owner=helm`) per namespace into `Release → Revision` nodes with status & relative time (values never exposed in tree).
-- [ ] **P1.4 Tree Interaction, Icons & Orca Native Integration**:
+- [x] **P1.4 Tree Interaction, Icons & Orca Native Integration**:
   - Single-click select + keyboard origin; chevron / double-click / `ArrowRight` expand (no text selection on double-click; spinner only on admitted reads); distinct `loading` / `empty` / `failed` / `stale` row states.
   - Theme-adaptive resource type icons + semantic Deployment/Pod/Helm status icons & colors (derived solely from already-fetched fields—zero extra queries).
   - Baseline tree toolbar & node actions: `Refresh Explorer`, `Refresh Branch`, `Collapse All`, `Copy Name` (raw resource/context/key/release name via `execCommand('copy')` on user gesture), `Show Info`.
   - Wire `statusBar.update` (`kubernetes-status` showing active context/namespace & health/session summary), Command Palette actions, `storage:own` non-sensitive UI preferences, and `orca.locale` i18n framework (`en` + `zh-CN` baseline).
-- [ ] **P1.5 Gate**: Build in-repo Mock Kubernetes API Server (`tests/k8s-server-fixture.ts`) supporting TLS, `PartialObjectMetadataList`, CRD discovery/pagination, and synthetic kubeconfigs; pass consolidated `tests/kubeconfig-auth.test.ts`, `tests/explorer-tree.test.ts`, and `tests/panel-ui.test.ts` inside Docker.
+- [x] **P1.5 Gate**: Build in-repo Mock Kubernetes API Server (`tests/k8s-server-fixture.ts`) supporting TLS, `PartialObjectMetadataList`, CRD discovery/pagination, and synthetic kubeconfigs; pass consolidated `tests/kubeconfig-auth.test.ts`, `tests/explorer-tree.test.ts`, and `tests/panel-ui.test.ts` inside Docker.
 
 ---
 
@@ -217,10 +217,10 @@ Because Orca plugins run as isolated right-sidebar HTML panels + `trusted-worker
 ### 5.1 In-Scope v1 Commands (63 / 63)
 
 #### Explorer & Navigation (Phase 1 — 3 upstream + TreeView built-ins)
-- [ ] `Clusters` tree (active & inactive contexts, 8 ordered groups, lazy branch loading, `Collapse All`, `Refresh Branch`)
-- [ ] `extension.vsKubernetesRefreshExplorer` (`Refresh Explorer`)
-- [ ] `extension.vsKubernetesCopy` (`Copy Name`)
-- [ ] `extension.showInfoMessage` (`Show Info`)
+- [x] `Clusters` tree (active & inactive contexts, 8 ordered groups, lazy branch loading, `Collapse All`, `Refresh Branch`)
+- [x] `extension.vsKubernetesRefreshExplorer` (`Refresh Explorer`)
+- [x] `extension.vsKubernetesCopy` (`Copy Name`)
+- [x] `extension.showInfoMessage` (`Show Info`)
 
 #### Inspection, Logs, Events & Watch (Phase 2 — 12)
 - [ ] `extension.vsKubernetesLoad` (`Load`)
