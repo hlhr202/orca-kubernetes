@@ -7,7 +7,7 @@ services:
     volumes:
       - .:/workspace
       - orca_k8s_node_modules:/workspace/node_modules
-      - orca_k8s_pnpm_store:/root/.local/share/pnpm/store
+      - orca_k8s_pnpm_store:/pnpm/store
     environment:
       - NODE_ENV=test
       - HOME=/tmp/orca-k8s-home

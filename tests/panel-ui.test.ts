@@ -195,6 +195,35 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     assert.deepEqual(contextTriggered, ['ctx-dev']);
     assert.equal(document.querySelector('[role="menu"]'), null);
 
+    // RTL context menu and tooltip use physical left coordinates (not insetInlineStart) and close on Tab
+    document.documentElement.dir = 'rtl';
+    tree.openContextMenuForNode(rootNode, 120, 140);
+    const rtlMenu = document.querySelector<HTMLDivElement>('[role="menu"]')!;
+    assert.equal(rtlMenu.style.left, '120px');
+    assert.equal(rtlMenu.style.top, '140px');
+    assert.equal(rtlMenu.style.insetInlineStart, '');
+    dispatchKey(rtlMenu, 'Tab');
+    assert.equal(document.querySelector('[role="menu"]'), null);
+
+    const firstRowEl = tree.element.querySelector<HTMLElement>('[role="treeitem"]')!;
+    tree.showTooltip('CRD tooltip', firstRowEl);
+    const rtlTip = document.querySelector<HTMLDivElement>('[role="tooltip"]')!;
+    assert.ok(rtlTip.style.left.endsWith('px'));
+    assert.equal(rtlTip.style.insetInlineStart, '');
+    tree.hideTooltip();
+    document.documentElement.dir = 'ltr';
+
+    // Keydown on a focused child button inside a tree row is ignored by tree keyboard handler
+    const chevronBtn = firstRowEl.querySelector<HTMLButtonElement>('.k8s-tree-chevron')!;
+    const activatedBefore = activated.length;
+    dispatchKey(chevronBtn, 'Enter');
+    assert.equal(activated.length, activatedBefore);
+
+    // Double-click on chevron stops propagation so row does not toggle twice
+    const expandedBefore = tree.isExpanded('ctx-dev');
+    chevronBtn.dispatchEvent(new domWindow.MouseEvent('dblclick', { bubbles: true }) as unknown as Event);
+    assert.equal(tree.isExpanded('ctx-dev'), expandedBefore);
+
     // Collapse All
     tree.collapseAll();
     assert.equal(tree.isExpanded('ctx-dev'), false);
@@ -329,7 +358,7 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     assert.equal(tabs.getActiveId(), 'events');
     assert.deepEqual(tabChanges, ['events']);
 
-    // Table sorting & selection
+    // Table sorting & selection (including focus restoration on keyboard Enter)
     const selectedRows: string[] = [];
     const table = new Table<{ name: string; restarts: number }>({
       ariaLabel: 'Pods',
@@ -340,6 +369,7 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
       getRowId: (r) => r.name,
       onRowSelect: (r) => selectedRows.push(r.name),
     });
+    document.body.appendChild(table.element);
     table.setRows([
       { name: 'zeta', restarts: 1 },
       { name: 'alpha', restarts: 5 },
@@ -348,8 +378,11 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     const firstCell = table.element.querySelector('tbody tr td');
     assert.equal(firstCell?.textContent, 'alpha');
     const firstRow = table.element.querySelector<HTMLTableRowElement>('tbody tr')!;
-    firstRow.click();
+    firstRow.focus();
+    dispatchKey(firstRow, 'Enter');
     assert.deepEqual(selectedRows, ['alpha']);
+    const activeRow = document.activeElement as HTMLElement | null;
+    assert.equal(activeRow?.dataset.rowId, 'alpha');
 
     // ToastManager
     const toasts = new ToastManager();
@@ -359,11 +392,16 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     toasts.dismiss(toastId);
     assert.equal(toasts.element.querySelectorAll('.k8s-toast').length, 0);
 
-    // DiffView
+    // DiffView + DP cap fallback
     const diffResult = computeLineDiff('replicas: 1\nimage: nginx:1.25', 'replicas: 3\nimage: nginx:1.25');
     assert.equal(diffResult.stats.added, 1);
     assert.equal(diffResult.stats.removed, 1);
     assert.equal(diffResult.stats.unchanged, 1);
+
+    const cappedFallback = computeLineDiff('head\na\nb\ntail', 'head\nx\ny\ntail', 1);
+    assert.equal(cappedFallback.stats.unchanged, 2);
+    assert.equal(cappedFallback.stats.removed, 2);
+    assert.equal(cappedFallback.stats.added, 2);
 
     const diffView = new DiffView({
       before: 'replicas: 1\nimage: nginx:1.25',
@@ -428,20 +466,35 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     assert.equal(res2.stale, false);
     assert.equal(res2.response.ok, true);
 
-    // 3. identityEpoch boundary reset invalidates mid-flight requests and fires listeners
+    // 3. Global bumpGeneration() and resetBoundary() invalidate unbound/pre-epoch in-flight requests
+    const preEpochReq = bridge.op({ op: 'events.list' }, { scope: 'events', bindEpoch: false });
+    bridge.bumpGeneration();
+    pendingResolvers[2]?.(okResponse({ items: ['late'] }, 'k8s-epoch-1'));
+    const preEpochRes = await preEpochReq;
+    assert.equal(preEpochRes.stale, true);
+
     const epochTransitions: Array<[string | undefined, string | undefined]> = [];
     bridge.onEpochChange((next, prev) => epochTransitions.push([prev, next]));
 
-    const inFlight = bridge.op({ op: 'nodes.list' }, { scope: 'nodes', bindEpoch: true });
+    const inFlight = bridge.op({ op: 'nodes.list' }, { scope: 'nodes', bindEpoch: false });
     bridge.resetBoundary('k8s-epoch-2');
-    pendingResolvers[2]?.(okResponse({ items: [] }, 'k8s-epoch-1'));
+    pendingResolvers[3]?.(okResponse({ items: [] }, 'k8s-epoch-1'));
 
     const afterReset = await inFlight;
     assert.equal(afterReset.stale, true);
     assert.equal(bridge.getIdentityEpoch(), 'k8s-epoch-2');
     assert.deepEqual(epochTransitions, [['k8s-epoch-1', 'k8s-epoch-2']]);
 
-    // 4. Feature-detected shell/files graceful degradation in browser mode
+    // 4. updateSettings() adopts a rotated identityEpoch and notifies listeners
+    const settingsReq = bridge.updateSettings({ kubeconfigPath: '/synthetic/kubeconfig' });
+    pendingResolvers[4]?.(okResponse({ ...DEFAULT_PLUGIN_SETTINGS, kubeconfigPath: '/synthetic/kubeconfig' }, 'k8s-epoch-3'));
+    const settingsRes = await settingsReq;
+    assert.equal(settingsRes.stale, false);
+    assert.equal(settingsRes.response.ok, true);
+    assert.equal(bridge.getIdentityEpoch(), 'k8s-epoch-3');
+    assert.deepEqual(epochTransitions.slice(-1), [['k8s-epoch-2', 'k8s-epoch-3']]);
+
+    // 5. Feature-detected shell/files graceful degradation in browser mode
     assert.equal(bridge.canOpenExternal(), false);
     assert.equal(await bridge.openExternal('https://example.com'), false);
     assert.equal(bridge.canSaveAs(), false);

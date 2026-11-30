@@ -255,8 +255,13 @@ describe('Packaging, Manifest v2, Rules & Built Worker Verification', () => {
     const forbiddenPatterns: Array<{ label: string; regex: RegExp }> = [
       { label: 'innerHTML', regex: /\.innerHTML\b/ },
       { label: 'outerHTML', regex: /\.outerHTML\b/ },
+      { label: 'insertAdjacentHTML', regex: /\.insertAdjacentHTML\b/ },
+      { label: 'document.write', regex: /\bdocument\.write\b/ },
       { label: 'eval()', regex: /\beval\s*\(/ },
       { label: 'new Function', regex: /\bnew\s+Function\b/ },
+      { label: 'fetch()', regex: /\bfetch\s*\(/ },
+      { label: 'new WebSocket', regex: /\bnew\s+WebSocket\b/ },
+      { label: 'new EventSource', regex: /\bnew\s+EventSource\b/ },
       { label: 'alert()', regex: /\b(?:window\.)?alert\s*\(/ },
       { label: 'confirm()', regex: /\b(?:window\.)?confirm\s*\(/ },
       { label: 'prompt()', regex: /\b(?:window\.)?prompt\s*\(/ },

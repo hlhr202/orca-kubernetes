@@ -13,8 +13,18 @@ export interface TabDefinition {
   render: () => Node;
 }
 
+let tabsInstanceCounter = 0;
+
+function escapeAttrValue(value: string): string {
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+    return CSS.escape(value);
+  }
+  return value.replace(/["\\]/g, '\\$&');
+}
+
 export class Tabs {
   public readonly element: HTMLDivElement;
+  private readonly instanceId: number;
   private readonly tabList: HTMLDivElement;
   private readonly panelHost: HTMLDivElement;
   private tabs: TabDefinition[] = [];
@@ -22,6 +32,8 @@ export class Tabs {
   private readonly onChange?: (tabId: string) => void;
 
   constructor(tabs: TabDefinition[], initialTabId?: string, onChange?: (tabId: string) => void) {
+    tabsInstanceCounter += 1;
+    this.instanceId = tabsInstanceCounter;
     this.onChange = onChange;
     this.tabList = h('div', {
       className: 'k8s-tablist',
@@ -53,7 +65,7 @@ export class Tabs {
     this.activeId = tabId;
     this.render();
     if (focus) {
-      const btn = this.tabList.querySelector<HTMLButtonElement>(`[data-tab-id="${CSS.escape ? CSS.escape(tabId) : tabId}"]`);
+      const btn = this.tabList.querySelector<HTMLButtonElement>(`[data-tab-id="${escapeAttrValue(tabId)}"]`);
       btn?.focus();
     }
     this.onChange?.(tabId);
@@ -66,8 +78,8 @@ export class Tabs {
     const buttons: HTMLButtonElement[] = [];
     for (const tab of this.tabs) {
       const isSelected = tab.id === this.activeId;
-      const tabDomId = `k8s-tab-${tab.id}`;
-      const panelDomId = `k8s-tabpanel-${tab.id}`;
+      const tabDomId = `k8s-tab-${this.instanceId}-${tab.id}`;
+      const panelDomId = `k8s-tabpanel-${this.instanceId}-${tab.id}`;
       const btn = h(
         'button',
         {
@@ -115,10 +127,10 @@ export class Tabs {
       const panel = h(
         'div',
         {
-          id: `k8s-tabpanel-${active.id}`,
+          id: `k8s-tabpanel-${this.instanceId}-${active.id}`,
           className: 'k8s-tabpanel',
           role: 'tabpanel',
-          attrs: { 'aria-labelledby': `k8s-tab-${active.id}` },
+          attrs: { 'aria-labelledby': `k8s-tab-${this.instanceId}-${active.id}` },
         },
         active.render()
       );
@@ -274,6 +286,10 @@ export class Table<T> {
                 event.preventDefault();
                 this.selectedId = rowId;
                 this.render();
+                const restoredRow = this.element.querySelector<HTMLTableRowElement>(
+                  `tr[data-row-id="${escapeAttrValue(rowId)}"]`
+                );
+                restoredRow?.focus();
                 this.options.onRowSelect(row);
               }
             },
@@ -420,67 +436,117 @@ export interface DiffStats {
   unchanged: number;
 }
 
-export function computeLineDiff(beforeText: string, afterText: string): { lines: DiffLine[]; stats: DiffStats } {
+export const MAX_DIFF_DP_CELLS = 2_000_000;
+
+export function computeLineDiff(
+  beforeText: string,
+  afterText: string,
+  maxDpCells: number = MAX_DIFF_DP_CELLS
+): { lines: DiffLine[]; stats: DiffStats } {
   const a = beforeText === '' ? [] : beforeText.split('\n');
   const b = afterText === '' ? [] : afterText.split('\n');
-  const m = a.length;
-  const n = b.length;
 
-  // LCS dynamic programming table
-  const dp: Uint32Array[] = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
-  for (let i = m - 1; i >= 0; i -= 1) {
-    const row = dp[i]!;
-    const nextRow = dp[i + 1]!;
-    for (let j = n - 1; j >= 0; j -= 1) {
-      if (a[i] === b[j]) {
-        row[j] = (nextRow[j + 1] ?? 0) + 1;
-      } else {
-        row[j] = Math.max(nextRow[j] ?? 0, row[j + 1] ?? 0);
-      }
-    }
+  // Trim identical prefix and suffix lines first to keep DP matrix minimal
+  let prefix = 0;
+  const minLen = Math.min(a.length, b.length);
+  while (prefix < minLen && a[prefix] === b[prefix]) {
+    prefix += 1;
+  }
+
+  let suffix = 0;
+  while (
+    suffix < a.length - prefix &&
+    suffix < b.length - prefix &&
+    a[a.length - 1 - suffix] === b[b.length - 1 - suffix]
+  ) {
+    suffix += 1;
   }
 
   const lines: DiffLine[] = [];
-  let i = 0;
-  let j = 0;
-  let oldNum = 1;
-  let newNum = 1;
   let added = 0;
   let removed = 0;
   let unchanged = 0;
 
-  while (i < m && j < n) {
-    if (a[i] === b[j]) {
-      lines.push({ kind: 'context', oldLine: oldNum, newLine: newNum, text: a[i] ?? '' });
-      i += 1;
-      j += 1;
+  for (let p = 0; p < prefix; p += 1) {
+    lines.push({ kind: 'context', oldLine: p + 1, newLine: p + 1, text: a[p] ?? '' });
+    unchanged += 1;
+  }
+
+  const midA = a.slice(prefix, a.length - suffix);
+  const midB = b.slice(prefix, b.length - suffix);
+  const m = midA.length;
+  const n = midB.length;
+  let oldNum = prefix + 1;
+  let newNum = prefix + 1;
+
+  if (m * n > maxDpCells) {
+    // Fallback cleanly for huge manifests to avoid large DP memory spikes
+    for (let i = 0; i < m; i += 1) {
+      lines.push({ kind: 'del', oldLine: oldNum, text: midA[i] ?? '' });
       oldNum += 1;
+      removed += 1;
+    }
+    for (let j = 0; j < n; j += 1) {
+      lines.push({ kind: 'add', newLine: newNum, text: midB[j] ?? '' });
       newNum += 1;
-      unchanged += 1;
-    } else if ((dp[i + 1]?.[j] ?? 0) >= (dp[i]?.[j + 1] ?? 0)) {
-      lines.push({ kind: 'del', oldLine: oldNum, text: a[i] ?? '' });
+      added += 1;
+    }
+  } else if (m > 0 || n > 0) {
+    const dp: Uint32Array[] = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
+    for (let i = m - 1; i >= 0; i -= 1) {
+      const row = dp[i]!;
+      const nextRow = dp[i + 1]!;
+      for (let j = n - 1; j >= 0; j -= 1) {
+        if (midA[i] === midB[j]) {
+          row[j] = (nextRow[j + 1] ?? 0) + 1;
+        } else {
+          row[j] = Math.max(nextRow[j] ?? 0, row[j + 1] ?? 0);
+        }
+      }
+    }
+
+    let i = 0;
+    let j = 0;
+    while (i < m && j < n) {
+      if (midA[i] === midB[j]) {
+        lines.push({ kind: 'context', oldLine: oldNum, newLine: newNum, text: midA[i] ?? '' });
+        i += 1;
+        j += 1;
+        oldNum += 1;
+        newNum += 1;
+        unchanged += 1;
+      } else if ((dp[i + 1]?.[j] ?? 0) >= (dp[i]?.[j + 1] ?? 0)) {
+        lines.push({ kind: 'del', oldLine: oldNum, text: midA[i] ?? '' });
+        i += 1;
+        oldNum += 1;
+        removed += 1;
+      } else {
+        lines.push({ kind: 'add', newLine: newNum, text: midB[j] ?? '' });
+        j += 1;
+        newNum += 1;
+        added += 1;
+      }
+    }
+
+    while (i < m) {
+      lines.push({ kind: 'del', oldLine: oldNum, text: midA[i] ?? '' });
       i += 1;
       oldNum += 1;
       removed += 1;
-    } else {
-      lines.push({ kind: 'add', newLine: newNum, text: b[j] ?? '' });
+    }
+    while (j < n) {
+      lines.push({ kind: 'add', newLine: newNum, text: midB[j] ?? '' });
       j += 1;
       newNum += 1;
       added += 1;
     }
   }
 
-  while (i < m) {
-    lines.push({ kind: 'del', oldLine: oldNum, text: a[i] ?? '' });
-    i += 1;
-    oldNum += 1;
-    removed += 1;
-  }
-  while (j < n) {
-    lines.push({ kind: 'add', newLine: newNum, text: b[j] ?? '' });
-    j += 1;
-    newNum += 1;
-    added += 1;
+  for (let s = 0; s < suffix; s += 1) {
+    const idxA = a.length - suffix + s;
+    const idxB = b.length - suffix + s;
+    lines.push({ kind: 'context', oldLine: idxA + 1, newLine: idxB + 1, text: a[idxA] ?? '' });
+    unchanged += 1;
   }
 
   return { lines, stats: { added, removed, unchanged } };

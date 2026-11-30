@@ -183,3 +183,30 @@ Manifest/package validation PASSED (37 files, 399.6 KiB total, 16 source files c
 ℹ skipped 0
 ℹ todo 0
 ```
+
+### Post-Review Hardening Verification
+
+After addressing independent review findings (`PanelBridge` global generation & settings epoch adoption, RTL physical popup positioning & icon flipping, `Tree` button/dblclick/Tab handling, `Dockerfile`/`compose.yaml` Corepack & pnpm store caching, broadened CSP static checks, `Tabs` instance-scoped IDs, `Table` focus restoration, and `computeLineDiff` prefix/suffix trimming + DP cell cap):
+
+```text
+$ docker compose build dev
+Image orca-kubernetes-dev Built
+
+$ docker compose run --rm dev pnpm install --frozen-lockfile
+Lockfile is up to date, resolution step is skipped
+Already up to date
+Done in 327ms using pnpm v10.12.1
+
+$ docker compose run --rm dev pnpm check
+> tsgo --noEmit (0 errors)
+> tsx scripts/build.ts:
+  dist/worker.js  (12.9 KiB)
+  dist/panel.js   (60.9 KiB)
+  dist/panel.css  (21.3 KiB)
+  dist/panel.html (0.4 KiB)
+  THIRD_PARTY_NOTICES.txt (0 bundled packages)
+> tsx scripts/validate-manifest.ts:
+  Manifest/package validation PASSED (37 files, 407.0 KiB total, 16 source files checked).
+> node --import tsx --test tests/*.test.ts:
+  tests 12, suites 2, pass 12, fail 0
+```

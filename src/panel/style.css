@@ -148,6 +148,10 @@ body {
   vertical-align: middle;
 }
 
+[dir="rtl"] .k8s-icon-rtl-flip {
+  transform: scaleX(-1);
+}
+
 @keyframes k8s-spin-anim {
   from {
     transform: rotate(0deg);

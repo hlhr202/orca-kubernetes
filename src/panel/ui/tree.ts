@@ -266,6 +266,8 @@ export class Tree {
         event.preventDefault();
         this.closeContextMenu();
         this.rowElements.get(node.id)?.focus();
+      } else if (event.key === 'Tab') {
+        this.closeContextMenu();
       }
     });
 
@@ -278,8 +280,8 @@ export class Tree {
       height: window.innerHeight || 600,
     };
     const pos = computeFlippedPosition(clientX, clientY, width, height, viewport);
-    menu.style.insetInlineStart = `${pos.left}px`;
-    menu.style.insetBlockStart = `${pos.top}px`;
+    menu.style.left = `${pos.left}px`;
+    menu.style.top = `${pos.top}px`;
     menu.dataset.flippedX = String(pos.flippedX);
     menu.dataset.flippedY = String(pos.flippedY);
 
@@ -315,8 +317,8 @@ export class Tree {
       height: window.innerHeight || 600,
     };
     const pos = computeFlippedPosition(anchorRect.left + 12, anchorRect.bottom + 6, width, height, viewport);
-    tip.style.insetInlineStart = `${pos.left}px`;
-    tip.style.insetBlockStart = `${pos.top}px`;
+    tip.style.left = `${pos.left}px`;
+    tip.style.top = `${pos.top}px`;
     this.activeTooltip = tip;
   }
 
@@ -467,10 +469,13 @@ export class Tree {
                 this.focusedId = node.id;
                 this.toggleExpand(node.id);
               },
+              onDblClick: (event) => {
+                event.stopPropagation();
+              },
             },
             nodeState === 'loading'
               ? createIcon('spinner', 'k8s-spin', 14)
-              : createIcon(expanded ? 'chevron-down' : 'chevron-right', '', 14)
+              : createIcon(expanded ? 'chevron-down' : 'chevron-right', expanded ? '' : 'k8s-icon-rtl-flip', 14)
           )
         : h('span', { className: 'k8s-tree-chevron-spacer', attrs: { 'aria-hidden': 'true' } });
 
@@ -590,6 +595,10 @@ export class Tree {
   }
 
   private handleTreeKeyDown(event: KeyboardEvent): void {
+    if (event.target instanceof Element && event.target.closest('button')) {
+      return;
+    }
+
     const interactiveRows = this.flatRows.filter((row) => row.kind === 'node');
     if (interactiveRows.length === 0) return;
 

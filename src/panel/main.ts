@@ -350,7 +350,7 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
         className: 'k8s-btn k8s-btn-xs',
         onClick: () => splitView.setActivePane('primary'),
       },
-      createIcon('arrow-left', '', 12),
+      createIcon('arrow-left', 'k8s-icon-rtl-flip', 12),
       'Clusters'
     )
   );

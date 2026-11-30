@@ -162,7 +162,7 @@
           timeoutMs: options?.timeoutMs
         });
         const latestScopeGen = this.scopeGenerations.get(scope);
-        const generationSuperseded = latestScopeGen !== void 0 && latestScopeGen !== reqGen;
+        const generationSuperseded = latestScopeGen !== reqGen;
         const epochSuperseded = Boolean(options?.bindEpoch) && startEpoch !== void 0 && this.identityEpoch !== startEpoch;
         if (generationSuperseded || epochSuperseded) {
           return {
@@ -172,11 +172,13 @@
           };
         }
         if (response && typeof response === "object" && "identityEpoch" in response && response.identityEpoch) {
+          const canAdoptEpoch = name === "k8s:bootstrap" || name === "k8s:settings.set" && response.ok;
           if (this.identityEpoch === void 0) {
             this.identityEpoch = response.identityEpoch;
-          } else if (this.identityEpoch !== response.identityEpoch && name === "k8s:bootstrap") {
+          } else if (this.identityEpoch !== response.identityEpoch && canAdoptEpoch) {
             const prev = this.identityEpoch;
             this.identityEpoch = response.identityEpoch;
+            this.bumpGeneration();
             for (const listener of this.epochListeners) {
               listener(response.identityEpoch, prev);
             }
@@ -185,7 +187,7 @@
         return { stale: false, generation: reqGen, response };
       } catch (error) {
         const latestScopeGen = this.scopeGenerations.get(scope);
-        const stale = latestScopeGen !== void 0 && latestScopeGen !== reqGen;
+        const stale = latestScopeGen !== reqGen;
         return {
           stale,
           generation: reqGen,
@@ -516,14 +518,24 @@
   }
 
   // src/panel/ui/primitives.ts
+  var tabsInstanceCounter = 0;
+  function escapeAttrValue(value) {
+    if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+      return CSS.escape(value);
+    }
+    return value.replace(/["\\]/g, "\\$&");
+  }
   var Tabs = class {
     element;
+    instanceId;
     tabList;
     panelHost;
     tabs = [];
     activeId = null;
     onChange;
     constructor(tabs, initialTabId, onChange) {
+      tabsInstanceCounter += 1;
+      this.instanceId = tabsInstanceCounter;
       this.onChange = onChange;
       this.tabList = h("div", {
         className: "k8s-tablist",
@@ -549,7 +561,7 @@
       this.activeId = tabId;
       this.render();
       if (focus) {
-        const btn = this.tabList.querySelector(`[data-tab-id="${CSS.escape ? CSS.escape(tabId) : tabId}"]`);
+        const btn = this.tabList.querySelector(`[data-tab-id="${escapeAttrValue(tabId)}"]`);
         btn?.focus();
       }
       this.onChange?.(tabId);
@@ -560,8 +572,8 @@
       const buttons = [];
       for (const tab of this.tabs) {
         const isSelected = tab.id === this.activeId;
-        const tabDomId = `k8s-tab-${tab.id}`;
-        const panelDomId = `k8s-tabpanel-${tab.id}`;
+        const tabDomId = `k8s-tab-${this.instanceId}-${tab.id}`;
+        const panelDomId = `k8s-tabpanel-${this.instanceId}-${tab.id}`;
         const btn = h(
           "button",
           {
@@ -608,10 +620,10 @@
         const panel = h(
           "div",
           {
-            id: `k8s-tabpanel-${active.id}`,
+            id: `k8s-tabpanel-${this.instanceId}-${active.id}`,
             className: "k8s-tabpanel",
             role: "tabpanel",
-            attrs: { "aria-labelledby": `k8s-tab-${active.id}` }
+            attrs: { "aria-labelledby": `k8s-tab-${this.instanceId}-${active.id}` }
           },
           active.render()
         );
@@ -1044,6 +1056,8 @@
           event.preventDefault();
           this.closeContextMenu();
           this.rowElements.get(node.id)?.focus();
+        } else if (event.key === "Tab") {
+          this.closeContextMenu();
         }
       });
       document.body.appendChild(menu);
@@ -1055,8 +1069,8 @@
         height: window.innerHeight || 600
       };
       const pos = computeFlippedPosition(clientX, clientY, width, height, viewport);
-      menu.style.insetInlineStart = `${pos.left}px`;
-      menu.style.insetBlockStart = `${pos.top}px`;
+      menu.style.left = `${pos.left}px`;
+      menu.style.top = `${pos.top}px`;
       menu.dataset.flippedX = String(pos.flippedX);
       menu.dataset.flippedY = String(pos.flippedY);
       this.activeMenu = menu;
@@ -1089,8 +1103,8 @@
         height: window.innerHeight || 600
       };
       const pos = computeFlippedPosition(anchorRect.left + 12, anchorRect.bottom + 6, width, height, viewport);
-      tip.style.insetInlineStart = `${pos.left}px`;
-      tip.style.insetBlockStart = `${pos.top}px`;
+      tip.style.left = `${pos.left}px`;
+      tip.style.top = `${pos.top}px`;
       this.activeTooltip = tip;
     }
     hideTooltip() {
@@ -1216,9 +1230,12 @@
               event.stopPropagation();
               this.focusedId = node.id;
               this.toggleExpand(node.id);
+            },
+            onDblClick: (event) => {
+              event.stopPropagation();
             }
           },
-          nodeState === "loading" ? createIcon("spinner", "k8s-spin", 14) : createIcon(expanded ? "chevron-down" : "chevron-right", "", 14)
+          nodeState === "loading" ? createIcon("spinner", "k8s-spin", 14) : createIcon(expanded ? "chevron-down" : "chevron-right", expanded ? "" : "k8s-icon-rtl-flip", 14)
         ) : h("span", { className: "k8s-tree-chevron-spacer", attrs: { "aria-hidden": "true" } });
         const iconEl = node.icon ? createIcon(node.icon, `k8s-tree-node-icon k8s-tone-${node.tone ?? "neutral"}`, 15) : null;
         const actionsEl = node.inlineActions && node.inlineActions.length > 0 ? h(
@@ -1316,6 +1333,9 @@
       }
     }
     handleTreeKeyDown(event) {
+      if (event.target instanceof Element && event.target.closest("button")) {
+        return;
+      }
       const interactiveRows = this.flatRows.filter((row) => row.kind === "node");
       if (interactiveRows.length === 0) return;
       const currentIndex = Math.max(
@@ -1701,7 +1721,7 @@
           className: "k8s-btn k8s-btn-xs",
           onClick: () => splitView.setActivePane("primary")
         },
-        createIcon("arrow-left", "", 12),
+        createIcon("arrow-left", "k8s-icon-rtl-flip", 12),
         "Clusters"
       )
     );

@@ -177,7 +177,7 @@ export class PanelBridge {
       })) as ApiResponse<unknown>;
 
       const latestScopeGen = this.scopeGenerations.get(scope);
-      const generationSuperseded = latestScopeGen !== undefined && latestScopeGen !== reqGen;
+      const generationSuperseded = latestScopeGen !== reqGen;
       const epochSuperseded =
         Boolean(options?.bindEpoch) &&
         startEpoch !== undefined &&
@@ -192,11 +192,14 @@ export class PanelBridge {
       }
 
       if (response && typeof response === 'object' && 'identityEpoch' in response && response.identityEpoch) {
+        const canAdoptEpoch =
+          name === 'k8s:bootstrap' || (name === 'k8s:settings.set' && response.ok);
         if (this.identityEpoch === undefined) {
           this.identityEpoch = response.identityEpoch;
-        } else if (this.identityEpoch !== response.identityEpoch && name === 'k8s:bootstrap') {
+        } else if (this.identityEpoch !== response.identityEpoch && canAdoptEpoch) {
           const prev = this.identityEpoch;
           this.identityEpoch = response.identityEpoch;
+          this.bumpGeneration();
           for (const listener of this.epochListeners) {
             listener(response.identityEpoch, prev);
           }
@@ -206,7 +209,7 @@ export class PanelBridge {
       return { stale: false, generation: reqGen, response };
     } catch (error) {
       const latestScopeGen = this.scopeGenerations.get(scope);
-      const stale = latestScopeGen !== undefined && latestScopeGen !== reqGen;
+      const stale = latestScopeGen !== reqGen;
       return {
         stale,
         generation: reqGen,
