@@ -400,6 +400,7 @@ users:
       resource: secList.nodes[0]!.resource,
     });
     assert.deepEqual(secKeys.nodes.map((k) => k.label), ['apiKey', 'password', 'username']);
+    assert.equal(secKeys.nodes[0]?.resource?.uid, 'sec-1', 'data-key nodes must carry parent UID for UID-pinned key loading');
     const secJson = JSON.stringify(secKeys);
     assert.equal(secJson.includes('SUPER_SECRET_PW_999'), false);
     assert.equal(secJson.includes('TOP_SECRET_API_KEY_888'), false);

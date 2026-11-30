@@ -112,11 +112,31 @@ function decodeStrictBase64(raw: string): { ok: true; buffer: Buffer } | { ok: f
   return { ok: true, buffer: Buffer.from(compact, 'base64') };
 }
 
+const MAX_MAP_ENTRY_CHARS = 512;
+const MAX_MAP_SUMMARY_CHARS = 2_048;
+
 function formatMapSummary(map: unknown): string {
   if (!isRecord(map)) return '<none>';
   const entries = Object.entries(map).sort(([a], [b]) => a.localeCompare(b));
   if (entries.length === 0) return '<none>';
-  return entries.map(([k, v]) => `${k}=${String(v)}`).join(', ');
+  const parts: string[] = [];
+  let totalChars = 0;
+  for (let i = 0; i < entries.length; i += 1) {
+    const [k, rawV] = entries[i]!;
+    const vStr = String(rawV);
+    const boundedV =
+      vStr.length > MAX_MAP_ENTRY_CHARS
+        ? `${vStr.slice(0, MAX_MAP_ENTRY_CHARS)}...[truncated ${vStr.length - MAX_MAP_ENTRY_CHARS} chars]`
+        : vStr;
+    const item = `${k}=${boundedV}`;
+    if (parts.length > 0 && totalChars + item.length + 2 > MAX_MAP_SUMMARY_CHARS) {
+      parts.push(`...(+${entries.length - i} more)`);
+      break;
+    }
+    parts.push(item);
+    totalChars += item.length + 2;
+  }
+  return parts.join(', ');
 }
 
 function formatContainerState(statusObj?: Record<string, unknown>): string {
@@ -387,7 +407,7 @@ export class InspectService {
         },
         { kubectlPath: params.kubectlPath, signal }
       );
-      return {
+      return this.fitDescribeToBudget({
         context: params.context,
         kind: target.gvr.kind,
         name: target.name,
@@ -403,9 +423,8 @@ export class InspectService {
           },
         ],
         relatedEvents: [],
-        rawText: cliRes.stdout,
         fetchedAt: this.now(),
-      };
+      });
     }
 
     const resp = await this.transport.requestJson<Record<string, unknown>>(
@@ -439,7 +458,7 @@ export class InspectService {
     }
 
     const sections = this.buildDescribeSections(resolvedKind, safeObj, relatedEvents, eventsWarning);
-    return {
+    return this.fitDescribeToBudget({
       context: params.context,
       kind: resolvedKind,
       name: meta.name ?? target.name,
@@ -451,7 +470,7 @@ export class InspectService {
       relatedEvents,
       warning: eventsWarning,
       fetchedAt: this.now(),
-    };
+    });
   }
 
   /**
@@ -539,15 +558,15 @@ export class InspectService {
         kubectlPath: params.kubectlPath,
         signal,
       });
-      return {
+      return this.fitExplainToBudget({
         context: params.context,
         fieldPath,
         source: 'kubectl',
-        description: cliRes.stdout,
+        description: '',
         fields: [],
         rawText: cliRes.stdout,
         fetchedAt: this.now(),
-      };
+      });
     }
 
     const definitions = await this.loadOpenApiDefinitions(snapshot, params.context, signal);
@@ -559,7 +578,7 @@ export class InspectService {
       );
     }
 
-    return {
+    return this.fitExplainToBudget({
       context: params.context,
       fieldPath,
       source: 'openapi',
@@ -569,7 +588,7 @@ export class InspectService {
       description: resolved.description,
       fields: resolved.fields,
       fetchedAt: this.now(),
-    };
+    });
   }
 
   /**
@@ -628,6 +647,19 @@ export class InspectService {
       fetchedAt: this.now(),
     };
 
+    const ensureConfigKeyFitsBudget = (dto: ConfigKeyDataDto): ConfigKeyDataDto => {
+      const bytes = Buffer.byteLength(JSON.stringify(dto), 'utf8');
+      if (bytes > this.maxIpcResponseBytes) {
+        throw new K8sTransportError(
+          'TOO_LARGE',
+          `${params.kind} key "${params.key}" (${bytes} bytes) exceeds the ${Math.floor(this.maxIpcResponseBytes / 1024)} KiB Orca IPC response budget and cannot be truncated safely.`,
+          413,
+          { bytes, limit: this.maxIpcResponseBytes }
+        );
+      }
+      return dto;
+    };
+
     const dataMap = isRecord(obj.data) ? obj.data : undefined;
 
     if (params.kind === 'ConfigMap') {
@@ -638,13 +670,13 @@ export class InspectService {
         if (text.length === 0) {
           return { ...base, state: 'empty', value: '', byteLength: 0, encoding: 'utf8' };
         }
-        return {
+        return ensureConfigKeyFitsBudget({
           ...base,
           state: 'value',
           value: text,
           byteLength: Buffer.byteLength(text, 'utf8'),
           encoding: 'utf8',
-        };
+        });
       }
       if (binaryMap && Object.prototype.hasOwnProperty.call(binaryMap, params.key)) {
         const rawB64 = String(binaryMap[params.key] ?? '');
@@ -713,13 +745,13 @@ export class InspectService {
         };
       }
       const text = decoded.buffer.toString('utf8');
-      return {
+      return ensureConfigKeyFitsBudget({
         ...base,
         state: 'value',
         value: text,
         byteLength: decoded.buffer.byteLength,
         encoding: 'utf8',
-      };
+      });
     }
 
     if (stringDataMap && Object.prototype.hasOwnProperty.call(stringDataMap, params.key)) {
@@ -727,13 +759,13 @@ export class InspectService {
       if (text.length === 0) {
         return { ...base, state: 'empty', value: '', byteLength: 0, encoding: 'utf8' };
       }
-      return {
+      return ensureConfigKeyFitsBudget({
         ...base,
         state: 'value',
         value: text,
         byteLength: Buffer.byteLength(text, 'utf8'),
         encoding: 'utf8',
-      };
+      });
     }
 
     return {
@@ -1355,5 +1387,125 @@ export class InspectService {
       truncated: true,
       warning,
     };
+  }
+
+  private fitDescribeToBudget(dto: ResourceDescribeDto): ResourceDescribeDto {
+    const measure = (candidate: ResourceDescribeDto): number =>
+      Buffer.byteLength(JSON.stringify(candidate), 'utf8');
+
+    if (measure(dto) <= this.maxIpcResponseBytes) {
+      return dto;
+    }
+
+    const warning =
+      dto.warning ??
+      `Describe output truncated to stay within the ${Math.floor(this.maxIpcResponseBytes / 1024)} KiB Orca IPC response budget.`;
+
+    // 1. Drop duplicated rawText first if present
+    let current: ResourceDescribeDto = { ...dto, rawText: undefined, warning };
+    if (measure(current) <= this.maxIpcResponseBytes) {
+      return current;
+    }
+
+    // 2. If single text section (e.g. kubectl output), binary-search truncate its text
+    if (current.sections.length === 1 && typeof current.sections[0]?.text === 'string') {
+      const sec = current.sections[0]!;
+      const fullText = sec.text!;
+      let low = 0;
+      let high = Buffer.byteLength(fullText, 'utf8');
+      let bestText = '';
+      while (low <= high) {
+        const mid = Math.floor((low + high) / 2);
+        const sliced = truncateUtf8ToBytes(fullText, mid);
+        const candidate: ResourceDescribeDto = {
+          ...current,
+          sections: [{ ...sec, text: sliced }],
+        };
+        if (measure(candidate) <= this.maxIpcResponseBytes) {
+          bestText = sliced;
+          low = mid + 1;
+        } else {
+          high = mid - 1;
+        }
+      }
+      return { ...current, sections: [{ ...sec, text: bestText }] };
+    }
+
+    // 3. Trim relatedEvents and table rows cleanly
+    current = {
+      ...current,
+      relatedEvents: [],
+      sections: current.sections.map((sec) => ({
+        ...sec,
+        ...(sec.fields
+          ? {
+              fields: sec.fields.map((f) => ({
+                ...f,
+                value: f.value.length > 256 ? `${f.value.slice(0, 256)}...` : f.value,
+              })),
+            }
+          : {}),
+        ...(sec.table ? { table: { ...sec.table, rows: sec.table.rows.slice(0, 20) } } : {}),
+        ...(sec.text ? { text: truncateUtf8ToBytes(sec.text, 2048) } : {}),
+      })),
+    };
+    if (measure(current) <= this.maxIpcResponseBytes) {
+      return current;
+    }
+
+    // 4. Final fallback: keep leading sections that fit strictly under budget
+    const kept: DescribeSection[] = [];
+    for (const sec of current.sections) {
+      const candidate: ResourceDescribeDto = { ...current, sections: [...kept, sec] };
+      if (measure(candidate) <= this.maxIpcResponseBytes) {
+        kept.push(sec);
+      } else {
+        break;
+      }
+    }
+    return { ...current, sections: kept };
+  }
+
+  private fitExplainToBudget(dto: ExplainResultDto): ExplainResultDto {
+    const measure = (candidate: ExplainResultDto): number =>
+      Buffer.byteLength(JSON.stringify(candidate), 'utf8');
+
+    if (measure(dto) <= this.maxIpcResponseBytes) {
+      return dto;
+    }
+
+    if (typeof dto.rawText === 'string' && dto.rawText.length > 0) {
+      const full = dto.rawText;
+      let low = 0;
+      let high = Buffer.byteLength(full, 'utf8');
+      let best = '';
+      while (low <= high) {
+        const mid = Math.floor((low + high) / 2);
+        const sliced = truncateUtf8ToBytes(full, mid);
+        const candidate: ExplainResultDto = { ...dto, description: '', rawText: sliced };
+        if (measure(candidate) <= this.maxIpcResponseBytes) {
+          best = sliced;
+          low = mid + 1;
+        } else {
+          high = mid - 1;
+        }
+      }
+      return { ...dto, description: '', rawText: best };
+    }
+
+    let low = 0;
+    let high = dto.fields.length;
+    let best = 0;
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      const candidate: ExplainResultDto = { ...dto, fields: dto.fields.slice(0, mid) };
+      if (measure(candidate) <= this.maxIpcResponseBytes) {
+        best = mid;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return { ...dto, fields: dto.fields.slice(0, best) };
   }
 }

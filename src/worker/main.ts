@@ -820,7 +820,7 @@ async function handleSettingsUpdate(
 
   state.settings = normalized;
   if (!state.settings.enableWatchStream) {
-    state.watchManager.stopAll();
+    state.watchManager.stopAll(true);
   }
   if (kubeconfigChanged) {
     state.activeContextOverride = undefined;
@@ -962,7 +962,6 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
         .call('notifications.show', {
           title: alert.title,
           body: alert.body,
-          severity: 'warning',
         })
         .catch((error) => {
           logger.warn('notifications.show failed', { error });
@@ -1034,7 +1033,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       const prevSuppress = state.settings.suppressKubeconfigWarnings;
       state.settings = normalizePluginSettings(nextRaw);
       if (!state.settings.enableWatchStream) {
-        state.watchManager.stopAll();
+        state.watchManager.stopAll(true);
       }
 
       const finish = async (): Promise<void> => {

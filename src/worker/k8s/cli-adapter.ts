@@ -96,14 +96,21 @@ export class KubectlCliAdapter {
       return Promise.reject(new K8sTransportError('CANCELLED', 'kubectl command was cancelled.'));
     }
 
+    if (snapshot.existingSources.length === 0) {
+      return Promise.reject(
+        new K8sTransportError(
+          'UNAVAILABLE',
+          'No existing kubeconfig sources are available for kubectl adapter; refusing to fall back to default host kubeconfig.'
+        )
+      );
+    }
+
     const env: NodeJS.ProcessEnv = {
       PATH: process.env.PATH,
       HOME: process.env.HOME,
       LANG: process.env.LANG,
+      KUBECONFIG: snapshot.existingSources.join(path.delimiter),
     };
-    if (snapshot.existingSources.length > 0) {
-      env.KUBECONFIG = snapshot.existingSources.join(path.delimiter);
-    }
 
     return new Promise<CliRunResult>((resolve, reject) => {
       let settled = false;

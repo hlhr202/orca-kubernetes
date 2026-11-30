@@ -32,6 +32,8 @@ export const MAX_ACTIVE_LOG_SESSIONS = 8;
 export const LOG_BATCH_MAX_LINES = 200;
 export const LOG_RING_MAX_LINES = 2_000;
 export const LOG_RING_MAX_BYTES = 1024 * 1024;
+export const LOG_PENDING_MAX_LINES = 2_000;
+export const LOG_PENDING_MAX_BYTES = 512 * 1024;
 const MAX_SINGLE_LINE_BYTES = 32 * 1024;
 
 export interface LogSessionManagerOptions {
@@ -42,6 +44,8 @@ export interface LogSessionManagerOptions {
   maxBatchLines?: number;
   maxRingLines?: number;
   maxRingBytes?: number;
+  maxPendingLines?: number;
+  maxPendingBytes?: number;
   maxActiveSessions?: number;
 }
 
@@ -67,6 +71,7 @@ interface LogSessionRecord {
   latestSeq: number;
   ringEvicted: boolean;
   pending: RingLine[];
+  pendingBytes: number;
   partialLine: string;
   flushTimer?: ReturnType<typeof setTimeout>;
   done: boolean;
@@ -140,6 +145,8 @@ export class LogSessionManager {
   private readonly maxBatchLines: number;
   private readonly maxRingLines: number;
   private readonly maxRingBytes: number;
+  private readonly maxPendingLines: number;
+  private readonly maxPendingBytes: number;
   private readonly maxActiveSessions: number;
   private readonly sessions = new Map<string, LogSessionRecord>();
 
@@ -151,6 +158,8 @@ export class LogSessionManager {
     this.maxBatchLines = options.maxBatchLines ?? LOG_BATCH_MAX_LINES;
     this.maxRingLines = options.maxRingLines ?? LOG_RING_MAX_LINES;
     this.maxRingBytes = options.maxRingBytes ?? LOG_RING_MAX_BYTES;
+    this.maxPendingLines = options.maxPendingLines ?? LOG_PENDING_MAX_LINES;
+    this.maxPendingBytes = options.maxPendingBytes ?? LOG_PENDING_MAX_BYTES;
     this.maxActiveSessions = options.maxActiveSessions ?? MAX_ACTIVE_LOG_SESSIONS;
   }
 
@@ -287,6 +296,7 @@ export class LogSessionManager {
       query,
       accept: 'text/plain, */*',
       signal,
+      detachSignalOnResolve: Boolean(req.follow),
     });
 
     const sessionId = `log-${randomUUID()}`;
@@ -306,6 +316,7 @@ export class LogSessionManager {
       latestSeq: 0,
       ringEvicted: false,
       pending: [],
+      pendingBytes: 0,
       partialLine: '',
       done: false,
       truncated: false,
@@ -390,6 +401,7 @@ export class LogSessionManager {
     }
     session.done = true;
     session.pending.length = 0;
+    session.pendingBytes = 0;
     if (session.handle) {
       try {
         session.handle.close();
@@ -434,6 +446,16 @@ export class LogSessionManager {
 
     if (queueForPush) {
       session.pending.push(entry);
+      session.pendingBytes += finalBytes;
+      while (
+        session.pending.length > this.maxPendingLines ||
+        (session.pendingBytes > this.maxPendingBytes && session.pending.length > 1)
+      ) {
+        const dropped = session.pending.shift();
+        if (!dropped) break;
+        session.pendingBytes = Math.max(0, session.pendingBytes - dropped.bytes);
+        session.truncated = true;
+      }
       this.scheduleFlush(session);
     }
   }
@@ -466,7 +488,10 @@ export class LogSessionManager {
     handle: K8sStreamHandle
   ): Promise<void> {
     return new Promise((resolve) => {
+      let finished = false;
       const finish = (): void => {
+        if (finished) return;
+        finished = true;
         this.flushPartial(session, false);
         session.done = true;
         handle.close();
@@ -475,9 +500,11 @@ export class LogSessionManager {
       };
 
       handle.stream.on('data', (chunk: Buffer | string) => {
+        if (finished) return;
         this.ingestChunk(session, chunk, false);
       });
       handle.stream.once('end', finish);
+      handle.stream.once('close', finish);
       handle.stream.once('error', (err: Error) => {
         session.error = redactErrorMessage(err, session.secretValues);
         finish();
@@ -486,28 +513,26 @@ export class LogSessionManager {
   }
 
   private attachFollowStream(session: LogSessionRecord, handle: K8sStreamHandle): void {
+    const finishStream = (err?: Error): void => {
+      if (session.done) return;
+      this.flushPartial(session, true);
+      if (err) {
+        session.error = redactErrorMessage(err, session.secretValues);
+      }
+      session.done = true;
+      handle.close();
+      session.handle = undefined;
+      this.flushPendingNow(session, true);
+    };
+
     handle.stream.on('data', (chunk: Buffer | string) => {
       if (session.done) return;
       this.ingestChunk(session, chunk, true);
     });
 
-    handle.stream.once('end', () => {
-      if (session.done) return;
-      this.flushPartial(session, true);
-      session.done = true;
-      session.handle = undefined;
-      this.flushPendingNow(session, true);
-    });
-
-    handle.stream.once('error', (err: Error) => {
-      if (session.done) return;
-      this.flushPartial(session, true);
-      session.error = redactErrorMessage(err, session.secretValues);
-      session.done = true;
-      handle.close();
-      session.handle = undefined;
-      this.flushPendingNow(session, true);
-    });
+    handle.stream.once('end', () => finishStream());
+    handle.stream.once('close', () => finishStream());
+    handle.stream.once('error', (err: Error) => finishStream(err));
   }
 
   private scheduleFlush(session: LogSessionRecord): void {
@@ -553,6 +578,7 @@ export class LogSessionManager {
         break;
       }
       session.pending.shift();
+      session.pendingBytes = Math.max(0, session.pendingBytes - next.bytes);
       batchLines.push(next.text);
       batchSeq = next.seq;
       accumulatedBytes += encodedLen;

@@ -2770,6 +2770,12 @@
       if (payload.kind !== "watch") return;
       const match = this.watches.find((w) => w.watchId === payload.streamId);
       if (match) {
+        if (payload.done && payload.status === "stopped") {
+          this.watches = this.watches.filter((w) => w.watchId !== payload.streamId);
+          this.onWatchCountChange?.(this.watches.length);
+          this.render();
+          return;
+        }
         if (payload.status) {
           match.status = payload.status;
         }
@@ -3831,7 +3837,7 @@
         getLocale: this.getLocale,
         onWatchCountChange: (count) => {
           this.watchCount = count;
-          if (this.currentNode || this.clusterInfo || this.explainResult) {
+          if (this.currentNode || this.clusterInfo || this.explainResult || this.activeTab === "watches") {
             this.renderWorkspace();
           }
         }
@@ -4134,6 +4140,12 @@
       this.activeTab = "watches";
       this.renderWorkspace();
       await this.watchesView.refreshList(context);
+    }
+    syncWatchSetting(enabled) {
+      if (!enabled) {
+        this.eventsView.reset();
+        this.watchesView.reset();
+      }
     }
     dispose() {
       this.logsView.dispose();
@@ -5514,6 +5526,7 @@ ${ctx.server}` : ctx.name,
       bridge.onEvent("k8s:settings", ({ settings }) => {
         currentSettings = settings;
         readOnlyBadge.hidden = !settings.readOnlyMode;
+        explorer.inspector.syncWatchSetting(settings.enableWatchStream);
       })
     );
     disposables.push(

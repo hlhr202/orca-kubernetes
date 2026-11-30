@@ -800,6 +800,25 @@ export class MockK8sServer {
     }
 
     // Single Pod GET
+    if (pathname === '/api/v1/namespaces/default/pods/annotated-pod') {
+      this.sendJson(res, 200, {
+        apiVersion: 'v1',
+        kind: 'Pod',
+        metadata: {
+          name: 'annotated-pod',
+          namespace: 'default',
+          uid: 'pod-ann-1',
+          resourceVersion: '22',
+          annotations: {
+            'kubectl.kubernetes.io/last-applied-configuration': 'A'.repeat(20_000),
+          },
+        },
+        spec: { containers: [{ name: 'app', image: 'nginx:1.27' }] },
+        status: { phase: 'Running' },
+      });
+      return;
+    }
+
     if (pathname.startsWith('/api/v1/namespaces/default/pods/')) {
       const name = pathname.split('/').pop();
       const found = podsFixture.find((p) => (p.metadata as { name?: string }).name === name);

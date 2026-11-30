@@ -135,7 +135,7 @@ export class InspectorPane {
       getLocale: this.getLocale,
       onWatchCountChange: (count) => {
         this.watchCount = count;
-        if (this.currentNode || this.clusterInfo || this.explainResult) {
+        if (this.currentNode || this.clusterInfo || this.explainResult || this.activeTab === 'watches') {
           this.renderWorkspace();
         }
       },
@@ -491,6 +491,13 @@ export class InspectorPane {
     this.activeTab = 'watches';
     this.renderWorkspace();
     await this.watchesView.refreshList(context);
+  }
+
+  public syncWatchSetting(enabled: boolean): void {
+    if (!enabled) {
+      this.eventsView.reset();
+      this.watchesView.reset();
+    }
   }
 
   public dispose(): void {

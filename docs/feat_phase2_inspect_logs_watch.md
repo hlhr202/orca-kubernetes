@@ -119,3 +119,14 @@ Add the complete read-only inspection, troubleshooting, log streaming, namespace
   - `tests/kubeconfig-auth.test.ts` (4/4 pass)
   - `tests/packaging.test.ts` (6/6 pass — including zero `innerHTML`/`eval`/`fetch`/hex-color static scans)
   - `tests/panel-ui.test.ts` (8/8 pass — including safe DOM YAML/JSON highlighter & `InspectorPane` tests)
+
+### Post-Review Hardening Verification
+- **Command**: `docker compose run --rm dev pnpm check`
+- **All 5 Blocking Fixes + 4 Non-Blocking Improvements Verified**:
+  1. Long-lived `follow` log & watch streams detach the initiating RPC `AbortSignal` upon stream resolution (`detachSignalOnResolve: true`) and handle abrupt `'close'` events cleanly without hanging or leaking slots.
+  2. `InspectService` enforces `<= 820 KiB` IPC budget across `describeResource` (bounded annotation summary, single-copy `kubectl` output, `fitDescribeToBudget`), `explainResource` (single-copy `kubectl` output, `fitExplainToBudget`), and `loadConfigKeyData` (rejects oversized values with `TOO_LARGE` without truncating).
+  3. `WatchStreamManager` shares `buildTargetKey()` across `followEvents()` and `addWatch()`, making repeated `followEvents()` calls idempotent.
+  4. `KubectlCliAdapter` refuses invocation (`UNAVAILABLE`) whenever `snapshot.existingSources.length === 0` (preventing host `~/.kube/config` fallback) and rejects leading-`-` option injection.
+  5. `buildResourceItemPath()` routes CRD definition nodes (`crdName === name`) to `/apis/apiextensions.k8s.io/v1/customresourcedefinitions/<crdName>` for both `Load` and `Describe`.
+  6. `notifications.show` uses strict `{ title, body }` (`NotificationShowParams`); `data-key` tree nodes propagate parent `uid`; `LogSessionManager` bounds `session.pending` (2,000 lines / 512 KiB); disabling `enableWatchStream` emits stopped watch stream events and syncs `InspectorPane` even when no tree node is selected.
+- **Result**: `tsgo --noEmit` PASS (0 errors), `esbuild` PASS (`dist/worker.js` 518.0 KiB, `dist/panel.js` 191.6 KiB, `dist/panel.css` 28.2 KiB), `validate-manifest.ts` PASS (71 files, 48 source files checked, all ≤ 2,000 lines), `node --test` **30 / 30 PASS** (5 suites).

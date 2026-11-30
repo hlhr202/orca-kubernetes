@@ -80,6 +80,12 @@ export interface K8sStreamOptions {
   accept?: string;
   connectTimeoutMs?: number;
   signal?: AbortSignal;
+  /**
+   * When true, `signal` only cancels connection/auth/header establishment and is detached
+   * once `openStream()` resolves (for long-lived `follow` / `watch` streams whose lifetime
+   * extends beyond the initiating RPC request).
+   */
+  detachSignalOnResolve?: boolean;
 }
 
 export interface K8sStreamHandle {
@@ -446,6 +452,10 @@ export class K8sTransport {
           });
           res.pipe(inflate);
           outputStream = inflate;
+        }
+
+        if (options.detachSignalOnResolve) {
+          options.signal?.removeEventListener('abort', onAbort);
         }
 
         outputStream.once('close', () => {

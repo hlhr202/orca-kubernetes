@@ -222,7 +222,7 @@ users:
     });
     assert.equal(JSON.stringify(descSecret).includes('SUPER_SECRET_PW_999'), false);
 
-    // 3. Describe via fixed-argument kubectl shim (redacts Bearer token, passes existing KUBECONFIG via env)
+    // 3. Describe via fixed-argument kubectl shim (redacts Bearer token, passes existing KUBECONFIG via env, no rawText duplication)
     const descCli = await inspectService.describeResource(snapshot, {
       context: 'dev-cluster',
       resource: { kind: 'Pod', plural: 'pods', version: 'v1', group: '', name: 'web-1', namespace: 'default' },
@@ -230,10 +230,12 @@ users:
       kubectlPath: kubectlShimPath,
     });
     assert.equal(descCli.source, 'kubectl');
-    assert.ok(descCli.rawText?.includes('Name: web-1'));
-    assert.equal(descCli.rawText?.includes('SHIM_SECRET_TOKEN_999'), false);
-    assert.ok(descCli.rawText?.includes('[REDACTED]'));
-    assert.ok(descCli.rawText?.includes(kcPath));
+    assert.equal(descCli.rawText, undefined, 'kubectl describe must not duplicate stdout into rawText');
+    const cliText = descCli.sections[0]?.text ?? '';
+    assert.ok(cliText.includes('Name: web-1'));
+    assert.equal(cliText.includes('SHIM_SECRET_TOKEN_999'), false);
+    assert.ok(cliText.includes('[REDACTED]'));
+    assert.ok(cliText.includes(kcPath));
 
     // Missing kubectl binary returns UNAVAILABLE cleanly
     await assert.rejects(
@@ -246,6 +248,84 @@ users:
         }),
       (err: unknown) => err instanceof K8sTransportError && err.code === 'UNAVAILABLE'
     );
+
+    // Empty existingSources must refuse to invoke kubectl (never falling back to host ~/.kube/config)
+    const emptySnapshot: KubeconfigSnapshot = { ...snapshot, existingSources: [] };
+    await assert.rejects(
+      () =>
+        cliAdapter.describe(
+          emptySnapshot,
+          'dev-cluster',
+          { kind: 'pods', name: 'web-1', namespace: 'default' },
+          { kubectlPath: kubectlShimPath }
+        ),
+      (err: unknown) => err instanceof K8sTransportError && err.code === 'UNAVAILABLE'
+    );
+
+    // Leading '-' option injection strictly rejected
+    await assert.rejects(
+      () =>
+        cliAdapter.describe(
+          snapshot,
+          'dev-cluster',
+          { kind: '--kubeconfig=/etc/passwd', name: 'web-1', namespace: 'default' },
+          { kubectlPath: kubectlShimPath }
+        ),
+      (err: unknown) => err instanceof K8sTransportError && err.code === 'INVALID_PARAMS'
+    );
+    await assert.rejects(
+      () => cliAdapter.explain(snapshot, 'dev-cluster', '--server=https://evil', { kubectlPath: kubectlShimPath }),
+      (err: unknown) => err instanceof K8sTransportError && err.code === 'INVALID_PARAMS'
+    );
+
+    // Oversized Describe (API annotation + kubectl) & Explain (kubectl) obey maxIpcResponseBytes strictly
+    const cappedInspect = new InspectService({ transport, cliAdapter, maxIpcResponseBytes: 900 });
+    const cappedApiDesc = await cappedInspect.describeResource(snapshot, {
+      context: 'dev-cluster',
+      resource: { kind: 'Pod', plural: 'pods', version: 'v1', group: '', name: 'annotated-pod', namespace: 'default' },
+    });
+    assert.ok(Buffer.byteLength(JSON.stringify(cappedApiDesc), 'utf8') <= 900);
+
+    const cappedCliDesc = await cappedInspect.describeResource(snapshot, {
+      context: 'dev-cluster',
+      resource: { kind: 'Pod', plural: 'pods', version: 'v1', group: '', name: 'web-1', namespace: 'default' },
+      useKubectl: true,
+      kubectlPath: kubectlShimPath,
+    });
+    assert.ok(Buffer.byteLength(JSON.stringify(cappedCliDesc), 'utf8') <= 900);
+
+    const cappedCliExplain = await cappedInspect.explainResource(snapshot, {
+      context: 'dev-cluster',
+      fieldPath: 'pod.spec',
+      useKubectl: true,
+      kubectlPath: kubectlShimPath,
+    });
+    assert.equal(cappedCliExplain.description, '', 'kubectl explain must not duplicate stdout into description');
+    assert.ok(Buffer.byteLength(JSON.stringify(cappedCliExplain), 'utf8') <= 900);
+
+    // CRD definition Load & Describe route to /apis/apiextensions.k8s.io/v1/customresourcedefinitions/<crdName>
+    const crdDefRef = {
+      crdName: 'widgets.alpha.example.io',
+      name: 'widgets.alpha.example.io',
+      plural: 'widgets',
+      group: 'alpha.example.io',
+      version: 'v1',
+      kind: 'Widget',
+      namespaced: true,
+    };
+    const crdLoaded = await inspectService.loadResource(snapshot, {
+      context: 'dev-cluster',
+      resource: crdDefRef,
+    });
+    assert.equal(crdLoaded.name, 'widgets.alpha.example.io');
+    assert.equal(crdLoaded.uid, 'crd-uid-alpha');
+
+    const crdDescribed = await inspectService.describeResource(snapshot, {
+      context: 'dev-cluster',
+      resource: crdDefRef,
+    });
+    assert.equal(crdDescribed.name, 'widgets.alpha.example.io');
+    assert.equal(crdDescribed.uid, 'crd-uid-alpha');
 
     // 4. Cluster Info
     const clusterInfo = await inspectService.getClusterInfo(snapshot, 'dev-cluster');
@@ -401,6 +481,20 @@ users:
         }),
       (err: unknown) => err instanceof K8sTransportError && err.code === 'RESOURCE_CHANGED'
     );
+
+    // Oversized ConfigMap/Secret key rejects with TOO_LARGE instead of silently truncating
+    const tinyBudgetInspect = new InspectService({ transport, cliAdapter, maxIpcResponseBytes: 120 });
+    await assert.rejects(
+      () =>
+        tinyBudgetInspect.loadConfigKeyData(snapshot, {
+          context: 'dev-cluster',
+          kind: 'Secret',
+          name: 'edge-secret',
+          namespace: 'default',
+          key: 'text',
+        }),
+      (err: unknown) => err instanceof K8sTransportError && err.code === 'TOO_LARGE'
+    );
   });
 
   it('LogSessionManager discovers Pod/Job targets, redacts tokens, coalesces into 150ms <=180 KiB batches, supports catchup, and refuses 3xx', async () => {
@@ -490,6 +584,46 @@ users:
       assert.equal(catchup.lines.length, 5);
       assert.equal(catchup.seq, 450);
 
+      // Aborting initiating RPC AbortController AFTER follow log resolves must NOT kill the live stream
+      server.faults = { logKeepOpen: true };
+      const rpcAbort = new AbortController();
+      const followLive = await logManager.startLogs(
+        snapshot,
+        {
+          context: 'dev-cluster',
+          namespace: 'default',
+          podName: 'web-1',
+          container: 'nginx',
+          follow: true,
+        },
+        rpcAbort.signal
+      );
+      rpcAbort.abort();
+      await wait(60);
+      assert.equal(logManager.activeCount(), 1, 'Follow log stream must survive initiating RPC signal abort');
+      assert.equal(logManager.stopLogs(followLive.sessionId), true);
+      assert.equal(logManager.activeCount(), 0);
+
+      // Bounded pending queue marks truncated during extreme burst
+      const boundedEmitted: StreamEventPayload[] = [];
+      const boundedLogMgr = new LogSessionManager({
+        transport,
+        emitStream: (p) => boundedEmitted.push(p),
+        batchIntervalMs: 60,
+        maxPendingLines: 15,
+      });
+      server.faults = { logBurstLines: 80, logBurstLinePadding: 10 };
+      await boundedLogMgr.startLogs(snapshot, {
+        context: 'dev-cluster',
+        namespace: 'default',
+        podName: 'web-1',
+        container: 'nginx',
+        follow: true,
+      });
+      await wait(140);
+      assert.ok(boundedEmitted.some((b) => b.truncated === true), 'Overflowing pending queue must mark truncated');
+      boundedLogMgr.stopAll();
+
       // 4. openStream strictly refuses 3xx redirects
       server.faults = { redirectPath: '/api/v1/namespaces/default/pods/web-1/log' };
       await assert.rejects(
@@ -539,12 +673,18 @@ users:
       assert.equal(evList.events[1]?.reason, 'Scheduled');
       assert.ok(evList.listResourceVersion);
 
-      // 2. followEvents streams live events
+      // 2. followEvents streams live events & idempotently reuses active events watch on same scope
       const evFollow = await watchManager.followEvents(snapshot, {
         context: 'dev-cluster',
         namespace: 'default',
         resourceVersion: evList.listResourceVersion,
       });
+      const evFollowAgain = await watchManager.followEvents(snapshot, {
+        context: 'dev-cluster',
+        namespace: 'default',
+        resourceVersion: evList.listResourceVersion,
+      });
+      assert.equal(evFollowAgain.watchId, evFollow.watchId, 'followEvents must reuse active events watch cleanly');
       await wait(80);
       const eventStreams = emitted.filter((e) => e.streamId === evFollow.watchId && e.kind === 'events');
       assert.ok(eventStreams.length >= 1);
@@ -552,6 +692,25 @@ users:
       assert.equal(evDeltas[0]?.event?.reason, 'Unhealthy');
       assert.equal(evDeltas[0]?.event?.count, 2);
       assert.equal(watchManager.deleteWatch(evFollow.watchId), true);
+
+      // Aborting initiating RPC AbortController AFTER watch.add resolves must NOT kill the watch stream
+      const watchRpcAbort = new AbortController();
+      const survivedWatch = await watchManager.addWatch(
+        snapshot,
+        {
+          context: 'dev-cluster',
+          targetKind: 'object',
+          label: 'Pod/web-1',
+          namespace: 'default',
+          nodeKind: 'pod',
+          resource: { kind: 'Pod', plural: 'pods', version: 'v1', group: '', name: 'web-1', namespace: 'default' },
+        },
+        watchRpcAbort.signal
+      );
+      watchRpcAbort.abort();
+      await wait(60);
+      assert.equal(watchManager.activeCount(), 1, 'Watch stream must survive initiating RPC signal abort');
+      assert.equal(watchManager.deleteWatch(survivedWatch.watchId), true);
 
       // 3. 410 Gone watch expiry triggers automatic resync from fresh list resourceVersion
       emitted.length = 0;
@@ -799,15 +958,39 @@ users:
       await wait(220);
       assert.ok(postedStreams.length >= 1, 'Expected coalesced k8s:stream events');
       assert.ok(notifications.length >= 1, 'Expected workload failure notification via notifications.show');
+      assert.equal('severity' in notifications[0]!, false, 'notifications.show must use strict NotificationShowParams');
 
       const watchListRes = await callOp<WatchListResponse>('watch.list', {});
       assert.equal(watchListRes.ok, true);
       if (watchListRes.ok) assert.equal(watchListRes.data.watches.length, 2);
 
+      // Disabling enableWatchStream stops active watches and emits stopped stream notices
+      const settingsFn = panelHandlers.get('k8s:settings.set')!;
+      await settingsFn({ enableWatchStream: false }, ctx);
+      const diagAfterDisableWatch = (await diagFn({}, ctx)) as ApiResponse<DiagnosticsSummary>;
+      assert.equal(diagAfterDisableWatch.ok, true);
+      if (diagAfterDisableWatch.ok) {
+        assert.equal(diagAfterDisableWatch.data.activeWatches, 0);
+      }
+      assert.ok(
+        postedStreams.some((s) => s.kind === 'watch' && s.status === 'stopped' && s.done === true),
+        'Disabling enableWatchStream must notify panels with stopped stream event'
+      );
+      await settingsFn({ enableWatchStream: true }, ctx);
+
+      // Re-add one watch so context switch teardown checks both activeWatches and activeLogStreams
+      const watchAgain = await callOp<WatchItemDto>('watch.add', {
+        targetKind: 'object',
+        label: 'Pod/web-1',
+        nodeKind: 'pod',
+        resource: { kind: 'Pod', plural: 'pods', version: 'v1', group: '', name: 'web-1', namespace: 'default' },
+      });
+      assert.equal(watchAgain.ok, true);
+
       const diagBeforeSwitch = (await diagFn({}, ctx)) as ApiResponse<DiagnosticsSummary>;
       assert.equal(diagBeforeSwitch.ok, true);
       if (diagBeforeSwitch.ok) {
-        assert.equal(diagBeforeSwitch.data.activeWatches, 2);
+        assert.equal(diagBeforeSwitch.data.activeWatches, 1);
         assert.equal(diagBeforeSwitch.data.activeLogStreams, 1);
       }
 

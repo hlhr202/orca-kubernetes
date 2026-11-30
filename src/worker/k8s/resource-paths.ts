@@ -134,8 +134,11 @@ export function buildResourceItemPath(
   resource: ResourceRef,
   fallbackNamespace?: string
 ): { path: string; gvr: BuiltinGvr; name: string; namespace?: string } {
-  // Handle CRD definition node specifically when crdName is set without an instance name
-  if (resource.kind === 'CustomResourceDefinition' || (resource.crdName && !resource.name)) {
+  // Handle CRD definition node specifically (either explicit kind or crdName matching name/absent name)
+  if (
+    resource.kind === 'CustomResourceDefinition' ||
+    (Boolean(resource.crdName) && (!resource.name || resource.name === resource.crdName))
+  ) {
     const crdName = resource.crdName ?? resource.name ?? '';
     if (!crdName) {
       throw new K8sTransportError('INVALID_PARAMS', 'CRD name is required.');

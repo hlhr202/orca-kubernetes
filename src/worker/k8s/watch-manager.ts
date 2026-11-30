@@ -189,6 +189,16 @@ export class WatchStreamManager {
     return this.fitEventsToBudget(result);
   }
 
+  private buildTargetKey(
+    identityEpoch: string,
+    context: string,
+    targetKind: WatchTargetKind,
+    watchPath: string,
+    fieldSelector?: string
+  ): string {
+    return `${identityEpoch}:${context}:${targetKind}:${watchPath}:${fieldSelector ?? ''}`;
+  }
+
   /**
    * `Follow Events` (`extension.vsKubernetesFollowEvents`): starts a live Watch stream on Events
    * from a valid list `resourceVersion`.
@@ -204,7 +214,7 @@ export class WatchStreamManager {
   ): Promise<EventsFollowResponse> {
     const ns = params.namespace?.trim() || undefined;
     const path = ns ? `/api/v1/namespaces/${encodeSeg(ns)}/events` : '/api/v1/events';
-    const targetKey = `${snapshot.identityEpoch}:${params.context}:events:${path}`;
+    const targetKey = this.buildTargetKey(snapshot.identityEpoch, params.context, 'events', path);
 
     // If an active events watch already exists for this scope, reuse it cleanly
     for (const existing of this.watches.values()) {
@@ -288,7 +298,13 @@ export class WatchStreamManager {
       resolvedNs = target.namespace;
     }
 
-    const targetKey = `${snapshot.identityEpoch}:${params.context}:${params.targetKind}:${watchPath}:${fieldSelector ?? ''}`;
+    const targetKey = this.buildTargetKey(
+      snapshot.identityEpoch,
+      params.context,
+      params.targetKind,
+      watchPath,
+      fieldSelector
+    );
     for (const existing of this.watches.values()) {
       if (!existing.stopped && existing.targetKey === targetKey) {
         throw new K8sTransportError(
@@ -364,9 +380,9 @@ export class WatchStreamManager {
     return out.sort((a, b) => a.startedAt - b.startedAt);
   }
 
-  public stopAll(): void {
+  public stopAll(emitStopped = false): void {
     for (const record of this.watches.values()) {
-      this.teardownWatch(record, false);
+      this.teardownWatch(record, emitStopped);
     }
     this.watches.clear();
     this.notifiedAtByUid.clear();
@@ -424,6 +440,7 @@ export class WatchStreamManager {
       query,
       accept: 'application/json',
       signal,
+      detachSignalOnResolve: true,
     });
 
     if (record.stopped) {
@@ -437,32 +454,29 @@ export class WatchStreamManager {
     record.reconnectAttempts = 0;
     record.partialLine = '';
 
-    handle.stream.on('data', (chunk: Buffer | string) => {
-      if (record.stopped) return;
-      this.ingestWatchChunk(record, chunk);
-    });
-
-    handle.stream.once('end', () => {
-      if (record.stopped) return;
-      if (record.partialLine.trim().length > 0) {
+    const handleDisconnect = (err?: Error): void => {
+      if (record.stopped || record.handle !== handle) return;
+      if (err) {
+        record.lastError = redactErrorMessage(err, handle.secretValues);
+      } else if (record.partialLine.trim().length > 0) {
         this.processWatchLine(record, record.partialLine);
         record.partialLine = '';
       }
-      record.handle = undefined;
-      if (!record.stopped && !record.reconnectTimer) {
-        this.scheduleReconnect(record, false);
-      }
-    });
-
-    handle.stream.once('error', (err: Error) => {
-      if (record.stopped) return;
-      record.lastError = redactErrorMessage(err, handle.secretValues);
       handle.close();
       record.handle = undefined;
       if (!record.stopped && !record.reconnectTimer) {
         this.scheduleReconnect(record, false);
       }
+    };
+
+    handle.stream.on('data', (chunk: Buffer | string) => {
+      if (record.stopped || record.handle !== handle) return;
+      this.ingestWatchChunk(record, chunk);
     });
+
+    handle.stream.once('end', () => handleDisconnect());
+    handle.stream.once('close', () => handleDisconnect());
+    handle.stream.once('error', (err: Error) => handleDisconnect(err));
   }
 
   private ingestWatchChunk(record: ActiveWatchRecord, chunk: Buffer | string): void {

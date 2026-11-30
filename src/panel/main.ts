@@ -231,6 +231,7 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
     bridge.onEvent('k8s:settings', ({ settings }) => {
       currentSettings = settings;
       readOnlyBadge.hidden = !settings.readOnlyMode;
+      explorer.inspector.syncWatchSetting(settings.enableWatchStream);
     })
   );
 

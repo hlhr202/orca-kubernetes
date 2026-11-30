@@ -452,6 +452,12 @@ export class WatchesView {
     if (payload.kind !== 'watch') return;
     const match = this.watches.find((w) => w.watchId === payload.streamId);
     if (match) {
+      if (payload.done && payload.status === 'stopped') {
+        this.watches = this.watches.filter((w) => w.watchId !== payload.streamId);
+        this.onWatchCountChange?.(this.watches.length);
+        this.render();
+        return;
+      }
       if (payload.status) {
         match.status = payload.status as WatchItemDto['status'];
       }

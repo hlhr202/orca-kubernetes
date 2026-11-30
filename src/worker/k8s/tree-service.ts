@@ -991,7 +991,7 @@ export class ClustersTreeService {
     const displayKind = kind === 'secret' ? 'Secret' : 'ConfigMap';
     const cacheKey = `${snapshot.identityEpoch}:${contextName}:${kind}-keys:${namespace}:${name}`;
 
-    const { value: keys } = await this.coordinator.execute(
+    const { value: keyMeta } = await this.coordinator.execute(
       { cacheKey, scopeKey: `${snapshot.identityEpoch}:${contextName}:${plural}:${namespace}`, forceRefresh, signal },
       async () => {
         const res = await this.transport.requestJson<Record<string, unknown>>(snapshot, contextName, {
@@ -999,12 +999,15 @@ export class ClustersTreeService {
           preferPartialMetadata: false,
           signal,
         });
-        // Extract sorted key names ONLY — zero Secret/ConfigMap values enter tree DTOs!
-        return kind === 'secret' ? extractSecretKeyNames(res.data) : extractConfigMapKeyNames(res.data);
+        // Extract sorted key names and object UID ONLY — zero Secret/ConfigMap values enter tree DTOs!
+        return {
+          keys: kind === 'secret' ? extractSecretKeyNames(res.data) : extractConfigMapKeyNames(res.data),
+          uid: getMetadata(res.data).uid,
+        };
       }
     );
 
-    const nodes: ExplorerNodeDto[] = keys.map((key) => ({
+    const nodes: ExplorerNodeDto[] = keyMeta.keys.map((key) => ({
       id: `${contextName}:${kind}-key:${namespace}:${name}:${key}`,
       kind: 'data-key',
       label: key,
@@ -1018,7 +1021,7 @@ export class ClustersTreeService {
       expandable: false,
       context: contextName,
       namespace,
-      resource: { kind: displayKind, name, namespace, key },
+      resource: { kind: displayKind, name, namespace, key, uid: keyMeta.uid },
       actions: ['load-config-key', 'copy-name', 'show-info'],
     }));
 
