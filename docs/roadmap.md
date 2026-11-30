@@ -164,19 +164,19 @@ Because Orca plugins run as isolated right-sidebar HTML panels + `trusted-worker
 
 ### Phase 4 — Interactive Container Terminal, Exec, Port Forwarding & Dashboard (+5 → 40 / 63 Commands)
 
-- [ ] **P4.1 Interactive Container Terminal (`Terminal`)**:
+- [x] **P4.1 Interactive Container Terminal (`Terminal`)**:
   - Worker `TerminalSessionManager`: connects directly to Kubernetes `exec` WebSocket subresource (`v4.channel.k8s.io` / `v5.channel.k8s.io`, `stdin=true&stdout=true&stderr=true&tty=true`) bound to exact Pod UID + container (PTY runs inside the target container; zero local PTY binary).
   - Panel terminal view: bundles `@xterm/xterm` (+ `@xterm/addon-serialize` for bounded reattach snapshot) styled with `--orca-*` theme variables, `editor.readTypography`, and distinct terminal session icons, sending ordered input & resize events over `plugin.request` and receiving 100ms coalesced stdout chunks via `orca.panels.post`.
   - Session persistence across panel close/reattach while worker stays alive via `statusBarItems`, bounded scrollback, explicit termination, and clean teardown on auth/target invalidation.
-- [ ] **P4.2 Non-Interactive `Exec`**:
+- [x] **P4.2 Non-Interactive `Exec`**:
   - Bound to Pod UID + container; executes fixed argument arrays (zero server-side shell interpolation); separates stdout, stderr, and exit code cleanly.
-- [ ] **P4.3 Port Forwarding (`Port Forward` & `Show Sessions`)**:
+- [x] **P4.3 Port Forwarding (`Port Forward` & `Show Sessions`)**:
   - Supports `Pod`, `Service` (resolving backend via `spec.ports[].port`), and `Deployment` (explicit user-selected backend Pod—never silently chosen).
   - Prefills only the first declared TCP port on the exact Pod/Service (editable; manual entry if none declared); never auto-starts or runs preliminary discovery requests.
   - Worker `PortForwardManager`: binds loopback-only TCP listener (`127.0.0.1`) and opens one Kubernetes `v4.channel.k8s.io` WebSocket per accepted local TCP connection; reports success only after listener is ready; surfaces port conflicts, disconnects, and explicit Stop results in the `Port Forward Sessions` drawer and Orca Status Bar.
-- [ ] **P4.4 Kubernetes Dashboard Proxy**:
+- [x] **P4.4 Kubernetes Dashboard Proxy**:
   - Discovers an actual Dashboard Service in the cluster and starts a dedicated loopback proxy; opens URL via `orca.shell.openExternal` (with clear feature-detect degradation when running in browser mode or when Dashboard is absent—never auto-deploying Dashboard or substituting an unrelated forward).
-- [ ] **P4.5 Gate**: Pass consolidated `tests/terminal-portforward.test.ts` testing mock `v4.channel.k8s.io` WebSocket PTY framing, resize/reattach, Exec stderr/exit codes, loopback TCP port-forward round-trip, and Dashboard proxy lifecycle inside Docker.
+- [x] **P4.5 Gate**: Pass consolidated `tests/terminal-portforward.test.ts` testing mock `v4.channel.k8s.io` WebSocket PTY framing, resize/reattach, Exec stderr/exit codes, loopback TCP port-forward round-trip, and Dashboard proxy lifecycle inside Docker.
 
 ---
 
@@ -259,11 +259,11 @@ Because Orca plugins run as isolated right-sidebar HTML panels + `trusted-worker
 - [x] `kubernetes.cloudExplorer.saveKubeconfig` (`Save Kubeconfig`)
 
 #### Terminal, Exec, Port Forward & Dashboard (Phase 4 — 5)
-- [ ] `extension.vsKubernetesTerminal` (`Terminal` — interactive PTY via K8s WebSocket + `xterm.js`)
-- [ ] `extension.vsKubernetesExec` (`Exec` — non-interactive command execution)
-- [ ] `extension.vsKubernetesPortForward` (`Port Forward` — Pod / Service / Deployment loopback forward)
-- [ ] `kubernetes.portForwarding.showSessions` (`Show Port Forward Sessions`)
-- [ ] `extension.vsKubernetesDashboard` (`Dashboard` — loopback proxy + `openExternal`)
+- [x] `extension.vsKubernetesTerminal` (`Terminal` — interactive PTY via K8s WebSocket + `xterm.js`)
+- [x] `extension.vsKubernetesExec` (`Exec` — non-interactive command execution)
+- [x] `extension.vsKubernetesPortForward` (`Port Forward` — Pod / Service / Deployment loopback forward)
+- [x] `kubernetes.portForwarding.showSessions` (`Show Port Forward Sessions`)
+- [x] `extension.vsKubernetesDashboard` (`Dashboard` — loopback proxy + `openExternal`)
 
 #### Helm & Minikube (Phase 5 — 23)
 - [ ] `extension.vsKubernetesRefreshHelmRepoExplorer` (`Helm Repos` tree & `Refresh Helm Repos`)

@@ -82,7 +82,11 @@ export type ExplorerActionId =
   | 'useContext'
   | 'deleteContext'
   | 'useNamespace'
-  | 'deleteNamespace';
+  | 'deleteNamespace'
+  | 'terminal'
+  | 'exec'
+  | 'portForward'
+  | 'dashboard';
 
 export type ExplorerGroupKey =
   | 'namespaces'

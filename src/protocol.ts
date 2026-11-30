@@ -194,13 +194,14 @@ export interface SettingsEventPayload {
 
 export interface StreamEventPayload {
   streamId: string;
-  kind: 'log' | 'watch' | 'events' | 'terminal';
+  kind: 'log' | 'watch' | 'events' | 'terminal' | 'portforward';
   seq: number;
   items?: unknown[];
   lines?: string[];
   text?: string;
   status?: string;
   resourceVersion?: string;
+  exitCode?: number;
   expired?: boolean;
   done?: boolean;
   truncated?: boolean;
@@ -253,6 +254,25 @@ export const PHASE3_OPS = Object.freeze([
 ] as const);
 
 export type Phase3OpName = (typeof PHASE3_OPS)[number];
+
+export const PHASE4_OPS = Object.freeze([
+  'terminal.start',
+  'terminal.input',
+  'terminal.resize',
+  'terminal.reattach',
+  'terminal.list',
+  'terminal.close',
+  'exec.run',
+  'portforward.inspectTarget',
+  'portforward.start',
+  'portforward.list',
+  'portforward.stop',
+  'dashboard.start',
+  'dashboard.status',
+  'dashboard.stop',
+] as const);
+
+export type Phase4OpName = (typeof PHASE4_OPS)[number];
 
 export const MAX_UPLOAD_CHUNK_BYTES = 60 * 1024;
 

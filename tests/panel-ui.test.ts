@@ -34,6 +34,12 @@ import {
 } from '../src/panel/main.ts';
 import { openConfirmDialog, openEditorDialog, Modal } from '../src/panel/ui/dialog.ts';
 import { openAddKeyDialog, openDeleteResourceDialog, openScaleDialog } from '../src/panel/views/mutation-dialogs.ts';
+import {
+  openDashboardLauncher,
+  openExecDialog,
+  openPortForwardDialog,
+  parseExecCommandArgs,
+} from '../src/panel/views/session-dialogs.ts';
 import { h } from '../src/panel/ui/dom.ts';
 import { renderHighlightedCode } from '../src/panel/ui/highlight.ts';
 import { InspectorPane } from '../src/panel/views/inspector-pane.ts';
@@ -1602,6 +1608,374 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
       { nodeId: 'dev-ctx:subgroup:configmaps', namespace: 'staging', forceRefresh: true },
     ]);
     assert.equal(app.bridge.getIdentityEpoch(), 'k8s-p3-epoch-2');
+
+    app.dispose();
+  });
+
+  it('supports Phase 4 Terminal, Exec dialog, Port Forward prefill + Deployment Pod requirement, Port Forward Sessions drawer, and Dashboard desktop + browser-mode fallback', async () => {
+    // 1. parseExecCommandArgs tokenizer (fixed argv, zero shell interpolation)
+    assert.deepEqual(parseExecCommandArgs('ls -la "/var/log/my app"'), ['ls', '-la', '/var/log/my app']);
+    assert.deepEqual(parseExecCommandArgs('sh\n-c\necho $HOME; id'), ['sh', '-c', 'echo $HOME; id']);
+
+    const calledOps: Array<{ op: string; params?: Record<string, unknown> }> = [];
+    const openedUrls: string[] = [];
+    const streamHandlers = new Set<(payload: StreamEventPayload) => void>();
+    const commandHandlers = new Set<(payload: { commandId: string; timestamp: number }) => void>();
+    let enableShellOpenExternal = true;
+    let activePfList: Array<Record<string, unknown>> = [];
+
+    const makeMockOrca = (): OrcaFrameApi =>
+      ({
+        api: { major: 1, minor: 10 },
+        locale: 'en-US',
+        host: { has: () => false, call: async () => undefined },
+        ...(enableShellOpenExternal
+          ? {
+              shell: {
+                openExternal: async (url: string) => {
+                  openedUrls.push(url);
+                },
+              },
+            }
+          : {}),
+        plugin: {
+          request: async (name: string, input: unknown) => {
+            if (name === 'k8s:bootstrap') {
+              const payload: BootstrapPayload = {
+                pluginVersion: '1.0.0',
+                apiVersion: { major: 1, minor: 10 },
+                identityEpoch: 'k8s-p4-ui',
+                settings: { ...DEFAULT_PLUGIN_SETTINGS },
+                contexts: [{ name: 'dev-ctx', namespace: 'default', isCurrent: true }],
+                activeContext: 'dev-ctx',
+                activeNamespace: 'default',
+                warnings: [],
+                capabilities: { statusBar: true, notifications: false },
+              };
+              return okResponse(payload, 'k8s-p4-ui');
+            }
+            const req = input as OperationRequestInput;
+            calledOps.push({ op: req.op, params: req.params });
+
+            if (req.op === 'logs.targets') {
+              return okResponse(
+                {
+                  pods: [
+                    {
+                      name: 'web-1',
+                      namespace: 'default',
+                      uid: 'pod-web-1',
+                      status: 'Running',
+                      containers: [{ name: 'nginx', category: 'app' }],
+                    },
+                  ],
+                },
+                'k8s-p4-ui'
+              );
+            }
+            if (req.op === 'terminal.list') {
+              return okResponse(
+                {
+                  sessions: [
+                    {
+                      sessionId: 'term-reattach-1',
+                      context: 'dev-ctx',
+                      namespace: 'default',
+                      podName: 'web-1',
+                      podUid: 'pod-web-1',
+                      container: 'nginx',
+                      command: ['/bin/sh'],
+                      cols: 80,
+                      rows: 24,
+                      status: 'connected',
+                      seq: 2,
+                      startedAt: Date.now(),
+                    },
+                  ],
+                },
+                'k8s-p4-ui'
+              );
+            }
+            if (req.op === 'terminal.reattach') {
+              return okResponse(
+                {
+                  session: {
+                    sessionId: 'term-reattach-1',
+                    context: 'dev-ctx',
+                    namespace: 'default',
+                    podName: 'web-1',
+                    podUid: 'pod-web-1',
+                    container: 'nginx',
+                    command: ['/bin/sh'],
+                    cols: 80,
+                    rows: 24,
+                    status: 'connected',
+                    seq: 2,
+                    startedAt: Date.now(),
+                  },
+                  snapshot: 'REATTACHED_PROMPT$ ',
+                  seq: 2,
+                  truncated: false,
+                },
+                'k8s-p4-ui'
+              );
+            }
+            if (req.op === 'terminal.close') {
+              return okResponse({ closed: true }, 'k8s-p4-ui');
+            }
+            if (req.op === 'exec.run') {
+              return okResponse(
+                {
+                  context: 'dev-ctx',
+                  namespace: 'default',
+                  podName: 'web-1',
+                  podUid: 'pod-web-1',
+                  container: 'nginx',
+                  command: req.params?.command ?? [],
+                  stdout: 'hello-stdout\n',
+                  stderr: 'warn-stderr\n',
+                  exitCode: 7,
+                  status: 'Failure',
+                  durationMs: 18,
+                },
+                'k8s-p4-ui'
+              );
+            }
+            if (req.op === 'portforward.inspectTarget') {
+              const resObj = req.params?.resource as { kind?: string; name?: string } | undefined;
+              if (resObj?.kind === 'Deployment') {
+                return okResponse(
+                  {
+                    context: 'dev-ctx',
+                    targetKind: 'Deployment',
+                    name: 'web',
+                    namespace: 'default',
+                    uid: 'dep-web',
+                    declaredTcpPorts: [{ port: 8080, protocol: 'TCP', name: 'http' }],
+                    defaultRemotePort: 8080,
+                    requiresPodSelection: true,
+                    backendPods: [
+                      { name: 'web-1', namespace: 'default', uid: 'pod-web-1', status: 'Running', ready: true, ports: [] },
+                      { name: 'web-2', namespace: 'default', uid: 'pod-web-2', status: 'Running', ready: true, ports: [] },
+                    ],
+                  },
+                  'k8s-p4-ui'
+                );
+              }
+              return okResponse(
+                {
+                  context: 'dev-ctx',
+                  targetKind: 'Pod',
+                  name: 'web-1',
+                  namespace: 'default',
+                  uid: 'pod-web-1',
+                  declaredTcpPorts: [
+                    { port: 8080, protocol: 'TCP', name: 'http' },
+                    { port: 9090, protocol: 'TCP', name: 'metrics' },
+                  ],
+                  defaultRemotePort: 8080,
+                  requiresPodSelection: false,
+                },
+                'k8s-p4-ui'
+              );
+            }
+            if (req.op === 'portforward.start') {
+              const session = {
+                sessionId: 'pf-ui-1',
+                context: 'dev-ctx',
+                targetKind: (req.params?.resource as { kind?: string })?.kind ?? 'Pod',
+                targetName: (req.params?.resource as { name?: string })?.name ?? 'web-1',
+                namespace: 'default',
+                podName: String(req.params?.backendPodName ?? 'web-1'),
+                podUid: String(req.params?.backendPodUid ?? 'pod-web-1'),
+                localHost: '127.0.0.1',
+                localPort: 54321,
+                remotePort: Number(req.params?.remotePort ?? 8080),
+                podRemotePort: Number(req.params?.remotePort ?? 8080),
+                url: 'http://127.0.0.1:54321',
+                status: 'active',
+                activeConnections: 0,
+                totalConnections: 1,
+                bytesIn: 128,
+                bytesOut: 64,
+                startedAt: Date.now(),
+              };
+              activePfList = [session];
+              return okResponse(session, 'k8s-p4-ui');
+            }
+            if (req.op === 'portforward.list') {
+              return okResponse({ sessions: activePfList }, 'k8s-p4-ui');
+            }
+            if (req.op === 'portforward.stop') {
+              activePfList = [];
+              return okResponse({ stopped: true }, 'k8s-p4-ui');
+            }
+            if (req.op === 'dashboard.start') {
+              return okResponse(
+                {
+                  reused: false,
+                  session: {
+                    sessionId: 'dash-ui-1',
+                    context: 'dev-ctx',
+                    serviceName: 'kubernetes-dashboard',
+                    serviceNamespace: 'kubernetes-dashboard',
+                    servicePort: 443,
+                    serviceScheme: 'https',
+                    localHost: '127.0.0.1',
+                    localPort: 55123,
+                    url: 'http://127.0.0.1:55123/',
+                    status: 'running',
+                    startedAt: Date.now(),
+                  },
+                },
+                'k8s-p4-ui'
+              );
+            }
+            if (req.op === 'dashboard.stop') {
+              return okResponse({ stopped: true }, 'k8s-p4-ui');
+            }
+            return okResponse({}, 'k8s-p4-ui');
+          },
+          on: (event: string, handler: (payload: unknown) => void): Disposable => {
+            if (event === 'k8s:stream') streamHandlers.add(handler as (p: StreamEventPayload) => void);
+            if (event === 'k8s:command') commandHandlers.add(handler as (p: { commandId: string; timestamp: number }) => void);
+            return {
+              dispose: () => {
+                if (event === 'k8s:stream') streamHandlers.delete(handler as (p: StreamEventPayload) => void);
+                if (event === 'k8s:command') commandHandlers.delete(handler as (p: { commandId: string; timestamp: number }) => void);
+              },
+            };
+          },
+        },
+        storage: {} as OrcaFrameApi['storage'],
+        settings: {} as OrcaFrameApi['settings'],
+        on: (): Disposable => ({ dispose: () => {} }),
+      }) as unknown as OrcaFrameApi;
+
+    const appRoot = document.createElement('div');
+    document.body.appendChild(appRoot);
+    const app = mountPanelApp(appRoot, makeMockOrca());
+    await app.refresh(false);
+    await new Promise((r) => setTimeout(r, 20));
+
+    // 2. Terminal reattached automatically on bootstrap & renders stream updates
+    const termView = app.inspector.getTerminalView();
+    assert.deepEqual(termView.getSessionIds(), ['term-reattach-1']);
+    for (const fn of streamHandlers) {
+      fn({ streamId: 'term-reattach-1', kind: 'terminal', seq: 3, text: 'whoami\r\nroot\r\n' });
+    }
+    await new Promise((r) => setTimeout(r, 30));
+    assert.ok(termView.serializeActiveSession().includes('REATTACHED_PROMPT$'));
+    assert.ok(termView.serializeActiveSession().includes('root'));
+    await termView.terminateSession('term-reattach-1');
+    assert.equal(termView.getSessionIds().length, 0);
+
+    // 3. Exec dialog: parses fixed argv array & displays separated stdout, stderr, exitCode
+    const podNode: ExplorerNodeDto = {
+      id: 'dev-ctx:pod:default:web-1',
+      kind: 'pod',
+      label: 'web-1',
+      copyValue: 'web-1',
+      expandable: true,
+      context: 'dev-ctx',
+      namespace: 'default',
+      resource: { kind: 'Pod', plural: 'pods', version: 'v1', name: 'web-1', namespace: 'default', uid: 'pod-web-1' },
+      actions: ['terminal', 'exec', 'portForward'],
+    };
+    const execModal = openExecDialog({
+      bridge: app.bridge,
+      toasts: app.toasts,
+      locale: 'en-US',
+      readOnlyMode: false,
+      node: podNode,
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    const cmdArea = execModal.dialog.querySelector<HTMLTextAreaElement>('textarea')!;
+    cmdArea.value = 'cat /etc/hosts';
+    dispatchInput(cmdArea);
+    execModal.dialog.querySelector<HTMLButtonElement>('.k8s-btn-primary')!.click();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(execModal.dialog.querySelector('[data-exec-exit-code="7"]')?.textContent?.includes('7'), true);
+    assert.ok(execModal.dialog.querySelector('[data-exec-stream="stdout"]')?.textContent?.includes('hello-stdout'));
+    assert.ok(execModal.dialog.querySelector('[data-exec-stream="stderr"]')?.textContent?.includes('warn-stderr'));
+    execModal.close();
+
+    // 4. Port Forward dialog on Deployment: prefills first TCP port 8080, NEVER auto-selects Pod, requires explicit choice
+    const depNode: ExplorerNodeDto = {
+      id: 'dev-ctx:deployment:default:web',
+      kind: 'deployment',
+      label: 'web',
+      copyValue: 'web',
+      expandable: true,
+      context: 'dev-ctx',
+      namespace: 'default',
+      resource: { kind: 'Deployment', plural: 'deployments', version: 'v1', name: 'web', namespace: 'default', uid: 'dep-web' },
+      actions: ['portForward'],
+    };
+    const pfModal = openPortForwardDialog({
+      bridge: app.bridge,
+      toasts: app.toasts,
+      locale: 'en-US',
+      node: depNode,
+      onStarted: (s) => app.inspector.addPortForwardSession(s),
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    const remoteInput = pfModal.dialog.querySelector<HTMLInputElement>('[data-role="pf-remote-port"]')!;
+    const podSelect = pfModal.dialog.querySelector<HTMLSelectElement>('[data-role="pf-backend-pod"]')!;
+    const startPfBtn = pfModal.dialog.querySelector<HTMLButtonElement>('[data-action="pf-start"]')!;
+    assert.equal(remoteInput.value, '8080', 'Must prefill only the first declared TCP port');
+    assert.equal(podSelect.value, '', 'Deployment port-forward must NEVER silently auto-select a backend Pod');
+    assert.equal(startPfBtn.disabled, true, 'Start button must stay disabled until user selects a Deployment backend Pod');
+
+    podSelect.value = 'web-2';
+    podSelect.dispatchEvent(new domWindow.Event('change', { bubbles: true }) as unknown as Event);
+    assert.equal(startPfBtn.disabled, false);
+    startPfBtn.click();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(
+      calledOps.some((c) => c.op === 'portforward.start' && c.params?.backendPodName === 'web-2' && c.params?.backendPodUid === 'pod-web-2'),
+      true
+    );
+
+    // 5. Port Forward Sessions drawer opens via kubernetes.showPortForwards command and supports Stop
+    for (const fn of commandHandlers) {
+      fn({ commandId: 'kubernetes.showPortForwards', timestamp: Date.now() });
+    }
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(app.inspector.getActiveTab(), 'port-forwards');
+    assert.ok(app.inspector.element.querySelector('[data-pf-session-id="pf-ui-1"]'));
+    app.inspector.element.querySelector<HTMLButtonElement>('[data-action="pf-stop"]')!.click();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(app.inspector.element.querySelector('[data-pf-session-id="pf-ui-1"]'), null);
+
+    // 6. Dashboard launcher: Desktop mode calls orca.shell.openExternal; Browser mode shows fallback notice
+    const dashDesktopModal = openDashboardLauncher({
+      bridge: app.bridge,
+      orca: makeMockOrca(),
+      toasts: app.toasts,
+      locale: 'en-US',
+      context: 'dev-ctx',
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(openedUrls, ['http://127.0.0.1:55123/']);
+    assert.equal(dashDesktopModal.dialog.querySelector('[data-browser-fallback="true"]'), null);
+    dashDesktopModal.close();
+
+    enableShellOpenExternal = false;
+    const browserOrca = makeMockOrca();
+    const browserBridge = new PanelBridge(browserOrca);
+    const dashBrowserModal = openDashboardLauncher({
+      bridge: browserBridge,
+      orca: browserOrca,
+      toasts: app.toasts,
+      locale: 'en-US',
+      context: 'dev-ctx',
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.ok(dashBrowserModal.dialog.querySelector('[data-browser-fallback="true"]'), 'Browser mode must render degradation notice');
+    assert.equal(dashBrowserModal.dialog.querySelector('[data-action="dashboard-open-external"]'), null);
+    assert.ok(dashBrowserModal.dialog.querySelector('[data-action="dashboard-copy-url"]'));
+    dashBrowserModal.close();
 
     app.dispose();
   });

@@ -4,6 +4,9 @@
  * LTR code/YAML/logs/terminal panes, and compact VS Code Kubernetes 1.4.1 tree row geometry.
  */
 
+@import '@xterm/xterm/css/xterm.css';
+@import './styles/sessions.css';
+
 :root {
   --k8s-code-font: var(--orca-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   --k8s-code-size: 12px;

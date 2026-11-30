@@ -7366,6 +7366,7 @@ var MAX_REQUEST_BYTES = 60 * 1024;
 var MAX_RESPONSE_BYTES = 820 * 1024;
 var MAX_PUSH_BATCH_BYTES = 180 * 1024;
 var PUSH_BATCH_INTERVAL_MS = 150;
+var TERMINAL_BATCH_INTERVAL_MS = 100;
 var STATUS_BAR_ITEM_ID = "kubernetes-status";
 var COMMAND_IDS = {
   refresh: "kubernetes.refresh",
@@ -7449,6 +7450,22 @@ var PHASE3_OPS = Object.freeze([
   "kubeconfig.deleteContext",
   "kubeconfig.merge",
   "kubeconfig.save"
+]);
+var PHASE4_OPS = Object.freeze([
+  "terminal.start",
+  "terminal.input",
+  "terminal.resize",
+  "terminal.reattach",
+  "terminal.list",
+  "terminal.close",
+  "exec.run",
+  "portforward.inspectTarget",
+  "portforward.start",
+  "portforward.list",
+  "portforward.stop",
+  "dashboard.start",
+  "dashboard.status",
+  "dashboard.stop"
 ]);
 var MAX_UPLOAD_CHUNK_BYTES = 60 * 1024;
 function okResponse(data, identityEpoch) {
@@ -8041,6 +8058,23 @@ var K8sTransport = class {
       }
     }
     this.activeRequests.clear();
+  }
+  /**
+   * Resolves TLS/mTLS & authentication headers for a context using the shared AuthResolver.
+   * Used by Kubernetes WebSocket subresource clients and the loopback Dashboard proxy.
+   */
+  async resolveAuth(snapshot, contextName, signal) {
+    try {
+      return await this.authResolver.resolveAuth(snapshot, contextName, signal);
+    } catch (err) {
+      if (err instanceof KubeAuthError) {
+        throw new K8sTransportError(err.code, err.message, void 0, err.details);
+      }
+      throw new K8sTransportError("UNAUTHORIZED", redactErrorMessage(err));
+    }
+  }
+  invalidateAuth(cacheKey) {
+    this.authResolver.invalidate(cacheKey);
   }
   async requestJson(snapshot, contextName, options) {
     let auth;
@@ -9354,7 +9388,7 @@ Node: ${nodeName}` : ""}`,
         podIp: podInfo.podIp,
         status: podInfo.status
       },
-      actions: ["refresh-branch", "load", "diff", "apply", "get", "describe", "logs", "expose", "show-events", "add-watch", "explain", "delete", "deleteNow", "copy-name", "show-info"]
+      actions: ["refresh-branch", "load", "diff", "apply", "get", "describe", "logs", "terminal", "exec", "portForward", "expose", "show-events", "add-watch", "explain", "delete", "deleteNow", "copy-name", "show-info"]
     });
   }
   return out;
@@ -12234,7 +12268,7 @@ Namespace: ${effectiveNs}`,
         context: ctx.name,
         namespace: effectiveNs,
         resource: { kind: "Context", name: ctx.name, namespace: effectiveNs },
-        actions: isCurrent ? ["refresh-branch", "cluster-info", "show-events", "follow-events", "explain", "deleteContext", "copy-name", "show-info"] : ["useContext", "deleteContext", "copy-name", "show-info"],
+        actions: isCurrent ? ["refresh-branch", "cluster-info", "dashboard", "show-events", "follow-events", "explain", "deleteContext", "copy-name", "show-info"] : ["useContext", "deleteContext", "copy-name", "show-info"],
         children: isCurrent ? this.buildGroupNodes(ctx.name, effectiveNs) : void 0
       });
     }
@@ -12603,7 +12637,7 @@ Ready: ${depStatus.ready}/${depStatus.desired}`,
           selector: sel.valid ? sel.selector : void 0,
           selectorError: sel.valid ? void 0 : sel.reason
         },
-        actions: ["refresh-branch", "load", "diff", "apply", "get", "describe", "logs", "scale", "expose", "show-events", "add-watch", "explain", "delete", "deleteNow", "copy-name", "show-info"]
+        actions: ["refresh-branch", "load", "diff", "apply", "get", "describe", "logs", "portForward", "scale", "expose", "show-events", "add-watch", "explain", "delete", "deleteNow", "copy-name", "show-info"]
       };
     }).filter((n) => n !== null);
     return { nodes, listResourceVersion: list.metadata?.resourceVersion, fetchedAt: this.now() };
@@ -12662,7 +12696,7 @@ Ports: ${ports}` : ""}`,
           selector: sel.valid ? sel.selector : void 0,
           selectorError: sel.valid ? void 0 : sel.reason
         },
-        actions: ["refresh-branch", "load", "diff", "apply", "get", "describe", "logs", "expose", "show-events", "add-watch", "explain", "delete", "deleteNow", "copy-name", "show-info"]
+        actions: ["refresh-branch", "load", "diff", "apply", "get", "describe", "logs", "portForward", "expose", "show-events", "add-watch", "explain", "delete", "deleteNow", "copy-name", "show-info"]
       };
     }).filter((n) => n !== null);
     return { nodes, listResourceVersion: list.metadata?.resourceVersion, fetchedAt: this.now() };
@@ -13554,9 +13588,649 @@ var WatchStreamManager = class {
   }
 };
 
+// src/worker/k8s/ws-client.ts
+import { createHash, randomBytes } from "node:crypto";
+import http2 from "node:http";
+import https2 from "node:https";
+var WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+var K8S_CHANNEL_STDIN = 0;
+var K8S_CHANNEL_STDOUT = 1;
+var K8S_CHANNEL_STDERR = 2;
+var K8S_CHANNEL_ERROR = 3;
+var K8S_CHANNEL_RESIZE = 4;
+var K8S_PF_CHANNEL_DATA = 0;
+var K8S_PF_CHANNEL_ERROR = 1;
+var DEFAULT_WS_PROTOCOLS = ["v4.channel.k8s.io", "v5.channel.k8s.io"];
+var DEFAULT_WS_CONNECT_TIMEOUT_MS = 2e4;
+var DEFAULT_MAX_WS_MESSAGE_BYTES = 4 * 1024 * 1024;
+function parseK8sExecStatus(raw, secretValues = []) {
+  const text = (Buffer.isBuffer(raw) ? raw.toString("utf8") : raw).trim();
+  if (!text) {
+    return { status: "Success", exitCode: 0 };
+  }
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed.status === "Success") {
+      return { status: "Success", exitCode: 0 };
+    }
+    const causes = Array.isArray(parsed.details?.causes) ? parsed.details.causes : [];
+    const exitCause = causes.find((c) => c?.reason === "ExitCode");
+    let exitCode = 1;
+    if (exitCause && typeof exitCause.message === "string") {
+      const parsedCode = Number.parseInt(exitCause.message.trim(), 10);
+      if (Number.isFinite(parsedCode) && parsedCode >= 0) {
+        exitCode = parsedCode;
+      }
+    }
+    const rawMsg = typeof parsed.message === "string" && parsed.message.trim() ? parsed.message.trim() : typeof parsed.reason === "string" && parsed.reason.trim() ? parsed.reason.trim() : void 0;
+    return {
+      status: "Failure",
+      exitCode,
+      ...rawMsg ? { message: redactText(rawMsg, secretValues) } : {}
+    };
+  } catch {
+    return {
+      status: "Failure",
+      exitCode: 1,
+      message: redactText(text.slice(0, 240), secretValues)
+    };
+  }
+}
+function buildWsTargetUrl(serverBase, reqPath, query) {
+  const normalizedPath = reqPath.startsWith("/") ? reqPath : `/${reqPath}`;
+  const url = new URL(`${serverBase}${normalizedPath}`);
+  if (Array.isArray(query)) {
+    for (const [k, v] of query) {
+      url.searchParams.append(k, v);
+    }
+  } else if (query) {
+    for (const [k, v] of Object.entries(query)) {
+      if (v === void 0) continue;
+      url.searchParams.set(k, String(v));
+    }
+  }
+  return url;
+}
+function mapHttpErrorCode(statusCode) {
+  if (statusCode >= 300 && statusCode < 400) return "REDIRECT_REFUSED";
+  if (statusCode === 400 || statusCode === 422) return "INVALID_PARAMS";
+  if (statusCode === 401) return "UNAUTHORIZED";
+  if (statusCode === 403) return "FORBIDDEN";
+  if (statusCode === 404) return "NOT_FOUND";
+  if (statusCode === 409) return "CONFLICT";
+  if (statusCode === 410) return "EXPIRED";
+  if (statusCode === 413) return "TOO_LARGE";
+  if (statusCode === 408 || statusCode === 504) return "TIMEOUT";
+  return "UNAVAILABLE";
+}
+function extractStatusMessage(rawBody, statusCode) {
+  try {
+    const parsed = JSON.parse(rawBody);
+    if (typeof parsed.message === "string" && parsed.message.trim()) {
+      return parsed.message.trim();
+    }
+    if (typeof parsed.reason === "string" && parsed.reason.trim()) {
+      return `${parsed.reason.trim()} (HTTP ${statusCode})`;
+    }
+  } catch {
+  }
+  const snippet = rawBody.trim().slice(0, 240);
+  return snippet ? `HTTP ${statusCode}: ${snippet}` : `Kubernetes WebSocket upgrade returned HTTP ${statusCode}`;
+}
+function encodeMaskedClientFrame(opcode, payload, fin = true) {
+  const len = payload.byteLength;
+  const maskKey = randomBytes(4);
+  let headerLen = 2 + 4;
+  if (len >= 126 && len <= 65535) {
+    headerLen += 2;
+  } else if (len > 65535) {
+    headerLen += 8;
+  }
+  const out = Buffer.allocUnsafe(headerLen + len);
+  out[0] = (fin ? 128 : 0) | opcode & 15;
+  let offset = 2;
+  if (len < 126) {
+    out[1] = 128 | len;
+  } else if (len <= 65535) {
+    out[1] = 128 | 126;
+    out.writeUInt16BE(len, 2);
+    offset = 4;
+  } else {
+    out[1] = 128 | 127;
+    out.writeBigUInt64BE(BigInt(len), 2);
+    offset = 10;
+  }
+  maskKey.copy(out, offset);
+  offset += 4;
+  for (let i = 0; i < len; i += 1) {
+    out[offset + i] = payload[i] ^ maskKey[i & 3];
+  }
+  return out;
+}
+var K8sWsConnection = class {
+  negotiatedProtocol;
+  secretValues;
+  socket;
+  maxMessageBytes;
+  onDispose;
+  channelListeners = [];
+  closeListeners = [];
+  errorListeners = [];
+  recvBuffer = Buffer.alloc(0);
+  fragOpcode = null;
+  fragChunks = [];
+  fragBytes = 0;
+  initialHead;
+  started = false;
+  closed = false;
+  closeSent = false;
+  closeTimer;
+  constructor(params) {
+    this.socket = params.socket;
+    this.initialHead = params.head.byteLength > 0 ? Buffer.from(params.head) : null;
+    this.negotiatedProtocol = params.negotiatedProtocol;
+    this.secretValues = params.secretValues;
+    this.maxMessageBytes = params.maxMessageBytes;
+    this.onDispose = params.onDispose;
+    this.socket.pause();
+  }
+  get isOpen() {
+    return !this.closed && !this.socket.destroyed;
+  }
+  onChannel(listener) {
+    this.channelListeners.push(listener);
+    return () => {
+      this.channelListeners = this.channelListeners.filter((l) => l !== listener);
+    };
+  }
+  onClose(listener) {
+    this.closeListeners.push(listener);
+    return () => {
+      this.closeListeners = this.closeListeners.filter((l) => l !== listener);
+    };
+  }
+  onError(listener) {
+    this.errorListeners.push(listener);
+    return () => {
+      this.errorListeners = this.errorListeners.filter((l) => l !== listener);
+    };
+  }
+  start() {
+    if (this.started || this.closed) return;
+    this.started = true;
+    this.socket.on("data", (chunk) => {
+      if (this.closed) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      this.ingestBytes(buf);
+    });
+    this.socket.on("error", (err) => {
+      if (this.closed) return;
+      const redacted = new Error(redactErrorMessage(err, this.secretValues));
+      for (const listener of [...this.errorListeners]) {
+        listener(redacted);
+      }
+      this.finalizeClose(1006, redacted.message);
+    });
+    this.socket.on("end", () => {
+      this.finalizeClose(1e3, "");
+    });
+    this.socket.on("close", () => {
+      this.finalizeClose(1006, "");
+    });
+    if (this.initialHead) {
+      const head = this.initialHead;
+      this.initialHead = null;
+      this.ingestBytes(head);
+    }
+    if (!this.closed && !this.socket.destroyed) {
+      this.socket.resume();
+    }
+  }
+  sendBinary(payload) {
+    if (!this.isOpen || this.closeSent) return false;
+    try {
+      const frame = encodeMaskedClientFrame(2, payload, true);
+      this.socket.write(frame);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  sendChannel(channel, payload) {
+    const body = Buffer.isBuffer(payload) ? payload : Buffer.from(payload, "utf8");
+    const framed = Buffer.allocUnsafe(1 + body.byteLength);
+    framed[0] = channel & 255;
+    body.copy(framed, 1);
+    return this.sendBinary(framed);
+  }
+  sendPing(payload = Buffer.alloc(0)) {
+    if (!this.isOpen || this.closeSent) return false;
+    try {
+      this.socket.write(encodeMaskedClientFrame(9, payload.subarray(0, 125), true));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  close(code = 1e3, reason = "") {
+    if (this.closed) return;
+    if (!this.closeSent && !this.socket.destroyed) {
+      this.closeSent = true;
+      const reasonBuf = Buffer.from(reason, "utf8").subarray(0, 123);
+      const payload = Buffer.allocUnsafe(2 + reasonBuf.byteLength);
+      payload.writeUInt16BE(code, 0);
+      reasonBuf.copy(payload, 2);
+      try {
+        this.socket.write(encodeMaskedClientFrame(8, payload, true));
+        this.socket.end();
+      } catch {
+      }
+      this.closeTimer = setTimeout(() => {
+        try {
+          this.socket.destroy();
+        } catch {
+        }
+      }, 500);
+      this.closeTimer.unref();
+    }
+    this.finalizeClose(code, reason);
+  }
+  sendPong(payload) {
+    if (this.closed || this.socket.destroyed) return;
+    try {
+      this.socket.write(encodeMaskedClientFrame(10, payload.subarray(0, 125), true));
+    } catch {
+    }
+  }
+  finalizeClose(code, reason) {
+    if (this.closed) return;
+    this.closed = true;
+    if (this.closeTimer) {
+      clearTimeout(this.closeTimer);
+      this.closeTimer = void 0;
+    }
+    this.onDispose();
+    if (!this.socket.destroyed) {
+      try {
+        this.socket.destroy();
+      } catch {
+      }
+    }
+    for (const listener of [...this.closeListeners]) {
+      listener(code, reason);
+    }
+  }
+  ingestBytes(chunk) {
+    this.recvBuffer = this.recvBuffer.byteLength === 0 ? chunk : Buffer.concat([this.recvBuffer, chunk]);
+    while (!this.closed && this.recvBuffer.byteLength >= 2) {
+      const b0 = this.recvBuffer[0];
+      const b1 = this.recvBuffer[1];
+      const fin = (b0 & 128) !== 0;
+      const opcode = b0 & 15;
+      const masked = (b1 & 128) !== 0;
+      let payloadLen = b1 & 127;
+      let offset = 2;
+      if (payloadLen === 126) {
+        if (this.recvBuffer.byteLength < offset + 2) return;
+        payloadLen = this.recvBuffer.readUInt16BE(offset);
+        offset += 2;
+      } else if (payloadLen === 127) {
+        if (this.recvBuffer.byteLength < offset + 8) return;
+        const bigLen = this.recvBuffer.readBigUInt64BE(offset);
+        if (bigLen > BigInt(this.maxMessageBytes)) {
+          this.failProtocol("WebSocket frame exceeds maximum allowed message size.");
+          return;
+        }
+        payloadLen = Number(bigLen);
+        offset += 8;
+      }
+      if (payloadLen > this.maxMessageBytes) {
+        this.failProtocol("WebSocket frame exceeds maximum allowed message size.");
+        return;
+      }
+      const maskLen = masked ? 4 : 0;
+      if (this.recvBuffer.byteLength < offset + maskLen + payloadLen) {
+        return;
+      }
+      let payload;
+      if (masked) {
+        const maskKey = this.recvBuffer.subarray(offset, offset + 4);
+        offset += 4;
+        payload = Buffer.allocUnsafe(payloadLen);
+        for (let i = 0; i < payloadLen; i += 1) {
+          payload[i] = this.recvBuffer[offset + i] ^ maskKey[i & 3];
+        }
+      } else {
+        payload = Buffer.from(this.recvBuffer.subarray(offset, offset + payloadLen));
+      }
+      this.recvBuffer = this.recvBuffer.subarray(offset + payloadLen);
+      this.handleFrame(fin, opcode, payload);
+    }
+  }
+  handleFrame(fin, opcode, payload) {
+    if (opcode === 9) {
+      this.sendPong(payload);
+      return;
+    }
+    if (opcode === 10) {
+      return;
+    }
+    if (opcode === 8) {
+      let code = 1e3;
+      let reason = "";
+      if (payload.byteLength >= 2) {
+        code = payload.readUInt16BE(0);
+        reason = payload.subarray(2).toString("utf8");
+      }
+      if (!this.closeSent && !this.socket.destroyed) {
+        this.closeSent = true;
+        try {
+          const reply = Buffer.allocUnsafe(2);
+          reply.writeUInt16BE(code, 0);
+          this.socket.write(encodeMaskedClientFrame(8, reply, true));
+          this.socket.end();
+        } catch {
+        }
+      }
+      this.finalizeClose(code, reason);
+      return;
+    }
+    if (opcode === 1 || opcode === 2) {
+      if (fin && this.fragOpcode === null) {
+        this.dispatchDataMessage(payload);
+        return;
+      }
+      this.fragOpcode = opcode;
+      this.fragChunks = [payload];
+      this.fragBytes = payload.byteLength;
+      if (fin) {
+        this.flushFragmentedMessage();
+      }
+      return;
+    }
+    if (opcode === 0) {
+      if (this.fragOpcode === null) {
+        this.failProtocol("Received unexpected WebSocket continuation frame.");
+        return;
+      }
+      this.fragBytes += payload.byteLength;
+      if (this.fragBytes > this.maxMessageBytes) {
+        this.failProtocol("Fragmented WebSocket message exceeds maximum allowed size.");
+        return;
+      }
+      this.fragChunks.push(payload);
+      if (fin) {
+        this.flushFragmentedMessage();
+      }
+    }
+  }
+  flushFragmentedMessage() {
+    const full = Buffer.concat(this.fragChunks, this.fragBytes);
+    this.fragOpcode = null;
+    this.fragChunks = [];
+    this.fragBytes = 0;
+    this.dispatchDataMessage(full);
+  }
+  dispatchDataMessage(payload) {
+    if (payload.byteLength < 1) return;
+    const channel = payload[0];
+    const data = payload.subarray(1);
+    for (const listener of [...this.channelListeners]) {
+      listener(channel, data);
+    }
+  }
+  failProtocol(message) {
+    const err = new Error(message);
+    for (const listener of [...this.errorListeners]) {
+      listener(err);
+    }
+    this.close(1002, message.slice(0, 100));
+  }
+};
+var K8sWsClient = class {
+  transport;
+  defaultConnectTimeoutMs;
+  activeRequests = /* @__PURE__ */ new Set();
+  activeConnections = /* @__PURE__ */ new Set();
+  constructor(options) {
+    this.transport = options.transport;
+    this.defaultConnectTimeoutMs = options.defaultConnectTimeoutMs ?? DEFAULT_WS_CONNECT_TIMEOUT_MS;
+  }
+  activeCount() {
+    return this.activeConnections.size;
+  }
+  close() {
+    for (const req of this.activeRequests) {
+      try {
+        req.destroy(new Error("WebSocket client closed"));
+      } catch {
+      }
+    }
+    this.activeRequests.clear();
+    for (const conn of [...this.activeConnections]) {
+      try {
+        conn.close(1001, "Worker shutting down");
+      } catch {
+      }
+    }
+    this.activeConnections.clear();
+  }
+  async connect(snapshot, contextName, options) {
+    const auth = await this.transport.resolveAuth(
+      snapshot,
+      contextName,
+      options.signal
+    );
+    const url = buildWsTargetUrl(auth.server, options.path, options.query);
+    const protocols = options.protocols && options.protocols.length > 0 ? [...options.protocols] : [...DEFAULT_WS_PROTOCOLS];
+    const connectTimeoutMs = options.connectTimeoutMs ?? this.defaultConnectTimeoutMs;
+    const maxMessageBytes = options.maxMessageBytes ?? DEFAULT_MAX_WS_MESSAGE_BYTES;
+    const detachSignalOnResolve = options.detachSignalOnResolve !== false;
+    const wsKey = randomBytes(16).toString("base64");
+    const expectedAccept = createHash("sha1").update(wsKey + WS_GUID).digest("base64");
+    const headers = {
+      Connection: "Upgrade",
+      Upgrade: "websocket",
+      "Sec-WebSocket-Version": "13",
+      "Sec-WebSocket-Key": wsKey,
+      "Sec-WebSocket-Protocol": protocols.join(", "),
+      "User-Agent": "orca-kubernetes/1.0.0",
+      ...auth.headers
+    };
+    return new Promise((resolve, reject) => {
+      if (options.signal?.aborted) {
+        reject(new K8sTransportError("CANCELLED", "Kubernetes WebSocket connection was cancelled."));
+        return;
+      }
+      let settled = false;
+      let activeConn;
+      const isHttps = url.protocol === "https:";
+      const requestFn = isHttps ? https2.request : http2.request;
+      const reqOptions = {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        port: url.port || (isHttps ? 443 : 80),
+        path: `${url.pathname}${url.search}`,
+        method: "GET",
+        headers,
+        agent: false,
+        ...isHttps ? {
+          ca: auth.ca,
+          cert: auth.cert,
+          key: auth.key,
+          rejectUnauthorized: auth.rejectUnauthorized
+        } : {}
+      };
+      const cleanupHandshake = () => {
+        clearTimeout(connectTimer);
+        this.activeRequests.delete(req);
+      };
+      const rejectOnce = (err) => {
+        if (settled) return;
+        settled = true;
+        cleanupHandshake();
+        options.signal?.removeEventListener("abort", onAbort);
+        try {
+          req.destroy();
+        } catch {
+        }
+        reject(err);
+      };
+      const req = requestFn(reqOptions);
+      this.activeRequests.add(req);
+      const onAbort = () => {
+        if (!settled) {
+          rejectOnce(new K8sTransportError("CANCELLED", "Kubernetes WebSocket connection was cancelled."));
+        } else if (!detachSignalOnResolve && activeConn) {
+          activeConn.close(1001, "Cancelled");
+        }
+      };
+      options.signal?.addEventListener("abort", onAbort, { once: true });
+      const connectTimer = setTimeout(() => {
+        rejectOnce(
+          new K8sTransportError(
+            "TIMEOUT",
+            `Kubernetes WebSocket upgrade timed out after ${connectTimeoutMs}ms.`
+          )
+        );
+      }, connectTimeoutMs);
+      req.on("upgrade", (res, socket, head) => {
+        if (settled) {
+          socket.destroy();
+          return;
+        }
+        const statusCode = res.statusCode ?? 0;
+        if (statusCode !== 101) {
+          socket.destroy();
+          rejectOnce(
+            new K8sTransportError(
+              mapHttpErrorCode(statusCode),
+              `Expected HTTP 101 Switching Protocols, received HTTP ${statusCode}.`,
+              statusCode,
+              { endpoint: redactUrl(url.toString()) }
+            )
+          );
+          return;
+        }
+        const actualAccept = String(res.headers["sec-websocket-accept"] ?? "").trim();
+        if (actualAccept !== expectedAccept) {
+          socket.destroy();
+          rejectOnce(
+            new K8sTransportError(
+              "UNAVAILABLE",
+              "Kubernetes WebSocket handshake failed: invalid Sec-WebSocket-Accept header.",
+              502,
+              { endpoint: redactUrl(url.toString()) }
+            )
+          );
+          return;
+        }
+        const negotiated = String(res.headers["sec-websocket-protocol"] ?? "").trim();
+        if (negotiated && !protocols.includes(negotiated)) {
+          socket.destroy();
+          rejectOnce(
+            new K8sTransportError(
+              "UNAVAILABLE",
+              `Kubernetes WebSocket negotiated unexpected subprotocol "${negotiated}".`,
+              502,
+              { endpoint: redactUrl(url.toString()) }
+            )
+          );
+          return;
+        }
+        settled = true;
+        cleanupHandshake();
+        if (detachSignalOnResolve) {
+          options.signal?.removeEventListener("abort", onAbort);
+        }
+        const conn = new K8sWsConnection({
+          socket,
+          head,
+          negotiatedProtocol: negotiated || protocols[0],
+          secretValues: auth.secretValues,
+          maxMessageBytes,
+          onDispose: () => {
+            this.activeConnections.delete(conn);
+            options.signal?.removeEventListener("abort", onAbort);
+          }
+        });
+        activeConn = conn;
+        this.activeConnections.add(conn);
+        resolve(conn);
+      });
+      req.on("response", (res) => {
+        if (settled) {
+          res.resume();
+          return;
+        }
+        const statusCode = res.statusCode ?? 0;
+        if (statusCode >= 300 && statusCode < 400) {
+          res.resume();
+          rejectOnce(
+            new K8sTransportError(
+              "REDIRECT_REFUSED",
+              `Kubernetes WebSocket endpoint returned HTTP ${statusCode} redirect, which is refused.`,
+              statusCode,
+              { endpoint: redactUrl(url.toString()) }
+            )
+          );
+          return;
+        }
+        const errChunks = [];
+        let errBytes = 0;
+        const MAX_ERR_BODY = 64 * 1024;
+        res.on("data", (chunk) => {
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          if (errBytes < MAX_ERR_BODY) {
+            const take = Math.min(buf.byteLength, MAX_ERR_BODY - errBytes);
+            errChunks.push(buf.subarray(0, take));
+            errBytes += take;
+          }
+        });
+        const finalize = () => {
+          const body = Buffer.concat(errChunks, errBytes).toString("utf8");
+          if (statusCode === 401) {
+            this.transport.invalidateAuth(auth.cacheKey);
+            rejectOnce(
+              new K8sTransportError(
+                "UNAUTHORIZED",
+                redactErrorMessage(extractStatusMessage(body, statusCode), auth.secretValues),
+                401,
+                { endpoint: redactUrl(url.toString()) }
+              )
+            );
+            return;
+          }
+          rejectOnce(
+            new K8sTransportError(
+              mapHttpErrorCode(statusCode),
+              redactErrorMessage(extractStatusMessage(body, statusCode), auth.secretValues),
+              statusCode,
+              { endpoint: redactUrl(url.toString()) }
+            )
+          );
+        };
+        res.once("end", finalize);
+        res.once("error", finalize);
+      });
+      req.on("error", (err) => {
+        if (settled) return;
+        const msg = redactErrorMessage(err, auth.secretValues);
+        rejectOnce(
+          new K8sTransportError(
+            "UNAVAILABLE",
+            `Kubernetes WebSocket connection failed (${redactUrl(url.toString())}): ${msg}`
+          )
+        );
+      });
+      req.end();
+    });
+  }
+};
+
 // src/worker/kubeconfig/loader.ts
 var import_yaml2 = __toESM(require_dist(), 1);
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes as randomBytes2 } from "node:crypto";
 import { readFile as readFile2, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import path3 from "node:path";
@@ -13631,7 +14305,7 @@ function parseExecConfig(raw) {
 var KubeconfigLoader = class {
   hmacKey;
   constructor(hmacKey) {
-    this.hmacKey = hmacKey ?? randomBytes(32);
+    this.hmacKey = hmacKey ?? randomBytes2(32);
   }
   computeSourceIdentity(sources) {
     const hmac = createHmac("sha256", this.hmacKey);
@@ -14269,7 +14943,7 @@ async function handlePhase3Operation(deps, input, signal) {
 
 // src/worker/mutations/kubeconfig-mutations.ts
 var import_yaml4 = __toESM(require_dist(), 1);
-import { createHash, randomBytes as randomBytes3 } from "node:crypto";
+import { createHash as createHash2, randomBytes as randomBytes4 } from "node:crypto";
 import { chmod, lstat as lstat2, open, readFile as readFile4, realpath as realpath2, rename, stat as stat3, unlink } from "node:fs/promises";
 import { homedir as homedir2 } from "node:os";
 import path5 from "node:path";
@@ -14702,7 +15376,7 @@ function buildMultiDocPreview(resolved, bundle) {
 }
 
 // src/worker/mutations/write-gate.ts
-import { randomBytes as randomBytes2 } from "node:crypto";
+import { randomBytes as randomBytes3 } from "node:crypto";
 
 // src/shared/mutation-types.ts
 var WRITE_OPERATIONS = Object.freeze([
@@ -14845,7 +15519,7 @@ var WriteGate = class {
   }
   issueConfirmationToken(op, targetKey) {
     this.pruneExpiredTokens();
-    const token = `cfm-${randomBytes2(16).toString("hex")}`;
+    const token = `cfm-${randomBytes3(16).toString("hex")}`;
     this.confirmationTokens.set(token, {
       op,
       targetKey,
@@ -15019,7 +15693,7 @@ var WriteGate = class {
 // src/worker/mutations/kubeconfig-mutations.ts
 var DNS_1123_LABEL_RE = /^[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?$/;
 function sha256Hex(content) {
-  return createHash("sha256").update(content).digest("hex");
+  return createHash2("sha256").update(content).digest("hex");
 }
 function normalizeYamlDoc(obj) {
   return (0, import_yaml4.stringify)(obj, { lineWidth: 0 });
@@ -15726,7 +16400,7 @@ var KubeconfigMutationService = class {
       }
       const dir = path5.dirname(target.realTargetPath);
       const base = path5.basename(target.realTargetPath);
-      const tmpPath = path5.join(dir, `.${base}.orca-tmp-${randomBytes3(8).toString("hex")}`);
+      const tmpPath = path5.join(dir, `.${base}.orca-tmp-${randomBytes4(8).toString("hex")}`);
       try {
         const fh = await open(tmpPath, "wx", 384);
         try {
@@ -15768,7 +16442,7 @@ var KubeconfigMutationService = class {
 };
 
 // src/worker/mutations/resource-mutations.ts
-import { randomBytes as randomBytes4 } from "node:crypto";
+import { randomBytes as randomBytes5 } from "node:crypto";
 var DNS_1035_LABEL_RE = /^[a-z](?:[-a-z0-9]{0,61}[a-z0-9])?$/;
 var DNS_1123_LABEL_RE2 = /^[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?$/;
 var CONFIG_KEY_RE = /^[-._a-zA-Z0-9]{1,253}$/;
@@ -16473,7 +17147,7 @@ var ResourceMutationService = class {
         const tplMeta = isRecord2(jobTemplate.metadata) ? jobTemplate.metadata : {};
         const tplAnnotations = extractStringMap(tplMeta.annotations);
         const tplLabels = extractStringMap(tplMeta.labels);
-        const suffix = `manual-${randomBytes4(3).toString("hex")}`;
+        const suffix = `manual-${randomBytes5(3).toString("hex")}`;
         const maxPrefixLen = Math.max(1, 63 - suffix.length - 1);
         const prefix = target.name.slice(0, maxPrefixLen).replace(/-+$/, "") || "job";
         const jobName = customJobName ?? `${prefix}-${suffix}`;
@@ -16927,6 +17601,1860 @@ function createWorkerLogger(sink, prefix = "[kubernetes]") {
   };
 }
 
+// src/worker/sessions/dashboard-service.ts
+import { randomUUID as randomUUID3 } from "node:crypto";
+import http3 from "node:http";
+import https3 from "node:https";
+var DASHBOARD_CANDIDATE_NAMESPACES = ["kubernetes-dashboard", "kube-system"];
+var KNOWN_DASHBOARD_SERVICE_NAMES = /* @__PURE__ */ new Set([
+  "kubernetes-dashboard",
+  "kubernetes-dashboard-web",
+  "kubernetes-dashboard-kong-proxy"
+]);
+var HOP_BY_HOP_HEADERS = /* @__PURE__ */ new Set([
+  "connection",
+  "keep-alive",
+  "proxy-authenticate",
+  "proxy-authorization",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+  "host",
+  "authorization"
+]);
+function isDashboardService(svc) {
+  const meta = getMetadata(svc);
+  const name = (meta.name ?? "").toLowerCase();
+  if (!name) return false;
+  if (KNOWN_DASHBOARD_SERVICE_NAMES.has(name)) return true;
+  const labels = isRecord2(meta.labels) ? meta.labels : {};
+  if (labels["k8s-app"] === "kubernetes-dashboard" || labels["app.kubernetes.io/name"] === "kubernetes-dashboard" || labels["app.kubernetes.io/component"] === "kubernetes-dashboard") {
+    return true;
+  }
+  if (labels["app.kubernetes.io/part-of"] === "kubernetes-dashboard" && (name.includes("dashboard") || name.includes("web") || name.includes("kong-proxy"))) {
+    return true;
+  }
+  return false;
+}
+function selectDashboardPort(svc) {
+  const spec = isRecord2(svc.spec) ? svc.spec : {};
+  const ports = Array.isArray(spec.ports) ? spec.ports.filter(isRecord2) : [];
+  const tcpPorts = ports.filter((p) => {
+    const proto = typeof p.protocol === "string" ? p.protocol.toUpperCase() : "TCP";
+    return proto === "TCP" && typeof p.port === "number" && Number.isInteger(p.port) && p.port >= 1 && p.port <= 65535;
+  });
+  if (tcpPorts.length === 0) return null;
+  const httpsCandidate = tcpPorts.find(
+    (p) => p.port === 443 || p.port === 8443 || typeof p.name === "string" && p.name.toLowerCase().includes("https")
+  );
+  if (httpsCandidate) {
+    return { port: httpsCandidate.port, scheme: "https" };
+  }
+  const httpCandidate = tcpPorts.find(
+    (p) => p.port === 80 || p.port === 8e3 || p.port === 9090 || typeof p.name === "string" && p.name.toLowerCase().includes("http")
+  );
+  if (httpCandidate) {
+    return { port: httpCandidate.port, scheme: "http" };
+  }
+  const first = tcpPorts[0];
+  return { port: first.port, scheme: "http" };
+}
+var DashboardService = class {
+  transport;
+  activeSession = null;
+  constructor(options) {
+    this.transport = options.transport;
+  }
+  getStatus(context) {
+    if (!this.activeSession) return null;
+    if (context && this.activeSession.context !== context) return null;
+    return this.toDto(this.activeSession);
+  }
+  async startDashboard(snapshot, contextName, signal) {
+    const context = contextName.trim();
+    if (!context) {
+      throw new K8sTransportError("INVALID_PARAMS", "dashboard.start requires context.");
+    }
+    if (this.activeSession && this.activeSession.status === "running" && this.activeSession.context === context && this.activeSession.identityEpoch === snapshot.identityEpoch) {
+      return {
+        session: this.toDto(this.activeSession),
+        reused: true
+      };
+    }
+    const discovered = await this.discoverDashboardService(snapshot, context, signal);
+    if (!discovered) {
+      throw new K8sTransportError(
+        "NOT_FOUND",
+        "Kubernetes Dashboard Service was not found in the cluster (checked namespaces: kubernetes-dashboard, kube-system). Install Kubernetes Dashboard in the cluster first.",
+        404
+      );
+    }
+    if (this.activeSession) {
+      await this.stop(this.activeSession.sessionId);
+    }
+    await this.transport.resolveAuth(snapshot, context, signal);
+    const sessionId = `dash-${randomUUID3()}`;
+    const sockets = /* @__PURE__ */ new Set();
+    const server = http3.createServer();
+    server.unref();
+    const localPort = await new Promise((resolve, reject) => {
+      const onError = (err) => {
+        server.close();
+        reject(
+          new K8sTransportError(
+            "UNAVAILABLE",
+            `Failed to bind loopback Dashboard proxy: ${redactErrorMessage(err)}`
+          )
+        );
+      };
+      server.once("error", onError);
+      server.listen(0, "127.0.0.1", () => {
+        server.off("error", onError);
+        const addr = server.address();
+        if (!addr || typeof addr === "string") {
+          server.close();
+          reject(new K8sTransportError("INTERNAL_ERROR", "Failed to resolve Dashboard proxy port."));
+          return;
+        }
+        resolve(addr.port);
+      });
+    });
+    const record = {
+      sessionId,
+      context,
+      identityEpoch: snapshot.identityEpoch,
+      serviceName: discovered.name,
+      serviceNamespace: discovered.namespace,
+      servicePort: discovered.port,
+      serviceScheme: discovered.scheme,
+      localPort,
+      status: "running",
+      startedAt: Date.now(),
+      snapshot,
+      server,
+      sockets
+    };
+    server.on("connection", (socket) => {
+      sockets.add(socket);
+      socket.once("close", () => sockets.delete(socket));
+    });
+    server.on("request", (req, res) => {
+      void this.proxyRequest(record, req, res);
+    });
+    this.activeSession = record;
+    return {
+      session: this.toDto(record),
+      reused: false
+    };
+  }
+  async stop(sessionId) {
+    const current = this.activeSession;
+    if (!current) return false;
+    if (sessionId && current.sessionId !== sessionId) return false;
+    this.activeSession = null;
+    current.status = "stopped";
+    for (const sock of [...current.sockets]) {
+      try {
+        sock.destroy();
+      } catch {
+      }
+    }
+    current.sockets.clear();
+    await new Promise((resolve) => {
+      try {
+        current.server.close(() => resolve());
+      } catch {
+        resolve();
+      }
+    });
+    return true;
+  }
+  async stopAll() {
+    await this.stop();
+  }
+  async discoverDashboardService(snapshot, context, signal) {
+    for (const ns of DASHBOARD_CANDIDATE_NAMESPACES) {
+      let list;
+      try {
+        const resp = await this.transport.requestJson(snapshot, context, {
+          path: `/api/v1/namespaces/${encodeSeg(ns)}/services`,
+          preferPartialMetadata: false,
+          signal
+        });
+        list = resp.data;
+      } catch (err) {
+        if (err instanceof K8sTransportError && (err.code === "NOT_FOUND" || err.code === "FORBIDDEN")) {
+          continue;
+        }
+        throw err;
+      }
+      const items = sortByName(
+        (list.items ?? []).filter(isRecord2),
+        (item) => getMetadata(item).name ?? ""
+      );
+      for (const svc of items) {
+        if (!isDashboardService(svc)) continue;
+        const meta = getMetadata(svc);
+        const portInfo = selectDashboardPort(svc);
+        if (meta.name && portInfo) {
+          return {
+            name: meta.name,
+            namespace: meta.namespace ?? ns,
+            port: portInfo.port,
+            scheme: portInfo.scheme
+          };
+        }
+      }
+    }
+    return null;
+  }
+  async proxyRequest(session, clientReq, clientRes) {
+    if (session.status !== "running") {
+      clientRes.writeHead(503, { "Content-Type": "text/plain; charset=utf-8" });
+      clientRes.end("Dashboard proxy is stopped.");
+      return;
+    }
+    let auth;
+    try {
+      auth = await this.transport.resolveAuth(session.snapshot, session.context);
+    } catch (err) {
+      const msg = redactErrorMessage(err);
+      session.lastError = msg;
+      if (!clientRes.headersSent) {
+        clientRes.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" });
+        clientRes.end(`Dashboard auth error: ${msg}`);
+      }
+      return;
+    }
+    const serviceRef = `${session.serviceScheme}:${encodeSeg(session.serviceName)}:${session.servicePort}`;
+    const proxyPrefix = `/api/v1/namespaces/${encodeSeg(session.serviceNamespace)}/services/${serviceRef}/proxy`;
+    const reqUrl = clientReq.url && clientReq.url.startsWith("/") ? clientReq.url : `/${clientReq.url ?? ""}`;
+    const targetUrl = new URL(`${auth.server}${proxyPrefix}${reqUrl}`);
+    const upstreamHeaders = {};
+    for (const [key, value] of Object.entries(clientReq.headers)) {
+      const lower = key.toLowerCase();
+      if (HOP_BY_HOP_HEADERS.has(lower) || value === void 0) continue;
+      upstreamHeaders[lower] = Array.isArray(value) ? value.join(", ") : value;
+    }
+    upstreamHeaders["user-agent"] = "orca-kubernetes/1.0.0";
+    for (const [k, v] of Object.entries(auth.headers)) {
+      upstreamHeaders[k] = v;
+    }
+    const isHttps = targetUrl.protocol === "https:";
+    const requestFn = isHttps ? https3.request : http3.request;
+    const upstreamReq = requestFn(
+      {
+        protocol: targetUrl.protocol,
+        hostname: targetUrl.hostname,
+        port: targetUrl.port || (isHttps ? 443 : 80),
+        path: `${targetUrl.pathname}${targetUrl.search}`,
+        method: clientReq.method ?? "GET",
+        headers: upstreamHeaders,
+        agent: false,
+        ...isHttps ? {
+          ca: auth.ca,
+          cert: auth.cert,
+          key: auth.key,
+          rejectUnauthorized: auth.rejectUnauthorized
+        } : {}
+      },
+      (upstreamRes) => {
+        const statusCode = upstreamRes.statusCode ?? 502;
+        if (statusCode === 401) {
+          this.transport.invalidateAuth(auth.cacheKey);
+        }
+        if (statusCode >= 300 && statusCode < 400) {
+          const rawLocation = typeof upstreamRes.headers.location === "string" ? upstreamRes.headers.location : "";
+          if (rawLocation.startsWith(proxyPrefix)) {
+            const rewritten = rawLocation.slice(proxyPrefix.length) || "/";
+            clientRes.writeHead(statusCode, { Location: rewritten });
+            upstreamRes.pipe(clientRes);
+            return;
+          }
+          if (rawLocation.startsWith("/") && !rawLocation.startsWith("//")) {
+            clientRes.writeHead(statusCode, { Location: rawLocation });
+            upstreamRes.pipe(clientRes);
+            return;
+          }
+          upstreamRes.resume();
+          clientRes.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" });
+          clientRes.end("Dashboard upstream external redirect was refused for credential isolation.");
+          return;
+        }
+        const responseHeaders = {};
+        for (const [k, v] of Object.entries(upstreamRes.headers)) {
+          const lower = k.toLowerCase();
+          if (v === void 0 || HOP_BY_HOP_HEADERS.has(lower) || lower === "www-authenticate" || lower === "set-cookie") {
+            continue;
+          }
+          responseHeaders[k] = v;
+        }
+        clientRes.writeHead(statusCode, responseHeaders);
+        upstreamRes.pipe(clientRes);
+      }
+    );
+    upstreamReq.on("error", (err) => {
+      const msg = redactErrorMessage(err, auth.secretValues);
+      session.lastError = msg;
+      if (!clientRes.headersSent) {
+        clientRes.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" });
+        clientRes.end(`Dashboard proxy upstream error: ${msg}`);
+      } else {
+        clientRes.destroy();
+      }
+    });
+    clientReq.on("aborted", () => {
+      upstreamReq.destroy();
+    });
+    clientReq.pipe(upstreamReq);
+  }
+  toDto(s) {
+    return {
+      sessionId: s.sessionId,
+      context: s.context,
+      serviceName: s.serviceName,
+      serviceNamespace: s.serviceNamespace,
+      servicePort: s.servicePort,
+      serviceScheme: s.serviceScheme,
+      localHost: "127.0.0.1",
+      localPort: s.localPort,
+      url: `http://127.0.0.1:${s.localPort}/`,
+      status: s.status,
+      startedAt: s.startedAt,
+      ...s.lastError ? { lastError: s.lastError } : {}
+    };
+  }
+};
+
+// src/worker/sessions/exec-service.ts
+import { StringDecoder as StringDecoder2 } from "node:string_decoder";
+
+// src/worker/sessions/terminal-manager.ts
+import { randomUUID as randomUUID4 } from "node:crypto";
+import { StringDecoder } from "node:string_decoder";
+var MAX_ACTIVE_TERMINALS = 6;
+var TERMINAL_REATTACH_MAX_BYTES = 256 * 1024;
+var TERMINAL_MAX_INPUT_BYTES = 64 * 1024;
+var DEFAULT_TERMINAL_COMMAND = ["/bin/sh"];
+var DEFAULT_COLS = 80;
+var DEFAULT_ROWS = 24;
+function clampCols(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_COLS;
+  return Math.min(500, Math.max(10, Math.trunc(value)));
+}
+function clampRows(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_ROWS;
+  return Math.min(200, Math.max(4, Math.trunc(value)));
+}
+function podHasContainer(pod, containerName) {
+  const spec = isRecord2(pod.spec) ? pod.spec : {};
+  const lists = [spec.containers, spec.initContainers, spec.ephemeralContainers];
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (isRecord2(item) && item.name === containerName) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+async function verifyLivePodContainer(transport, snapshot, params, signal) {
+  const podPath = `/api/v1/namespaces/${encodeSeg(params.namespace)}/pods/${encodeSeg(params.podName)}`;
+  const resp = await transport.requestJson(snapshot, params.context, {
+    path: podPath,
+    preferPartialMetadata: false,
+    signal
+  });
+  const pod = isRecord2(resp.data) ? resp.data : {};
+  const meta = getMetadata(pod);
+  if (meta.uid && meta.uid !== params.podUid) {
+    throw new K8sTransportError(
+      "RESOURCE_CHANGED",
+      `Pod "${params.namespace}/${params.podName}" was replaced (UID changed). Refresh before retrying.`,
+      409,
+      { expectedUid: params.podUid, liveUid: meta.uid }
+    );
+  }
+  if (!podHasContainer(pod, params.container)) {
+    throw new K8sTransportError(
+      "NOT_FOUND",
+      `Container "${params.container}" was not found in Pod "${params.namespace}/${params.podName}".`,
+      404
+    );
+  }
+}
+var TerminalSessionManager = class {
+  transport;
+  wsClient;
+  emitStream;
+  isReadOnly;
+  onSessionsChanged;
+  batchIntervalMs;
+  maxPushBatchBytes;
+  maxReattachBytes;
+  maxActiveSessions;
+  sessions = /* @__PURE__ */ new Map();
+  constructor(options) {
+    this.transport = options.transport;
+    this.wsClient = options.wsClient;
+    this.emitStream = options.emitStream;
+    this.isReadOnly = options.isReadOnly;
+    this.onSessionsChanged = options.onSessionsChanged;
+    this.batchIntervalMs = options.batchIntervalMs ?? TERMINAL_BATCH_INTERVAL_MS;
+    this.maxPushBatchBytes = options.maxPushBatchBytes ?? MAX_PUSH_BATCH_BYTES;
+    this.maxReattachBytes = options.maxReattachBytes ?? TERMINAL_REATTACH_MAX_BYTES;
+    this.maxActiveSessions = options.maxActiveSessions ?? MAX_ACTIVE_TERMINALS;
+  }
+  activeCount() {
+    let count = 0;
+    for (const s of this.sessions.values()) {
+      if (s.status === "connecting" || s.status === "connected") {
+        count += 1;
+      }
+    }
+    return count;
+  }
+  listSessions(context) {
+    const out = [];
+    for (const s of this.sessions.values()) {
+      if (context && s.context !== context) continue;
+      out.push(this.toDto(s));
+    }
+    out.sort((a, b) => a.startedAt - b.startedAt);
+    return out;
+  }
+  async startSession(snapshot, req, signal) {
+    if (this.isReadOnly()) {
+      throw new K8sTransportError(
+        "FORBIDDEN",
+        "Interactive container terminal is blocked while Read-Only Mode is enabled.",
+        403,
+        { readOnlyMode: true }
+      );
+    }
+    const context = typeof req.context === "string" ? req.context.trim() : "";
+    const namespace = typeof req.namespace === "string" ? req.namespace.trim() : "";
+    const podName = typeof req.podName === "string" ? req.podName.trim() : "";
+    const podUid = typeof req.podUid === "string" ? req.podUid.trim() : "";
+    const container = typeof req.container === "string" ? req.container.trim() : "";
+    if (!context || !namespace || !podName || !podUid || !container) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        "terminal.start requires context, namespace, podName, podUid, and container."
+      );
+    }
+    let command;
+    if (req.command === void 0) {
+      command = [...DEFAULT_TERMINAL_COMMAND];
+    } else if (Array.isArray(req.command) && req.command.length > 0 && req.command.length <= 32 && req.command.every((arg) => typeof arg === "string" && arg.length > 0)) {
+      command = [...req.command];
+    } else {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        "terminal.start command must be a non-empty array of non-empty strings."
+      );
+    }
+    if (this.sessions.size >= this.maxActiveSessions * 2) {
+      for (const [id, s] of this.sessions.entries()) {
+        if (s.status === "closed" || s.status === "error") {
+          this.sessions.delete(id);
+          if (this.sessions.size < this.maxActiveSessions * 2) break;
+        }
+      }
+    }
+    if (this.activeCount() >= this.maxActiveSessions) {
+      throw new K8sTransportError(
+        "CONFLICT",
+        `Maximum of ${this.maxActiveSessions} concurrent terminal sessions reached. Terminate an existing session first.`,
+        409
+      );
+    }
+    const cols = clampCols(req.cols);
+    const rows = clampRows(req.rows);
+    await verifyLivePodContainer(
+      this.transport,
+      snapshot,
+      { context, namespace, podName, podUid, container },
+      signal
+    );
+    const query = [
+      ["container", container],
+      ["stdin", "true"],
+      ["stdout", "true"],
+      ["stderr", "true"],
+      ["tty", "true"],
+      ...command.map((arg) => ["command", arg])
+    ];
+    const conn = await this.wsClient.connect(snapshot, context, {
+      path: `/api/v1/namespaces/${encodeSeg(namespace)}/pods/${encodeSeg(podName)}/exec`,
+      query,
+      protocols: DEFAULT_WS_PROTOCOLS,
+      signal,
+      detachSignalOnResolve: true
+    });
+    const sessionId = `term-${randomUUID4()}`;
+    const record = {
+      sessionId,
+      context,
+      identityEpoch: snapshot.identityEpoch,
+      namespace,
+      podName,
+      podUid,
+      container,
+      command,
+      cols,
+      rows,
+      status: "connected",
+      startedAt: Date.now(),
+      seq: 0,
+      conn,
+      secretValues: conn.secretValues,
+      stdoutDecoder: new StringDecoder("utf8"),
+      stderrDecoder: new StringDecoder("utf8"),
+      ring: [],
+      ringBytes: 0,
+      ringTruncated: false,
+      pendingText: ""
+    };
+    this.sessions.set(sessionId, record);
+    this.attachConnection(record, conn);
+    conn.sendChannel(K8S_CHANNEL_RESIZE, JSON.stringify({ Width: cols, Height: rows }));
+    conn.start();
+    this.onSessionsChanged?.();
+    return this.toDto(record);
+  }
+  sendInput(sessionId, data) {
+    const session = this.sessions.get(sessionId);
+    if (!session) {
+      throw new K8sTransportError("NOT_FOUND", `Terminal session "${sessionId}" was not found.`, 404);
+    }
+    if (session.status !== "connected" || !session.conn?.isOpen) {
+      throw new K8sTransportError("CONFLICT", `Terminal session "${sessionId}" is not connected.`, 409);
+    }
+    if (typeof data !== "string") {
+      throw new K8sTransportError("INVALID_PARAMS", "terminal.input requires string data.");
+    }
+    if (Buffer.byteLength(data, "utf8") > TERMINAL_MAX_INPUT_BYTES) {
+      throw new K8sTransportError("TOO_LARGE", "Terminal input chunk exceeds 64 KiB limit.");
+    }
+    if (data.length === 0) return true;
+    return session.conn.sendChannel(K8S_CHANNEL_STDIN, data);
+  }
+  resize(sessionId, cols, rows) {
+    const session = this.sessions.get(sessionId);
+    if (!session) {
+      throw new K8sTransportError("NOT_FOUND", `Terminal session "${sessionId}" was not found.`, 404);
+    }
+    if (session.status !== "connected" || !session.conn?.isOpen) {
+      return false;
+    }
+    const safeCols = clampCols(cols);
+    const safeRows = clampRows(rows);
+    session.cols = safeCols;
+    session.rows = safeRows;
+    return session.conn.sendChannel(
+      K8S_CHANNEL_RESIZE,
+      JSON.stringify({ Width: safeCols, Height: safeRows })
+    );
+  }
+  reattach(sessionId) {
+    const session = this.sessions.get(sessionId);
+    if (!session) {
+      throw new K8sTransportError("NOT_FOUND", `Terminal session "${sessionId}" was not found.`, 404);
+    }
+    if (session.pendingText.length > 0) {
+      this.flushPendingNow(session, false);
+    }
+    const snapshot = session.ring.map((c) => c.text).join("");
+    return {
+      session: this.toDto(session),
+      snapshot,
+      seq: session.seq,
+      truncated: session.ringTruncated
+    };
+  }
+  closeSession(sessionId) {
+    const session = this.sessions.get(sessionId);
+    if (!session) return false;
+    this.teardownSession(session, true);
+    this.sessions.delete(sessionId);
+    this.onSessionsChanged?.();
+    return true;
+  }
+  stopAll() {
+    const hadAny = this.sessions.size > 0;
+    for (const session of this.sessions.values()) {
+      this.teardownSession(session, true);
+    }
+    this.sessions.clear();
+    if (hadAny) {
+      this.onSessionsChanged?.();
+    }
+  }
+  attachConnection(session, conn) {
+    conn.onChannel((channel, data) => {
+      if (session.status === "closed" || session.status === "error") return;
+      if (channel === K8S_CHANNEL_STDOUT) {
+        const text = session.stdoutDecoder.write(data);
+        if (text.length > 0) this.appendOutput(session, text);
+      } else if (channel === K8S_CHANNEL_STDERR) {
+        const text = session.stderrDecoder.write(data);
+        if (text.length > 0) this.appendOutput(session, text);
+      } else if (channel === K8S_CHANNEL_ERROR) {
+        const parsed = parseK8sExecStatus(data, session.secretValues);
+        session.exitCode = parsed.exitCode;
+        if (parsed.status === "Failure" && parsed.message) {
+          session.error = parsed.message;
+        }
+      }
+    });
+    conn.onError((err) => {
+      if (session.status === "closed" || session.status === "error") return;
+      session.error = redactErrorMessage(err, session.secretValues);
+      session.status = "error";
+      this.finishSessionStream(session);
+    });
+    conn.onClose((_code, reason) => {
+      if (session.status === "closed" || session.status === "error") return;
+      const tailOut = session.stdoutDecoder.end();
+      const tailErr = session.stderrDecoder.end();
+      if (tailOut) this.appendOutput(session, tailOut);
+      if (tailErr) this.appendOutput(session, tailErr);
+      if (reason && !session.error && session.exitCode !== 0 && session.exitCode !== void 0) {
+        session.error = redactText(reason, session.secretValues);
+      }
+      session.status = session.error && session.exitCode === void 0 ? "error" : "closed";
+      this.finishSessionStream(session);
+    });
+  }
+  finishSessionStream(session) {
+    session.conn = void 0;
+    this.flushPendingNow(session, true);
+    this.onSessionsChanged?.();
+  }
+  teardownSession(session, emitClosed) {
+    if (session.flushTimer) {
+      clearTimeout(session.flushTimer);
+      session.flushTimer = void 0;
+    }
+    const wasActive = session.status === "connecting" || session.status === "connected";
+    session.status = "closed";
+    session.pendingText = "";
+    const conn = session.conn;
+    session.conn = void 0;
+    if (conn) {
+      try {
+        conn.close(1e3, "Terminal closed");
+      } catch {
+      }
+    }
+    if (emitClosed && wasActive) {
+      session.seq += 1;
+      this.emitStream({
+        streamId: session.sessionId,
+        kind: "terminal",
+        seq: session.seq,
+        text: "",
+        status: "closed",
+        done: true,
+        ...session.exitCode !== void 0 ? { exitCode: session.exitCode } : {},
+        identityEpoch: session.identityEpoch
+      });
+    }
+  }
+  appendOutput(session, rawText) {
+    const safeText = redactText(rawText, session.secretValues);
+    if (!safeText) return;
+    const bytes = Buffer.byteLength(safeText, "utf8");
+    session.ring.push({ text: safeText, bytes });
+    session.ringBytes += bytes;
+    while (session.ringBytes > this.maxReattachBytes && session.ring.length > 1) {
+      const dropped = session.ring.shift();
+      if (!dropped) break;
+      session.ringBytes -= dropped.bytes;
+      session.ringTruncated = true;
+    }
+    if (session.ringBytes > this.maxReattachBytes && session.ring.length === 1) {
+      const only = session.ring[0];
+      const sliced = Buffer.from(only.text, "utf8").subarray(only.bytes - this.maxReattachBytes).toString("utf8");
+      only.text = sliced;
+      only.bytes = Buffer.byteLength(sliced, "utf8");
+      session.ringBytes = only.bytes;
+      session.ringTruncated = true;
+    }
+    session.pendingText += safeText;
+    this.scheduleFlush(session);
+  }
+  scheduleFlush(session) {
+    if (session.flushTimer) return;
+    session.flushTimer = setTimeout(() => {
+      session.flushTimer = void 0;
+      this.flushPendingNow(session, false);
+    }, this.batchIntervalMs);
+  }
+  flushPendingNow(session, forceTerminalEmit) {
+    if (session.flushTimer) {
+      clearTimeout(session.flushTimer);
+      session.flushTimer = void 0;
+    }
+    const maxTextBytes = Math.max(4096, this.maxPushBatchBytes - 1024);
+    const isDone = session.status === "closed" || session.status === "error";
+    if (session.pendingText.length === 0) {
+      if (forceTerminalEmit) {
+        session.seq += 1;
+        this.emitStream({
+          streamId: session.sessionId,
+          kind: "terminal",
+          seq: session.seq,
+          text: "",
+          status: session.status,
+          done: isDone,
+          truncated: session.ringTruncated,
+          ...session.exitCode !== void 0 ? { exitCode: session.exitCode } : {},
+          ...session.error ? { error: session.error } : {},
+          identityEpoch: session.identityEpoch
+        });
+      }
+      return;
+    }
+    let emitText = session.pendingText;
+    let remaining = "";
+    if (Buffer.byteLength(emitText, "utf8") > maxTextBytes) {
+      const buf = Buffer.from(emitText, "utf8");
+      let cut = maxTextBytes;
+      while (cut > 0 && (buf[cut] & 192) === 128) {
+        cut -= 1;
+      }
+      if (cut === 0) cut = maxTextBytes;
+      emitText = buf.subarray(0, cut).toString("utf8");
+      remaining = buf.subarray(cut).toString("utf8");
+    }
+    session.pendingText = remaining;
+    const hasMore = session.pendingText.length > 0;
+    session.seq += 1;
+    this.emitStream({
+      streamId: session.sessionId,
+      kind: "terminal",
+      seq: session.seq,
+      text: emitText,
+      status: session.status,
+      done: isDone && !hasMore,
+      truncated: session.ringTruncated,
+      ...session.exitCode !== void 0 && !hasMore ? { exitCode: session.exitCode } : {},
+      ...session.error && !hasMore ? { error: session.error } : {},
+      identityEpoch: session.identityEpoch
+    });
+    if (hasMore) {
+      this.scheduleFlush(session);
+    }
+  }
+  toDto(s) {
+    return {
+      sessionId: s.sessionId,
+      context: s.context,
+      namespace: s.namespace,
+      podName: s.podName,
+      podUid: s.podUid,
+      container: s.container,
+      command: [...s.command],
+      cols: s.cols,
+      rows: s.rows,
+      status: s.status,
+      seq: s.seq,
+      startedAt: s.startedAt,
+      ...s.exitCode !== void 0 ? { exitCode: s.exitCode } : {},
+      ...s.error ? { error: s.error } : {}
+    };
+  }
+};
+
+// src/worker/sessions/exec-service.ts
+var DEFAULT_EXEC_TIMEOUT_MS2 = 3e4;
+var MAX_EXEC_TIMEOUT_MS = 115e3;
+var MIN_EXEC_TIMEOUT_MS = 1e3;
+var MAX_EXEC_ARGS = 64;
+var MAX_EXEC_TOTAL_ARG_BYTES = 16 * 1024;
+var MAX_EXEC_STREAM_BYTES = Math.floor((MAX_RESPONSE_BYTES - 24 * 1024) / 2);
+var ExecService = class {
+  transport;
+  wsClient;
+  isReadOnly;
+  maxStreamBytes;
+  constructor(options) {
+    this.transport = options.transport;
+    this.wsClient = options.wsClient;
+    this.isReadOnly = options.isReadOnly;
+    this.maxStreamBytes = options.maxStreamBytes ?? MAX_EXEC_STREAM_BYTES;
+  }
+  async runExec(snapshot, req, signal) {
+    if (this.isReadOnly()) {
+      throw new K8sTransportError(
+        "FORBIDDEN",
+        "Container Exec is blocked while Read-Only Mode is enabled.",
+        403,
+        { readOnlyMode: true }
+      );
+    }
+    const context = typeof req.context === "string" ? req.context.trim() : "";
+    const namespace = typeof req.namespace === "string" ? req.namespace.trim() : "";
+    const podName = typeof req.podName === "string" ? req.podName.trim() : "";
+    const podUid = typeof req.podUid === "string" ? req.podUid.trim() : "";
+    const container = typeof req.container === "string" ? req.container.trim() : "";
+    if (!context || !namespace || !podName || !podUid || !container) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        "exec.run requires context, namespace, podName, podUid, and container."
+      );
+    }
+    if (!Array.isArray(req.command) || req.command.length === 0 || req.command.length > MAX_EXEC_ARGS || !req.command.every((arg) => typeof arg === "string") || req.command[0].trim().length === 0) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        `exec.run requires command to be a non-empty string[] (1..${MAX_EXEC_ARGS} arguments) with a non-empty executable.`
+      );
+    }
+    const command = [...req.command];
+    const totalArgBytes = command.reduce((acc, arg) => acc + Buffer.byteLength(arg, "utf8"), 0);
+    if (totalArgBytes > MAX_EXEC_TOTAL_ARG_BYTES) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        `exec.run command arguments exceed the ${MAX_EXEC_TOTAL_ARG_BYTES}-byte limit.`
+      );
+    }
+    const timeoutMs = typeof req.timeoutMs === "number" && Number.isFinite(req.timeoutMs) ? Math.min(MAX_EXEC_TIMEOUT_MS, Math.max(MIN_EXEC_TIMEOUT_MS, Math.trunc(req.timeoutMs))) : DEFAULT_EXEC_TIMEOUT_MS2;
+    const startedAt = Date.now();
+    await verifyLivePodContainer(
+      this.transport,
+      snapshot,
+      { context, namespace, podName, podUid, container },
+      signal
+    );
+    const query = [
+      ["container", container],
+      ["stdin", "false"],
+      ["stdout", "true"],
+      ["stderr", "true"],
+      ["tty", "false"],
+      ...command.map((arg) => ["command", arg])
+    ];
+    const conn = await this.wsClient.connect(snapshot, context, {
+      path: `/api/v1/namespaces/${encodeSeg(namespace)}/pods/${encodeSeg(podName)}/exec`,
+      query,
+      protocols: DEFAULT_WS_PROTOCOLS,
+      connectTimeoutMs: Math.min(timeoutMs, 2e4),
+      signal,
+      detachSignalOnResolve: false
+    });
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const stdoutDecoder = new StringDecoder2("utf8");
+      const stderrDecoder = new StringDecoder2("utf8");
+      const stdoutChunks = [];
+      const stderrChunks = [];
+      let stdoutBytes = 0;
+      let stderrBytes = 0;
+      let truncatedStdout = false;
+      let truncatedStderr = false;
+      const statusChunks = [];
+      let parsedStatus = null;
+      const appendBounded = (text, chunks, currentBytes) => {
+        if (!text) return { nextBytes: currentBytes, truncated: false };
+        if (currentBytes >= this.maxStreamBytes) {
+          return { nextBytes: currentBytes, truncated: true };
+        }
+        const rawBuf = Buffer.from(text, "utf8");
+        if (currentBytes + rawBuf.byteLength <= this.maxStreamBytes) {
+          chunks.push(text);
+          return { nextBytes: currentBytes + rawBuf.byteLength, truncated: false };
+        }
+        let take = this.maxStreamBytes - currentBytes;
+        while (take > 0 && (rawBuf[take] & 192) === 128) {
+          take -= 1;
+        }
+        if (take > 0) {
+          chunks.push(rawBuf.subarray(0, take).toString("utf8"));
+        }
+        return { nextBytes: this.maxStreamBytes, truncated: true };
+      };
+      const cleanup = () => {
+        clearTimeout(execTimer);
+        signal?.removeEventListener("abort", onAbort);
+      };
+      const failOnce = (err) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        conn.close(1001, "Aborted");
+        reject(err);
+      };
+      const finishOnce = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        const tailOut = stdoutDecoder.end();
+        if (tailOut) {
+          const r = appendBounded(tailOut, stdoutChunks, stdoutBytes);
+          stdoutBytes = r.nextBytes;
+          if (r.truncated) truncatedStdout = true;
+        }
+        const tailErr = stderrDecoder.end();
+        if (tailErr) {
+          const r = appendBounded(tailErr, stderrChunks, stderrBytes);
+          stderrBytes = r.nextBytes;
+          if (r.truncated) truncatedStderr = true;
+        }
+        if (!parsedStatus && statusChunks.length > 0) {
+          parsedStatus = parseK8sExecStatus(Buffer.concat(statusChunks), conn.secretValues);
+        }
+        const finalStatus = parsedStatus ?? { status: "Success", exitCode: 0 };
+        const stdout = redactText(stdoutChunks.join(""), conn.secretValues);
+        const stderr = redactText(stderrChunks.join(""), conn.secretValues);
+        resolve({
+          context,
+          namespace,
+          podName,
+          podUid,
+          container,
+          command,
+          stdout,
+          stderr,
+          exitCode: finalStatus.exitCode,
+          status: finalStatus.status,
+          ...finalStatus.message ? { statusMessage: finalStatus.message } : {},
+          ...truncatedStdout ? { truncatedStdout: true } : {},
+          ...truncatedStderr ? { truncatedStderr: true } : {},
+          durationMs: Math.max(0, Date.now() - startedAt)
+        });
+      };
+      const onAbort = () => {
+        failOnce(new K8sTransportError("CANCELLED", "Container Exec was cancelled."));
+      };
+      if (signal?.aborted) {
+        onAbort();
+        return;
+      }
+      signal?.addEventListener("abort", onAbort, { once: true });
+      const execTimer = setTimeout(() => {
+        failOnce(
+          new K8sTransportError(
+            "TIMEOUT",
+            `Container Exec timed out after ${timeoutMs}ms.`
+          )
+        );
+      }, timeoutMs);
+      conn.onChannel((channel, data) => {
+        if (settled) return;
+        if (channel === K8S_CHANNEL_STDOUT) {
+          const text = stdoutDecoder.write(data);
+          const r = appendBounded(text, stdoutChunks, stdoutBytes);
+          stdoutBytes = r.nextBytes;
+          if (r.truncated) truncatedStdout = true;
+        } else if (channel === K8S_CHANNEL_STDERR) {
+          const text = stderrDecoder.write(data);
+          const r = appendBounded(text, stderrChunks, stderrBytes);
+          stderrBytes = r.nextBytes;
+          if (r.truncated) truncatedStderr = true;
+        } else if (channel === K8S_CHANNEL_ERROR) {
+          if (data.byteLength > 0) {
+            statusChunks.push(Buffer.from(data));
+          }
+        }
+      });
+      conn.onError((err) => {
+        failOnce(
+          new K8sTransportError(
+            "UNAVAILABLE",
+            `Container Exec failed: ${redactErrorMessage(err, conn.secretValues)}`
+          )
+        );
+      });
+      conn.onClose(() => {
+        finishOnce();
+      });
+      conn.start();
+    });
+  }
+};
+
+// src/worker/sessions/handlers.ts
+function strParam(params, key, fallback = "") {
+  const value = params[key];
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : fallback;
+}
+function numParam(params, key) {
+  const value = params[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : void 0;
+}
+function resourceParam(params) {
+  return params.resource && typeof params.resource === "object" && !Array.isArray(params.resource) ? params.resource : void 0;
+}
+async function handlePhase4Operation(deps, input, signal) {
+  const snapshot = deps.getSnapshot();
+  const epoch = snapshot.identityEpoch;
+  const params = input.params ?? {};
+  const resolveContext2 = () => strParam(params, "context") || input.context || snapshot.activeContext || "";
+  const resolveNamespace = () => strParam(params, "namespace") || input.namespace || snapshot.activeNamespace || "default";
+  switch (input.op) {
+    case "terminal.start": {
+      const context = resolveContext2();
+      const namespace = resolveNamespace();
+      const podName = strParam(params, "podName");
+      const podUid = strParam(params, "podUid");
+      const container = strParam(params, "container");
+      const command = Array.isArray(params.command) ? params.command : void 0;
+      const session = await deps.terminalManager.startSession(
+        snapshot,
+        {
+          context,
+          namespace,
+          podName,
+          podUid,
+          container,
+          command,
+          cols: numParam(params, "cols"),
+          rows: numParam(params, "rows")
+        },
+        signal
+      );
+      return okResponse(session, epoch);
+    }
+    case "terminal.input": {
+      const sessionId = strParam(params, "sessionId");
+      if (!sessionId || typeof params.data !== "string") {
+        return errorResponse("INVALID_PARAMS", "terminal.input requires sessionId and string data.", void 0, epoch);
+      }
+      const accepted = deps.terminalManager.sendInput(sessionId, params.data);
+      return okResponse({ accepted }, epoch);
+    }
+    case "terminal.resize": {
+      const sessionId = strParam(params, "sessionId");
+      const cols = numParam(params, "cols");
+      const rows = numParam(params, "rows");
+      if (!sessionId || cols === void 0 || rows === void 0) {
+        return errorResponse("INVALID_PARAMS", "terminal.resize requires sessionId, cols, and rows.", void 0, epoch);
+      }
+      const resized = deps.terminalManager.resize(sessionId, cols, rows);
+      return okResponse({ resized }, epoch);
+    }
+    case "terminal.reattach": {
+      const sessionId = strParam(params, "sessionId");
+      if (!sessionId) {
+        return errorResponse("INVALID_PARAMS", "terminal.reattach requires sessionId.", void 0, epoch);
+      }
+      const reattached = deps.terminalManager.reattach(sessionId);
+      return okResponse(reattached, epoch);
+    }
+    case "terminal.list": {
+      const context = strParam(params, "context") || void 0;
+      const sessions = deps.terminalManager.listSessions(context);
+      return okResponse({ sessions }, epoch);
+    }
+    case "terminal.close": {
+      const sessionId = strParam(params, "sessionId");
+      if (!sessionId) {
+        return errorResponse("INVALID_PARAMS", "terminal.close requires sessionId.", void 0, epoch);
+      }
+      const closed = deps.terminalManager.closeSession(sessionId);
+      return okResponse({ closed }, epoch);
+    }
+    case "exec.run": {
+      const context = resolveContext2();
+      const namespace = resolveNamespace();
+      const podName = strParam(params, "podName");
+      const podUid = strParam(params, "podUid");
+      const container = strParam(params, "container");
+      const command = params.command;
+      const result = await deps.execService.runExec(
+        snapshot,
+        {
+          context,
+          namespace,
+          podName,
+          podUid,
+          container,
+          command,
+          timeoutMs: numParam(params, "timeoutMs")
+        },
+        signal
+      );
+      return okResponse(result, epoch);
+    }
+    case "portforward.inspectTarget": {
+      const context = resolveContext2();
+      const resource = resourceParam(params);
+      if (!context || !resource) {
+        return errorResponse("INVALID_PARAMS", "portforward.inspectTarget requires context and resource.", void 0, epoch);
+      }
+      const info = await deps.portForwardManager.inspectTarget(snapshot, { context, resource }, signal);
+      return okResponse(info, epoch);
+    }
+    case "portforward.start": {
+      const context = resolveContext2();
+      const resource = resourceParam(params);
+      const remotePort = numParam(params, "remotePort");
+      if (!context || !resource || remotePort === void 0) {
+        return errorResponse("INVALID_PARAMS", "portforward.start requires context, resource, and remotePort.", void 0, epoch);
+      }
+      const session = await deps.portForwardManager.startForward(
+        snapshot,
+        {
+          context,
+          resource,
+          remotePort,
+          localPort: numParam(params, "localPort"),
+          backendPodName: strParam(params, "backendPodName") || void 0,
+          backendPodUid: strParam(params, "backendPodUid") || void 0
+        },
+        signal
+      );
+      return okResponse(session, epoch);
+    }
+    case "portforward.list": {
+      const context = strParam(params, "context") || void 0;
+      const sessions = deps.portForwardManager.listSessions(context);
+      return okResponse({ sessions }, epoch);
+    }
+    case "portforward.stop": {
+      const sessionId = strParam(params, "sessionId");
+      if (!sessionId) {
+        return errorResponse("INVALID_PARAMS", "portforward.stop requires sessionId.", void 0, epoch);
+      }
+      const stopped = await deps.portForwardManager.stopForward(sessionId);
+      return okResponse({ stopped }, epoch);
+    }
+    case "dashboard.start": {
+      const context = resolveContext2();
+      if (!context) {
+        return errorResponse("INVALID_PARAMS", "dashboard.start requires context.", void 0, epoch);
+      }
+      const result = await deps.dashboardService.startDashboard(snapshot, context, signal);
+      return okResponse(result, epoch);
+    }
+    case "dashboard.status": {
+      const context = strParam(params, "context") || void 0;
+      const session = deps.dashboardService.getStatus(context);
+      return okResponse({ session }, epoch);
+    }
+    case "dashboard.stop": {
+      const sessionId = strParam(params, "sessionId") || void 0;
+      const stopped = await deps.dashboardService.stop(sessionId);
+      return okResponse({ stopped }, epoch);
+    }
+    default:
+      return null;
+  }
+}
+
+// src/worker/sessions/portforward-manager.ts
+import { randomUUID as randomUUID5 } from "node:crypto";
+import net from "node:net";
+var MAX_ACTIVE_PORT_FORWARDS = 16;
+var PF_SEND_CHUNK_BYTES = 64 * 1024;
+function isValidPort(value) {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 65535;
+}
+function isTcpProtocol(protocol) {
+  if (protocol === void 0 || protocol === null || protocol === "") return true;
+  return typeof protocol === "string" && protocol.toUpperCase() === "TCP";
+}
+function normalizeTargetKind(resource) {
+  const raw = (resource.kind ?? "").toLowerCase();
+  if (raw === "pod" || resource.plural === "pods") return "Pod";
+  if (raw === "service" || resource.plural === "services") return "Service";
+  if (raw === "deployment" || resource.plural === "deployments") return "Deployment";
+  throw new K8sTransportError(
+    "INVALID_PARAMS",
+    `Port forwarding is supported only for Pod, Service, and Deployment targets (received "${resource.kind ?? "unknown"}").`
+  );
+}
+function extractPodTcpPorts(pod) {
+  const spec = isRecord2(pod.spec) ? pod.spec : {};
+  const containers = Array.isArray(spec.containers) ? spec.containers : [];
+  const ports = [];
+  for (const container of containers) {
+    if (!isRecord2(container)) continue;
+    const containerName = typeof container.name === "string" ? container.name : void 0;
+    const cPorts = Array.isArray(container.ports) ? container.ports : [];
+    for (const p of cPorts) {
+      if (!isRecord2(p)) continue;
+      if (!isTcpProtocol(p.protocol)) continue;
+      if (!isValidPort(p.containerPort)) continue;
+      ports.push({
+        port: p.containerPort,
+        protocol: "TCP",
+        ...typeof p.name === "string" && p.name ? { name: p.name } : {},
+        ...containerName ? { containerName } : {}
+      });
+    }
+  }
+  return ports;
+}
+function extractServiceTcpPorts(service) {
+  const spec = isRecord2(service.spec) ? service.spec : {};
+  const sPorts = Array.isArray(spec.ports) ? spec.ports : [];
+  const ports = [];
+  for (const p of sPorts) {
+    if (!isRecord2(p)) continue;
+    if (!isTcpProtocol(p.protocol)) continue;
+    if (!isValidPort(p.port)) continue;
+    const rawTarget = p.targetPort;
+    const targetPort = isValidPort(rawTarget) || typeof rawTarget === "string" && rawTarget.trim().length > 0 ? rawTarget : p.port;
+    ports.push({
+      port: p.port,
+      targetPort,
+      protocol: "TCP",
+      ...typeof p.name === "string" && p.name ? { name: p.name } : {}
+    });
+  }
+  return ports;
+}
+function extractDeploymentTemplateTcpPorts(dep) {
+  const spec = isRecord2(dep.spec) ? dep.spec : {};
+  const template = isRecord2(spec.template) ? spec.template : {};
+  return extractPodTcpPorts(template);
+}
+function findNamedPortOnPod(pod, portName) {
+  const ports = extractPodTcpPorts(pod);
+  const match = ports.find((p) => p.name === portName);
+  return match?.port;
+}
+function sortBackendPods(pods) {
+  return [...pods].sort((a, b) => {
+    const aRunning = a.status === "Running" ? 0 : 1;
+    const bRunning = b.status === "Running" ? 0 : 1;
+    if (aRunning !== bRunning) return aRunning - bRunning;
+    if (a.ready !== b.ready) return a.ready ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+}
+function mapPodToBackendOption(pod, fallbackNs) {
+  const meta = getMetadata(pod);
+  if (!meta.name || !meta.uid) return null;
+  const derived = derivePodStatus(pod);
+  const ready = derived.status === "Running" && (derived.totalCount === 0 || derived.readyCount >= derived.totalCount);
+  return {
+    name: meta.name,
+    namespace: meta.namespace ?? fallbackNs,
+    uid: meta.uid,
+    status: derived.status,
+    ready,
+    ports: extractPodTcpPorts(pod)
+  };
+}
+var PortForwardManager = class {
+  transport;
+  wsClient;
+  emitStream;
+  onSessionsChanged;
+  maxActiveSessions;
+  sessions = /* @__PURE__ */ new Map();
+  constructor(options) {
+    this.transport = options.transport;
+    this.wsClient = options.wsClient;
+    this.emitStream = options.emitStream;
+    this.onSessionsChanged = options.onSessionsChanged;
+    this.maxActiveSessions = options.maxActiveSessions ?? MAX_ACTIVE_PORT_FORWARDS;
+  }
+  activeCount() {
+    let count = 0;
+    for (const s of this.sessions.values()) {
+      if (s.status === "active") count += 1;
+    }
+    return count;
+  }
+  listSessions(context) {
+    const out = [];
+    for (const s of this.sessions.values()) {
+      if (context && s.context !== context) continue;
+      out.push(this.toDto(s));
+    }
+    out.sort((a, b) => a.startedAt - b.startedAt);
+    return out;
+  }
+  async inspectTarget(snapshot, params, signal) {
+    const context = typeof params.context === "string" ? params.context.trim() : "";
+    const resource = params.resource;
+    if (!context || !resource || !resource.name) {
+      throw new K8sTransportError("INVALID_PARAMS", "portforward.inspectTarget requires context and resource.name.");
+    }
+    const targetKind = normalizeTargetKind(resource);
+    const ns = resource.namespace ?? snapshot.activeNamespace ?? snapshot.contexts.get(context)?.namespace ?? "default";
+    if (targetKind === "Pod") {
+      const resp = await this.transport.requestJson(snapshot, context, {
+        path: `/api/v1/namespaces/${encodeSeg(ns)}/pods/${encodeSeg(resource.name)}`,
+        preferPartialMetadata: false,
+        signal
+      });
+      const pod = isRecord2(resp.data) ? resp.data : {};
+      const meta2 = getMetadata(pod);
+      const declaredTcpPorts2 = extractPodTcpPorts(pod);
+      return {
+        context,
+        targetKind: "Pod",
+        name: meta2.name ?? resource.name,
+        namespace: meta2.namespace ?? ns,
+        uid: meta2.uid ?? resource.uid,
+        declaredTcpPorts: declaredTcpPorts2,
+        defaultRemotePort: declaredTcpPorts2[0]?.port,
+        requiresPodSelection: false
+      };
+    }
+    if (targetKind === "Service") {
+      const resp = await this.transport.requestJson(snapshot, context, {
+        path: `/api/v1/namespaces/${encodeSeg(ns)}/services/${encodeSeg(resource.name)}`,
+        preferPartialMetadata: false,
+        signal
+      });
+      const svc = isRecord2(resp.data) ? resp.data : {};
+      const meta2 = getMetadata(svc);
+      const declaredTcpPorts2 = extractServiceTcpPorts(svc);
+      return {
+        context,
+        targetKind: "Service",
+        name: meta2.name ?? resource.name,
+        namespace: meta2.namespace ?? ns,
+        uid: meta2.uid ?? resource.uid,
+        declaredTcpPorts: declaredTcpPorts2,
+        defaultRemotePort: declaredTcpPorts2[0]?.port,
+        requiresPodSelection: false
+      };
+    }
+    const depResp = await this.transport.requestJson(snapshot, context, {
+      path: `/apis/apps/v1/namespaces/${encodeSeg(ns)}/deployments/${encodeSeg(resource.name)}`,
+      preferPartialMetadata: false,
+      signal
+    });
+    const dep = isRecord2(depResp.data) ? depResp.data : {};
+    const meta = getMetadata(dep);
+    const spec = isRecord2(dep.spec) ? dep.spec : {};
+    const declaredTcpPorts = extractDeploymentTemplateTcpPorts(dep);
+    const sel = buildControllerLabelSelector(spec.selector);
+    if (!sel.valid) {
+      return {
+        context,
+        targetKind: "Deployment",
+        name: meta.name ?? resource.name,
+        namespace: meta.namespace ?? ns,
+        uid: meta.uid ?? resource.uid,
+        declaredTcpPorts,
+        defaultRemotePort: declaredTcpPorts[0]?.port,
+        requiresPodSelection: true,
+        backendPods: [],
+        warning: sel.reason
+      };
+    }
+    const podsResp = await this.transport.requestJson(snapshot, context, {
+      path: `/api/v1/namespaces/${encodeSeg(ns)}/pods`,
+      query: { labelSelector: sel.selector },
+      preferPartialMetadata: false,
+      signal
+    });
+    const podItems = (podsResp.data.items ?? []).filter(isRecord2);
+    const backendPods = sortBackendPods(
+      podItems.map((p) => mapPodToBackendOption(p, ns)).filter((p) => p !== null)
+    );
+    const fallbackPort = declaredTcpPorts[0]?.port ?? backendPods[0]?.ports[0]?.port;
+    return {
+      context,
+      targetKind: "Deployment",
+      name: meta.name ?? resource.name,
+      namespace: meta.namespace ?? ns,
+      uid: meta.uid ?? resource.uid,
+      declaredTcpPorts,
+      defaultRemotePort: fallbackPort,
+      requiresPodSelection: true,
+      backendPods
+    };
+  }
+  async startForward(snapshot, req, signal) {
+    const context = typeof req.context === "string" ? req.context.trim() : "";
+    if (!context || !req.resource || !req.resource.name) {
+      throw new K8sTransportError("INVALID_PARAMS", "portforward.start requires context and resource.name.");
+    }
+    if (!isValidPort(req.remotePort)) {
+      throw new K8sTransportError("INVALID_PARAMS", "remotePort must be an integer between 1 and 65535.");
+    }
+    let requestedLocalPort = 0;
+    if (req.localPort !== void 0 && req.localPort !== 0) {
+      if (!isValidPort(req.localPort)) {
+        throw new K8sTransportError("INVALID_PARAMS", "localPort must be an integer between 1 and 65535 (or 0/omitted for auto).");
+      }
+      requestedLocalPort = req.localPort;
+    }
+    if (this.activeCount() >= this.maxActiveSessions) {
+      throw new K8sTransportError(
+        "CONFLICT",
+        `Maximum of ${this.maxActiveSessions} concurrent port forwards reached. Stop an existing session first.`,
+        409
+      );
+    }
+    const targetKind = normalizeTargetKind(req.resource);
+    const ns = req.resource.namespace ?? snapshot.activeNamespace ?? snapshot.contexts.get(context)?.namespace ?? "default";
+    const resolved = await this.resolveTargetPod(snapshot, {
+      context,
+      namespace: ns,
+      targetKind,
+      resource: req.resource,
+      remotePort: req.remotePort,
+      backendPodName: req.backendPodName,
+      backendPodUid: req.backendPodUid,
+      signal
+    });
+    await this.transport.resolveAuth(snapshot, context, signal);
+    const sessionId = `pf-${randomUUID5()}`;
+    const server = net.createServer();
+    server.unref();
+    const boundPort = await new Promise((resolve, reject) => {
+      const onError = (err) => {
+        server.close();
+        if (err.code === "EADDRINUSE") {
+          reject(
+            new K8sTransportError(
+              "CONFLICT",
+              `Local port ${requestedLocalPort} is already in use on 127.0.0.1.`,
+              409,
+              { localPort: requestedLocalPort }
+            )
+          );
+          return;
+        }
+        if (err.code === "EACCES") {
+          reject(
+            new K8sTransportError(
+              "FORBIDDEN",
+              `Permission denied binding local port ${requestedLocalPort} on 127.0.0.1.`,
+              403,
+              { localPort: requestedLocalPort }
+            )
+          );
+          return;
+        }
+        reject(
+          new K8sTransportError(
+            "UNAVAILABLE",
+            `Failed to bind loopback port-forward listener: ${redactErrorMessage(err)}`
+          )
+        );
+      };
+      server.once("error", onError);
+      server.listen(requestedLocalPort, "127.0.0.1", () => {
+        server.off("error", onError);
+        const addr = server.address();
+        if (!addr || typeof addr === "string") {
+          server.close();
+          reject(new K8sTransportError("INTERNAL_ERROR", "Failed to resolve bound loopback port."));
+          return;
+        }
+        resolve(addr.port);
+      });
+    });
+    const record = {
+      sessionId,
+      context,
+      identityEpoch: snapshot.identityEpoch,
+      targetKind,
+      targetName: resolved.targetName,
+      namespace: ns,
+      targetUid: resolved.targetUid,
+      podName: resolved.podName,
+      podUid: resolved.podUid,
+      localPort: boundPort,
+      remotePort: req.remotePort,
+      podRemotePort: resolved.podRemotePort,
+      status: "active",
+      activeConnections: 0,
+      totalConnections: 0,
+      bytesIn: 0,
+      bytesOut: 0,
+      startedAt: Date.now(),
+      seq: 0,
+      snapshot,
+      server,
+      sockets: /* @__PURE__ */ new Set(),
+      wsConnections: /* @__PURE__ */ new Set()
+    };
+    server.on("connection", (socket) => {
+      this.handleTcpConnection(record, socket);
+    });
+    server.on("error", (err) => {
+      record.lastError = redactErrorMessage(err);
+      record.status = "error";
+      this.emitSessionUpdate(record, false);
+    });
+    this.sessions.set(sessionId, record);
+    this.emitSessionUpdate(record, false);
+    this.onSessionsChanged?.();
+    return this.toDto(record);
+  }
+  async stopForward(sessionId) {
+    const session = this.sessions.get(sessionId);
+    if (!session) return false;
+    this.sessions.delete(sessionId);
+    await this.teardownSession(session);
+    this.onSessionsChanged?.();
+    return true;
+  }
+  async stopAll() {
+    const all = [...this.sessions.values()];
+    this.sessions.clear();
+    await Promise.all(all.map((s) => this.teardownSession(s)));
+    if (all.length > 0) {
+      this.onSessionsChanged?.();
+    }
+  }
+  async teardownSession(session) {
+    session.status = "stopped";
+    for (const ws of [...session.wsConnections]) {
+      try {
+        ws.close(1e3, "Port forward stopped");
+      } catch {
+      }
+    }
+    session.wsConnections.clear();
+    for (const sock of [...session.sockets]) {
+      try {
+        sock.destroy();
+      } catch {
+      }
+    }
+    session.sockets.clear();
+    session.activeConnections = 0;
+    await new Promise((resolve) => {
+      try {
+        session.server.close(() => resolve());
+      } catch {
+        resolve();
+      }
+    });
+    this.emitSessionUpdate(session, true);
+  }
+  handleTcpConnection(session, socket) {
+    if (session.status !== "active") {
+      socket.destroy();
+      return;
+    }
+    socket.pause();
+    session.sockets.add(socket);
+    session.activeConnections += 1;
+    session.totalConnections += 1;
+    let closed = false;
+    let wsConn;
+    const cleanupConnection = () => {
+      if (closed) return;
+      closed = true;
+      session.sockets.delete(socket);
+      session.activeConnections = Math.max(0, session.activeConnections - 1);
+      if (wsConn) {
+        session.wsConnections.delete(wsConn);
+        if (wsConn.isOpen) {
+          wsConn.close(1e3, "TCP client closed");
+        }
+        wsConn = void 0;
+      }
+      if (!socket.destroyed) {
+        try {
+          socket.destroy();
+        } catch {
+        }
+      }
+    };
+    socket.on("error", () => {
+      cleanupConnection();
+    });
+    socket.on("close", () => {
+      cleanupConnection();
+    });
+    void this.wsClient.connect(session.snapshot, session.context, {
+      path: `/api/v1/namespaces/${encodeSeg(session.namespace)}/pods/${encodeSeg(session.podName)}/portforward`,
+      query: [["ports", String(session.podRemotePort)]],
+      protocols: ["v4.channel.k8s.io"],
+      detachSignalOnResolve: true
+    }).then((conn) => {
+      if (closed || session.status !== "active" || socket.destroyed) {
+        conn.close(1e3, "Connection cancelled");
+        cleanupConnection();
+        return;
+      }
+      wsConn = conn;
+      session.wsConnections.add(conn);
+      let dataAckRemaining = 2;
+      let errorAckRemaining = 2;
+      const errorChunks = [];
+      conn.onChannel((channel, data) => {
+        if (closed) return;
+        if (channel === K8S_PF_CHANNEL_DATA) {
+          let payload = data;
+          if (dataAckRemaining > 0) {
+            const strip = Math.min(dataAckRemaining, payload.byteLength);
+            dataAckRemaining -= strip;
+            payload = payload.subarray(strip);
+          }
+          if (payload.byteLength > 0 && !socket.destroyed) {
+            session.bytesIn += payload.byteLength;
+            socket.write(payload);
+          }
+          return;
+        }
+        if (channel === K8S_PF_CHANNEL_ERROR) {
+          let payload = data;
+          if (errorAckRemaining > 0) {
+            const strip = Math.min(errorAckRemaining, payload.byteLength);
+            errorAckRemaining -= strip;
+            payload = payload.subarray(strip);
+          }
+          if (payload.byteLength > 0) {
+            errorChunks.push(Buffer.from(payload));
+            const rawMsg = Buffer.concat(errorChunks).toString("utf8").trim();
+            if (rawMsg) {
+              session.lastError = redactText(rawMsg, conn.secretValues);
+              this.emitSessionUpdate(session, false);
+            }
+          }
+        }
+      });
+      conn.onError((err) => {
+        session.lastError = redactErrorMessage(err, conn.secretValues);
+        this.emitSessionUpdate(session, false);
+        cleanupConnection();
+      });
+      conn.onClose(() => {
+        if (!socket.destroyed) {
+          try {
+            socket.end();
+          } catch {
+          }
+        }
+        cleanupConnection();
+      });
+      socket.on("data", (chunk) => {
+        if (closed || !conn.isOpen) return;
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        session.bytesOut += buf.byteLength;
+        for (let offset = 0; offset < buf.byteLength; offset += PF_SEND_CHUNK_BYTES) {
+          const slice = buf.subarray(offset, Math.min(buf.byteLength, offset + PF_SEND_CHUNK_BYTES));
+          conn.sendChannel(K8S_PF_CHANNEL_DATA, slice);
+        }
+      });
+      socket.on("end", () => {
+        if (conn.isOpen) {
+          conn.close(1e3, "TCP client EOF");
+        }
+      });
+      conn.start();
+      socket.resume();
+    }).catch((err) => {
+      session.lastError = redactErrorMessage(err);
+      this.emitSessionUpdate(session, false);
+      cleanupConnection();
+    });
+  }
+  async resolveTargetPod(snapshot, params) {
+    const { context, namespace, targetKind, resource, remotePort, signal } = params;
+    if (targetKind === "Pod") {
+      const podResp = await this.transport.requestJson(snapshot, context, {
+        path: `/api/v1/namespaces/${encodeSeg(namespace)}/pods/${encodeSeg(resource.name)}`,
+        preferPartialMetadata: false,
+        signal
+      });
+      const pod = isRecord2(podResp.data) ? podResp.data : {};
+      const meta = getMetadata(pod);
+      if (resource.uid && meta.uid && meta.uid !== resource.uid) {
+        throw new K8sTransportError(
+          "RESOURCE_CHANGED",
+          `Pod "${namespace}/${resource.name}" was replaced (UID changed). Refresh before retrying.`,
+          409,
+          { expectedUid: resource.uid, liveUid: meta.uid }
+        );
+      }
+      return {
+        targetName: meta.name ?? resource.name,
+        targetUid: meta.uid,
+        podName: meta.name ?? resource.name,
+        podUid: meta.uid ?? resource.uid ?? "",
+        podRemotePort: remotePort
+      };
+    }
+    if (targetKind === "Service") {
+      const svcResp = await this.transport.requestJson(snapshot, context, {
+        path: `/api/v1/namespaces/${encodeSeg(namespace)}/services/${encodeSeg(resource.name)}`,
+        preferPartialMetadata: false,
+        signal
+      });
+      const svc = isRecord2(svcResp.data) ? svcResp.data : {};
+      const meta = getMetadata(svc);
+      if (resource.uid && meta.uid && meta.uid !== resource.uid) {
+        throw new K8sTransportError(
+          "RESOURCE_CHANGED",
+          `Service "${namespace}/${resource.name}" was replaced (UID changed). Refresh before retrying.`,
+          409,
+          { expectedUid: resource.uid, liveUid: meta.uid }
+        );
+      }
+      const spec = isRecord2(svc.spec) ? svc.spec : {};
+      const sel2 = buildServiceLabelSelector(spec.selector);
+      if (!sel2.valid) {
+        throw new K8sTransportError(
+          "INVALID_PARAMS",
+          `Service "${namespace}/${resource.name}" does not have a valid Pod selector (${sel2.reason}).`
+        );
+      }
+      const podsResp2 = await this.transport.requestJson(snapshot, context, {
+        path: `/api/v1/namespaces/${encodeSeg(namespace)}/pods`,
+        query: { labelSelector: sel2.selector },
+        preferPartialMetadata: false,
+        signal
+      });
+      const podItems = sortByName(
+        (podsResp2.data.items ?? []).filter(isRecord2),
+        (p) => getMetadata(p).name ?? ""
+      );
+      if (podItems.length === 0) {
+        throw new K8sTransportError(
+          "NOT_FOUND",
+          `No backend Pods found matching Service "${namespace}/${resource.name}".`,
+          404
+        );
+      }
+      const rankedPods = [...podItems].sort((a, b) => {
+        const da = derivePodStatus(a);
+        const db = derivePodStatus(b);
+        const aRun = da.status === "Running" ? 0 : 1;
+        const bRun = db.status === "Running" ? 0 : 1;
+        if (aRun !== bRun) return aRun - bRun;
+        const aReady = da.readyCount >= da.totalCount && da.totalCount > 0 ? 0 : 1;
+        const bReady = db.readyCount >= db.totalCount && db.totalCount > 0 ? 0 : 1;
+        if (aReady !== bReady) return aReady - bReady;
+        return (getMetadata(a).name ?? "").localeCompare(getMetadata(b).name ?? "");
+      });
+      const chosenPod = rankedPods[0];
+      const podMeta2 = getMetadata(chosenPod);
+      const svcPorts = extractServiceTcpPorts(svc);
+      const matchedSvcPort = svcPorts.find((p) => p.port === remotePort);
+      let podRemotePort = remotePort;
+      if (matchedSvcPort?.targetPort !== void 0) {
+        if (typeof matchedSvcPort.targetPort === "number") {
+          podRemotePort = matchedSvcPort.targetPort;
+        } else {
+          const namedPort = findNamedPortOnPod(chosenPod, matchedSvcPort.targetPort);
+          if (!namedPort) {
+            throw new K8sTransportError(
+              "NOT_FOUND",
+              `Named targetPort "${matchedSvcPort.targetPort}" on Service "${resource.name}" was not found on backend Pod "${podMeta2.name}".`,
+              404
+            );
+          }
+          podRemotePort = namedPort;
+        }
+      }
+      return {
+        targetName: meta.name ?? resource.name,
+        targetUid: meta.uid,
+        podName: podMeta2.name ?? "",
+        podUid: podMeta2.uid ?? "",
+        podRemotePort
+      };
+    }
+    const backendPodName = typeof params.backendPodName === "string" ? params.backendPodName.trim() : "";
+    if (!backendPodName) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        "Port forwarding a Deployment requires an explicit backendPodName selected by the user."
+      );
+    }
+    const depResp = await this.transport.requestJson(snapshot, context, {
+      path: `/apis/apps/v1/namespaces/${encodeSeg(namespace)}/deployments/${encodeSeg(resource.name)}`,
+      preferPartialMetadata: false,
+      signal
+    });
+    const dep = isRecord2(depResp.data) ? depResp.data : {};
+    const depMeta = getMetadata(dep);
+    if (resource.uid && depMeta.uid && depMeta.uid !== resource.uid) {
+      throw new K8sTransportError(
+        "RESOURCE_CHANGED",
+        `Deployment "${namespace}/${resource.name}" was replaced (UID changed). Refresh before retrying.`,
+        409,
+        { expectedUid: resource.uid, liveUid: depMeta.uid }
+      );
+    }
+    const depSpec = isRecord2(dep.spec) ? dep.spec : {};
+    const sel = buildControllerLabelSelector(depSpec.selector);
+    if (!sel.valid) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        `Deployment "${namespace}/${resource.name}" does not have a valid selector (${sel.reason}).`
+      );
+    }
+    const podsResp = await this.transport.requestJson(snapshot, context, {
+      path: `/api/v1/namespaces/${encodeSeg(namespace)}/pods`,
+      query: { labelSelector: sel.selector },
+      preferPartialMetadata: false,
+      signal
+    });
+    const matchedPod = (podsResp.data.items ?? []).filter(isRecord2).find((p) => getMetadata(p).name === backendPodName);
+    if (!matchedPod) {
+      throw new K8sTransportError(
+        "NOT_FOUND",
+        `Selected backend Pod "${backendPodName}" does not belong to Deployment "${namespace}/${resource.name}".`,
+        404
+      );
+    }
+    const podMeta = getMetadata(matchedPod);
+    if (params.backendPodUid && podMeta.uid && podMeta.uid !== params.backendPodUid) {
+      throw new K8sTransportError(
+        "RESOURCE_CHANGED",
+        `Selected backend Pod "${backendPodName}" was replaced (UID changed). Re-select a backend Pod.`,
+        409,
+        { expectedUid: params.backendPodUid, liveUid: podMeta.uid }
+      );
+    }
+    return {
+      targetName: depMeta.name ?? resource.name,
+      targetUid: depMeta.uid,
+      podName: podMeta.name ?? backendPodName,
+      podUid: podMeta.uid ?? params.backendPodUid ?? "",
+      podRemotePort: remotePort
+    };
+  }
+  emitSessionUpdate(session, done) {
+    session.seq += 1;
+    this.emitStream({
+      streamId: session.sessionId,
+      kind: "portforward",
+      seq: session.seq,
+      items: [this.toDto(session)],
+      status: session.status,
+      done,
+      ...session.lastError ? { error: session.lastError } : {},
+      identityEpoch: session.identityEpoch
+    });
+  }
+  toDto(s) {
+    return {
+      sessionId: s.sessionId,
+      context: s.context,
+      targetKind: s.targetKind,
+      targetName: s.targetName,
+      namespace: s.namespace,
+      ...s.targetUid ? { targetUid: s.targetUid } : {},
+      podName: s.podName,
+      podUid: s.podUid,
+      localHost: "127.0.0.1",
+      localPort: s.localPort,
+      remotePort: s.remotePort,
+      podRemotePort: s.podRemotePort,
+      url: `http://127.0.0.1:${s.localPort}`,
+      status: s.status,
+      activeConnections: s.activeConnections,
+      totalConnections: s.totalConnections,
+      bytesIn: s.bytesIn,
+      bytesOut: s.bytesOut,
+      startedAt: s.startedAt,
+      ...s.lastError ? { lastError: s.lastError } : {}
+    };
+  }
+};
+
 // src/worker/main.ts
 var PLUGIN_VERSION = "1.0.0";
 var runtime = null;
@@ -16969,10 +19497,15 @@ async function reloadSnapshot(state) {
     state.writeGate.clearState();
     state.logManager.stopAll();
     state.watchManager.stopAll();
+    state.terminalManager.stopAll();
+    await state.portForwardManager.stopAll();
+    await state.dashboardService.stopAll();
   }
   return next;
 }
 function buildStatusPayload(state) {
+  state.activeTerminals = state.terminalManager.activeCount();
+  state.activePortForwards = state.portForwardManager.activeCount();
   return {
     connected: Boolean(state.snapshot.activeContext),
     activeContext: state.snapshot.activeContext,
@@ -17008,8 +19541,13 @@ async function syncStatusBar(state) {
   } else {
     labelParts.push("Kubernetes");
   }
+  state.activeTerminals = state.terminalManager.activeCount();
+  state.activePortForwards = state.portForwardManager.activeCount();
   if (state.settings.readOnlyMode) {
     labelParts.push("RO");
+  }
+  if (state.activeTerminals > 0) {
+    labelParts.push(`Term:${state.activeTerminals}`);
   }
   if (state.activePortForwards > 0) {
     labelParts.push(`PF:${state.activePortForwards}`);
@@ -17102,7 +19640,7 @@ async function handleOperation(state, input, ctx) {
       epoch
     );
   }
-  const bypassEpochCheck = input.op === "clusters.listContexts" || input.op === "clusters.refresh" || input.op === "clusters.clearCache" || input.op === "clusters.selectContext" || input.op === "kubeconfig.setPaths" || input.op === "logs.stop" || input.op === "watch.delete" || input.op === "watch.list" || isWriteOperation(input.op);
+  const bypassEpochCheck = input.op === "clusters.listContexts" || input.op === "clusters.refresh" || input.op === "clusters.clearCache" || input.op === "clusters.selectContext" || input.op === "kubeconfig.setPaths" || input.op === "logs.stop" || input.op === "watch.delete" || input.op === "watch.list" || input.op === "terminal.list" || input.op === "terminal.close" || input.op === "portforward.list" || input.op === "portforward.stop" || input.op === "dashboard.status" || input.op === "dashboard.stop" || isWriteOperation(input.op);
   if (!bypassEpochCheck && input.identityEpoch && input.identityEpoch !== epoch) {
     return errorResponse(
       "EXPIRED",
@@ -17126,6 +19664,20 @@ async function handleOperation(state, input, ctx) {
     );
     if (phase3Result !== null) {
       return phase3Result;
+    }
+    const phase4Result = await handlePhase4Operation(
+      {
+        terminalManager: state.terminalManager,
+        execService: state.execService,
+        portForwardManager: state.portForwardManager,
+        dashboardService: state.dashboardService,
+        getSnapshot: () => state.snapshot
+      },
+      input,
+      ctx?.signal
+    );
+    if (phase4Result !== null) {
+      return phase4Result;
     }
     switch (input.op) {
       case "health.ping": {
@@ -17532,8 +20084,8 @@ function handleDiagnostics(state) {
     readOnlyMode: state.settings.readOnlyMode,
     activeWatches: state.watchManager.activeCount(),
     activeLogStreams: state.logManager.activeCount(),
-    activeTerminals: state.activeTerminals,
-    activePortForwards: state.activePortForwards,
+    activeTerminals: state.terminalManager.activeCount(),
+    activePortForwards: state.portForwardManager.activeCount(),
     cacheEntries: state.coordinator.size(),
     registeredCleanups: state.cleanups.size
   };
@@ -17673,6 +20225,31 @@ async function activate(orca) {
       });
     }
   });
+  const notifySessionsChanged = () => {
+    if (!stateRef) return;
+    broadcastStatus(stateRef);
+    void syncStatusBar(stateRef);
+  };
+  const wsClient = new K8sWsClient({ transport });
+  const terminalManager = new TerminalSessionManager({
+    transport,
+    wsClient,
+    emitStream: (payload) => orca.panels.post("k8s:stream", payload),
+    isReadOnly: () => stateRef?.settings.readOnlyMode ?? settings.readOnlyMode,
+    onSessionsChanged: notifySessionsChanged
+  });
+  const execService = new ExecService({
+    transport,
+    wsClient,
+    isReadOnly: () => stateRef?.settings.readOnlyMode ?? settings.readOnlyMode
+  });
+  const portForwardManager = new PortForwardManager({
+    transport,
+    wsClient,
+    emitStream: (payload) => orca.panels.post("k8s:stream", payload),
+    onSessionsChanged: notifySessionsChanged
+  });
+  const dashboardService = new DashboardService({ transport });
   const state = {
     orca,
     logger,
@@ -17689,6 +20266,11 @@ async function activate(orca) {
     staging,
     resourceMutations,
     kubeconfigMutations,
+    wsClient,
+    terminalManager,
+    execService,
+    portForwardManager,
+    dashboardService,
     snapshot,
     startedAt: Date.now(),
     settings,
@@ -17701,9 +20283,13 @@ async function activate(orca) {
   };
   stateRef = state;
   runtime = state;
-  state.cleanups.add(() => {
+  state.cleanups.add(async () => {
     state.logManager.stopAll();
     state.watchManager.stopAll();
+    state.terminalManager.stopAll();
+    await state.portForwardManager.stopAll();
+    await state.dashboardService.stopAll();
+    state.wsClient.close();
     state.cliAdapter.close();
     state.inspectService.clearCache();
     state.staging.clear();

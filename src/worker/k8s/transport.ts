@@ -183,6 +183,29 @@ export class K8sTransport {
     this.activeRequests.clear();
   }
 
+  /**
+   * Resolves TLS/mTLS & authentication headers for a context using the shared AuthResolver.
+   * Used by Kubernetes WebSocket subresource clients and the loopback Dashboard proxy.
+   */
+  public async resolveAuth(
+    snapshot: KubeconfigSnapshot,
+    contextName: string,
+    signal?: AbortSignal
+  ): Promise<ResolvedClusterAuth> {
+    try {
+      return await this.authResolver.resolveAuth(snapshot, contextName, signal);
+    } catch (err) {
+      if (err instanceof KubeAuthError) {
+        throw new K8sTransportError(err.code, err.message, undefined, err.details);
+      }
+      throw new K8sTransportError('UNAUTHORIZED', redactErrorMessage(err));
+    }
+  }
+
+  public invalidateAuth(cacheKey?: string): void {
+    this.authResolver.invalidate(cacheKey);
+  }
+
   public async requestJson<T>(
     snapshot: KubeconfigSnapshot,
     contextName: string,

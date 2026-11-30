@@ -1,3 +1,4 @@
+import type { OrcaFrameApi } from 'orca/frame';
 import type { Disposable } from 'orca/host';
 import { t } from '../../shared/i18n.ts';
 import type {
@@ -13,6 +14,7 @@ import type {
   ApplyPatchMode,
   MutationResourceResult,
 } from '../../shared/mutation-types.ts';
+import type { PortForwardSessionDto } from '../../shared/session-types.ts';
 import type { ExplorerNodeDto, NodeInfoSummary } from '../../shared/tree-types.ts';
 import type { PanelBridge } from '../bridge.ts';
 import { openConfirmDialog } from '../ui/dialog.ts';
@@ -41,6 +43,8 @@ import {
   stagePayloadIfLarge,
   type ManifestViewMode,
 } from './manifest-editor.ts';
+import { PortForwardSessionsView } from './session-dialogs.ts';
+import { TerminalView } from './terminal-view.ts';
 
 export type InspectorTabId =
   | 'info'
@@ -49,6 +53,8 @@ export type InspectorTabId =
   | 'describe'
   | 'key'
   | 'logs'
+  | 'terminal'
+  | 'port-forwards'
   | 'events'
   | 'explain'
   | 'cluster-info'
@@ -56,11 +62,15 @@ export type InspectorTabId =
 
 export interface InspectorPaneOptions {
   bridge: PanelBridge;
+  orca?: OrcaFrameApi;
   toasts: ToastManager;
   getLocale: () => string;
   onRefreshBranch: (nodeId: string) => void;
   onCopyNodeName: (node: ExplorerNodeDto) => void;
   onMutationApplied?: (node: ExplorerNodeDto) => void;
+  onOpenExec?: (node: ExplorerNodeDto) => void;
+  onOpenPortForward?: (node: ExplorerNodeDto) => void;
+  onOpenDashboard?: (context: string) => void;
 }
 
 export class InspectorPane {
@@ -72,8 +82,13 @@ export class InspectorPane {
   private readonly onRefreshBranch: (nodeId: string) => void;
   private readonly onCopyNodeName: (node: ExplorerNodeDto) => void;
   private readonly onMutationApplied?: (node: ExplorerNodeDto) => void;
+  private readonly onOpenExec?: (node: ExplorerNodeDto) => void;
+  private readonly onOpenPortForward?: (node: ExplorerNodeDto) => void;
+  private readonly onOpenDashboard?: (context: string) => void;
 
   private readonly logsView: LogsView;
+  private readonly terminalView: TerminalView;
+  private readonly portForwardsView: PortForwardSessionsView;
   private readonly eventsView: EventsView;
   private readonly watchesView: WatchesView;
   private readonly disposables: Disposable[] = [];
@@ -127,6 +142,8 @@ export class InspectorPane {
   private clusterInfoLoading = false;
 
   private watchCount = 0;
+  private terminalCount = 0;
+  private portForwardCount = 0;
 
   constructor(options: InspectorPaneOptions) {
     this.bridge = options.bridge;
@@ -135,6 +152,9 @@ export class InspectorPane {
     this.onRefreshBranch = options.onRefreshBranch;
     this.onCopyNodeName = options.onCopyNodeName;
     this.onMutationApplied = options.onMutationApplied;
+    this.onOpenExec = options.onOpenExec;
+    this.onOpenPortForward = options.onOpenPortForward;
+    this.onOpenDashboard = options.onOpenDashboard;
 
     this.element = h('div', { className: 'k8s-inspector-host' });
 
@@ -142,6 +162,29 @@ export class InspectorPane {
       bridge: this.bridge,
       toasts: this.toasts,
       getLocale: this.getLocale,
+    });
+    this.terminalView = new TerminalView({
+      bridge: this.bridge,
+      toasts: this.toasts,
+      getLocale: this.getLocale,
+      onSessionCountChange: (count) => {
+        this.terminalCount = count;
+        if (this.currentNode || this.activeTab === 'terminal' || count > 0) {
+          this.renderWorkspace();
+        }
+      },
+    });
+    this.portForwardsView = new PortForwardSessionsView({
+      bridge: this.bridge,
+      orca: options.orca,
+      toasts: this.toasts,
+      getLocale: this.getLocale,
+      onCountChange: (count) => {
+        this.portForwardCount = count;
+        if (this.currentNode || this.activeTab === 'port-forwards' || count > 0) {
+          this.renderWorkspace();
+        }
+      },
     });
     this.eventsView = new EventsView({
       bridge: this.bridge,
@@ -164,6 +207,10 @@ export class InspectorPane {
       this.bridge.onEvent('k8s:stream', (payload) => {
         if (payload.kind === 'log') {
           this.logsView.handleStreamEvent(payload);
+        } else if (payload.kind === 'terminal') {
+          this.terminalView.handleStreamEvent(payload);
+        } else if (payload.kind === 'portforward') {
+          this.portForwardsView.handleStreamEvent(payload);
         } else if (payload.kind === 'events') {
           this.eventsView.handleStreamEvent(payload);
         } else if (payload.kind === 'watch') {
@@ -175,6 +222,8 @@ export class InspectorPane {
     this.disposables.push(
       this.bridge.onEpochChange(() => {
         this.logsView.reset();
+        this.terminalView.reset();
+        this.portForwardsView.reset();
         this.eventsView.reset();
         this.watchesView.reset();
       })
@@ -192,9 +241,26 @@ export class InspectorPane {
   public setReadOnlyMode(readOnly: boolean): void {
     if (this.readOnlyMode === readOnly) return;
     this.readOnlyMode = readOnly;
-    if (this.currentNode || this.activeTab === 'yaml') {
+    this.terminalView.setReadOnlyMode(readOnly);
+    if (this.currentNode || this.activeTab === 'yaml' || this.activeTab === 'terminal') {
       this.renderWorkspace();
     }
+  }
+
+  public syncTheme(): void {
+    this.terminalView.syncTheme();
+  }
+
+  public syncTypography(): void {
+    this.terminalView.syncTypography();
+  }
+
+  public getTerminalView(): TerminalView {
+    return this.terminalView;
+  }
+
+  public getPortForwardsView(): PortForwardSessionsView {
+    return this.portForwardsView;
   }
 
   public setDraftDirty(dirty: boolean): void {
@@ -476,6 +542,32 @@ export class InspectorPane {
     await this.logsView.loadForNode(node, true);
   }
 
+  public async openTerminal(node: ExplorerNodeDto, autoStart = true): Promise<void> {
+    this.currentNode = node;
+    this.activeTab = 'terminal';
+    this.renderWorkspace();
+    await this.terminalView.openForPod(node, autoStart);
+  }
+
+  public async openPortForwards(context?: string): Promise<void> {
+    this.activeTab = 'port-forwards';
+    this.renderWorkspace();
+    await this.portForwardsView.refreshList(context);
+  }
+
+  public addPortForwardSession(session: PortForwardSessionDto): void {
+    this.portForwardsView.upsertSession(session);
+    this.activeTab = 'port-forwards';
+    this.renderWorkspace();
+  }
+
+  public async syncActiveSessions(context?: string): Promise<void> {
+    await Promise.all([
+      this.terminalView.syncExistingSessions(context),
+      this.portForwardsView.refreshList(context),
+    ]);
+  }
+
   public async openEvents(node: ExplorerNodeDto, follow = false): Promise<void> {
     this.currentNode = node;
     this.activeTab = 'events';
@@ -582,6 +674,7 @@ export class InspectorPane {
 
   public dispose(): void {
     this.logsView.dispose();
+    this.terminalView.dispose();
     this.eventsView.dispose();
     for (const d of this.disposables.splice(0)) {
       d.dispose();
@@ -651,6 +744,31 @@ export class InspectorPane {
       });
     }
 
+    if (
+      actions.has('terminal') ||
+      this.terminalCount > 0 ||
+      this.terminalView.getSessionIds().length > 0 ||
+      this.activeTab === 'terminal'
+    ) {
+      tabsList.push({
+        id: 'terminal',
+        label: t(locale, 'inspector.tabTerminal'),
+        icon: 'terminal',
+        badge: this.terminalCount > 0 ? String(this.terminalCount) : undefined,
+        render: () => this.terminalView.element,
+      });
+    }
+
+    if (this.portForwardCount > 0 || this.activeTab === 'port-forwards') {
+      tabsList.push({
+        id: 'port-forwards',
+        label: t(locale, 'inspector.tabPortForwards'),
+        icon: 'port-forward',
+        badge: this.portForwardCount > 0 ? String(this.portForwardCount) : undefined,
+        render: () => this.portForwardsView.element,
+      });
+    }
+
     if (actions.has('show-events') || actions.has('follow-events') || this.eventsView.isFollowing() || this.activeTab === 'events') {
       tabsList.push({
         id: 'events',
@@ -705,6 +823,10 @@ export class InspectorPane {
           void this.openConfigKey(node);
         } else if (tabId === 'logs' && !this.logsView.getSessionId()) {
           void this.openLogs(node);
+        } else if (tabId === 'terminal' && this.terminalView.getSessionIds().length === 0) {
+          void this.openTerminal(node, false);
+        } else if (tabId === 'port-forwards') {
+          void this.portForwardsView.refreshList(node.context);
         } else if (tabId === 'events' && this.eventsView.getEvents().length === 0) {
           void this.openEvents(node, false);
         } else if (tabId === 'explain' && !this.explainResult && !this.explainLoading) {
@@ -782,6 +904,56 @@ export class InspectorPane {
             { type: 'button', className: 'k8s-btn k8s-btn-xs', onClick: () => void this.openLogs(dto) },
             createIcon('logs', '', 12),
             t(locale, 'action.logs')
+          )
+        : null,
+      actions.has('terminal')
+        ? h(
+            'button',
+            {
+              type: 'button',
+              className: 'k8s-btn k8s-btn-xs',
+              disabled: this.readOnlyMode,
+              onClick: () => void this.openTerminal(dto),
+            },
+            createIcon('terminal', '', 12),
+            t(locale, 'action.terminal')
+          )
+        : null,
+      actions.has('exec') && this.onOpenExec
+        ? h(
+            'button',
+            {
+              type: 'button',
+              className: 'k8s-btn k8s-btn-xs',
+              disabled: this.readOnlyMode,
+              onClick: () => this.onOpenExec?.(dto),
+            },
+            createIcon('play', '', 12),
+            t(locale, 'action.exec')
+          )
+        : null,
+      actions.has('portForward') && this.onOpenPortForward
+        ? h(
+            'button',
+            {
+              type: 'button',
+              className: 'k8s-btn k8s-btn-xs',
+              onClick: () => this.onOpenPortForward?.(dto),
+            },
+            createIcon('port-forward', '', 12),
+            t(locale, 'action.portForward')
+          )
+        : null,
+      actions.has('dashboard') && this.onOpenDashboard
+        ? h(
+            'button',
+            {
+              type: 'button',
+              className: 'k8s-btn k8s-btn-xs',
+              onClick: () => this.onOpenDashboard?.(dto.context),
+            },
+            createIcon('dashboard', '', 12),
+            t(locale, 'action.dashboard')
           )
         : null,
       actions.has('cluster-info')

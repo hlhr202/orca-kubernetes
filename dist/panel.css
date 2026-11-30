@@ -1,3 +1,501 @@
+/* node_modules/.pnpm/@xterm+xterm@6.0.0/node_modules/@xterm/xterm/css/xterm.css */
+.xterm {
+  cursor: text;
+  position: relative;
+  user-select: none;
+  -ms-user-select: none;
+  -webkit-user-select: none;
+}
+.xterm.focus,
+.xterm:focus {
+  outline: none;
+}
+.xterm .xterm-helpers {
+  position: absolute;
+  top: 0;
+  z-index: 5;
+}
+.xterm .xterm-helper-textarea {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  position: absolute;
+  opacity: 0;
+  left: -9999em;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: -5;
+  white-space: nowrap;
+  overflow: hidden;
+  resize: none;
+}
+.xterm .composition-view {
+  background: #000;
+  color: #FFF;
+  display: none;
+  position: absolute;
+  white-space: nowrap;
+  z-index: 1;
+}
+.xterm .composition-view.active {
+  display: block;
+}
+.xterm .xterm-viewport {
+  background-color: #000;
+  overflow-y: scroll;
+  cursor: default;
+  position: absolute;
+  right: 0;
+  left: 0;
+  top: 0;
+  bottom: 0;
+}
+.xterm .xterm-screen {
+  position: relative;
+}
+.xterm .xterm-screen canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.xterm-char-measure-element {
+  display: inline-block;
+  visibility: hidden;
+  position: absolute;
+  top: 0;
+  left: -9999em;
+  line-height: normal;
+}
+.xterm.enable-mouse-events {
+  cursor: default;
+}
+.xterm.xterm-cursor-pointer,
+.xterm .xterm-cursor-pointer {
+  cursor: pointer;
+}
+.xterm.column-select.focus {
+  cursor: crosshair;
+}
+.xterm .xterm-accessibility:not(.debug),
+.xterm .xterm-message {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 10;
+  color: transparent;
+  pointer-events: none;
+}
+.xterm .xterm-accessibility-tree:not(.debug) *::selection {
+  color: transparent;
+}
+.xterm .xterm-accessibility-tree {
+  font-family: monospace;
+  user-select: text;
+  white-space: pre;
+}
+.xterm .xterm-accessibility-tree > div {
+  transform-origin: left;
+  width: fit-content;
+}
+.xterm .live-region {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.xterm-dim {
+  opacity: 1 !important;
+}
+.xterm-underline-1 {
+  text-decoration: underline;
+}
+.xterm-underline-2 {
+  text-decoration: double underline;
+}
+.xterm-underline-3 {
+  text-decoration: wavy underline;
+}
+.xterm-underline-4 {
+  text-decoration: dotted underline;
+}
+.xterm-underline-5 {
+  text-decoration: dashed underline;
+}
+.xterm-overline {
+  text-decoration: overline;
+}
+.xterm-overline.xterm-underline-1 {
+  text-decoration: overline underline;
+}
+.xterm-overline.xterm-underline-2 {
+  text-decoration: overline double underline;
+}
+.xterm-overline.xterm-underline-3 {
+  text-decoration: overline wavy underline;
+}
+.xterm-overline.xterm-underline-4 {
+  text-decoration: overline dotted underline;
+}
+.xterm-overline.xterm-underline-5 {
+  text-decoration: overline dashed underline;
+}
+.xterm-strikethrough {
+  text-decoration: line-through;
+}
+.xterm-screen .xterm-decoration-container .xterm-decoration {
+  z-index: 6;
+  position: absolute;
+}
+.xterm-screen .xterm-decoration-container .xterm-decoration.xterm-decoration-top-layer {
+  z-index: 7;
+}
+.xterm-decoration-overview-ruler {
+  z-index: 8;
+  position: absolute;
+  top: 0;
+  right: 0;
+  pointer-events: none;
+}
+.xterm-decoration-top {
+  z-index: 2;
+  position: relative;
+}
+.xterm .xterm-scrollable-element > .scrollbar {
+  cursor: default;
+}
+.xterm .xterm-scrollable-element > .scrollbar > .scra {
+  cursor: pointer;
+  font-size: 11px !important;
+}
+.xterm .xterm-scrollable-element > .visible {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0);
+  transition: opacity 100ms linear;
+  z-index: 11;
+}
+.xterm .xterm-scrollable-element > .invisible {
+  opacity: 0;
+  pointer-events: none;
+}
+.xterm .xterm-scrollable-element > .invisible.fade {
+  transition: opacity 800ms linear;
+}
+.xterm .xterm-scrollable-element > .shadow {
+  position: absolute;
+  display: none;
+}
+.xterm .xterm-scrollable-element > .shadow.top {
+  display: block;
+  top: 0;
+  left: 3px;
+  height: 3px;
+  width: 100%;
+  box-shadow: var(--vscode-scrollbar-shadow, #000) 0 6px 6px -6px inset;
+}
+.xterm .xterm-scrollable-element > .shadow.left {
+  display: block;
+  top: 3px;
+  left: 0;
+  height: 100%;
+  width: 3px;
+  box-shadow: var(--vscode-scrollbar-shadow, #000) 6px 0 6px -6px inset;
+}
+.xterm .xterm-scrollable-element > .shadow.top-left-corner {
+  display: block;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 3px;
+}
+.xterm .xterm-scrollable-element > .shadow.top.left {
+  box-shadow: var(--vscode-scrollbar-shadow, #000) 6px 0 6px -6px inset;
+}
+
+/* src/panel/styles/sessions.css */
+.k8s-terminal-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 300px;
+  gap: 8px;
+}
+.k8s-terminal-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  padding-block-end: 4px;
+  border-block-end: 1px solid var(--k8s-hairline);
+}
+.k8s-terminal-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: var(--orca-radius);
+  border: 1px solid var(--k8s-hairline);
+  background: var(--orca-card);
+  color: var(--orca-muted-foreground);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 240px;
+}
+.k8s-terminal-tab:hover {
+  background: var(--k8s-hover-bg);
+  color: var(--orca-foreground);
+}
+.k8s-terminal-tab.is-active {
+  border-color: var(--orca-primary);
+  background: color-mix(in oklch, var(--orca-primary) 12%, var(--orca-card));
+  color: var(--orca-foreground);
+}
+.k8s-terminal-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k8s-terminal-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: var(--k8s-status-muted);
+}
+.k8s-terminal-dot.is-connected {
+  background: var(--k8s-status-ready);
+}
+.k8s-terminal-dot.is-connecting {
+  background: var(--k8s-status-progressing);
+}
+.k8s-terminal-dot.is-error {
+  background: var(--k8s-status-error);
+}
+.k8s-terminal-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px;
+  border: none;
+  border-radius: var(--orca-radius);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.7;
+}
+.k8s-terminal-tab-close:hover {
+  opacity: 1;
+  background: var(--k8s-hover-bg);
+}
+.k8s-terminal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.k8s-terminal-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 240px;
+  border: 1px solid var(--k8s-hairline);
+  border-radius: var(--orca-radius);
+  background: var(--orca-background);
+  overflow: hidden;
+  direction: ltr;
+  unicode-bidi: plaintext;
+  padding: 6px;
+}
+.k8s-terminal-mount {
+  width: 100%;
+  height: 100%;
+  min-height: 226px;
+  direction: ltr;
+}
+.k8s-terminal-mount .xterm {
+  height: 100%;
+  font-family: var(--k8s-code-font);
+  font-size: var(--k8s-code-size);
+}
+.k8s-terminal-mount .xterm-viewport {
+  background-color: transparent !important;
+}
+.k8s-terminal-fallback {
+  margin: 0;
+  padding: 6px;
+  height: 100%;
+  min-height: 220px;
+  overflow: auto;
+  font-family: var(--k8s-code-font);
+  font-size: var(--k8s-code-size);
+  line-height: var(--k8s-code-line-height);
+  color: var(--orca-foreground);
+  white-space: pre-wrap;
+  word-break: break-word;
+  direction: ltr;
+  unicode-bidi: plaintext;
+}
+.k8s-terminal-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--orca-muted-foreground);
+}
+.k8s-exec-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.k8s-exec-argv {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--orca-muted-foreground);
+}
+.k8s-exec-arg-pill {
+  padding: 1px 6px;
+  border-radius: var(--orca-radius);
+  border: 1px solid var(--k8s-hairline);
+  background: var(--orca-muted);
+  color: var(--orca-foreground);
+  font-family: var(--k8s-code-font);
+  font-size: 11px;
+}
+.k8s-exec-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block-start: 4px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--k8s-hairline);
+}
+.k8s-exec-result-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.k8s-exec-stream-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--orca-muted-foreground);
+}
+.k8s-exec-pre {
+  margin: 0;
+  padding: 8px;
+  max-height: 180px;
+  overflow: auto;
+  border-radius: var(--orca-radius);
+  border: 1px solid var(--k8s-hairline);
+  background: var(--orca-background);
+  color: var(--orca-foreground);
+  font-family: var(--k8s-code-font);
+  font-size: var(--k8s-code-size);
+  line-height: var(--k8s-code-line-height);
+  white-space: pre-wrap;
+  word-break: break-word;
+  direction: ltr;
+  unicode-bidi: plaintext;
+}
+.k8s-exec-pre.is-stderr {
+  border-color: color-mix(in oklch, var(--orca-destructive) 45%, var(--orca-border));
+  background: color-mix(in oklch, var(--orca-destructive) 6%, var(--orca-background));
+}
+.k8s-pf-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.k8s-pf-port-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.k8s-pf-sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.k8s-pf-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--orca-radius);
+  border: 1px solid var(--k8s-hairline);
+  background: var(--orca-card);
+}
+.k8s-pf-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.k8s-pf-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 12px;
+  min-width: 0;
+}
+.k8s-pf-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--orca-muted-foreground);
+}
+.k8s-pf-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.k8s-pf-error-banner {
+  padding: 6px 8px;
+  border-radius: var(--orca-radius);
+  border: 1px solid color-mix(in oklch, var(--orca-destructive) 45%, transparent);
+  background: var(--k8s-badge-error-bg);
+  color: var(--orca-destructive);
+  font-size: 12px;
+}
+.k8s-dashboard-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.k8s-dashboard-url {
+  padding: 8px 10px;
+  border-radius: var(--orca-radius);
+  border: 1px solid var(--k8s-hairline);
+  background: var(--orca-background);
+  font-family: var(--k8s-code-font);
+  font-size: 12px;
+  direction: ltr;
+  unicode-bidi: plaintext;
+  overflow-x: auto;
+}
+.k8s-notice-box {
+  padding: 8px 10px;
+  border-radius: var(--orca-radius);
+  border: 1px solid color-mix(in oklch, var(--k8s-status-warning) 45%, transparent);
+  background: var(--k8s-badge-warning-bg);
+  color: var(--orca-foreground);
+  font-size: 12px;
+}
+
 /* src/panel/style.css */
 :root {
   --k8s-code-font: var(--orca-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
@@ -1401,3 +1899,39 @@ code {
   gap: 6px;
   margin-block-end: 8px;
 }
+/*! Bundled license information:
+
+@xterm/xterm/css/xterm.css:
+  (**
+   * Copyright (c) 2014 The xterm.js authors. All rights reserved.
+   * Copyright (c) 2012-2013, Christopher Jeffrey (MIT License)
+   * https://github.com/chjj/term.js
+   * @license MIT
+   *
+   * Permission is hereby granted, free of charge, to any person obtaining a copy
+   * of this software and associated documentation files (the "Software"), to deal
+   * in the Software without restriction, including without limitation the rights
+   * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   * copies of the Software, and to permit persons to whom the Software is
+   * furnished to do so, subject to the following conditions:
+   *
+   * The above copyright notice and this permission notice shall be included in
+   * all copies or substantial portions of the Software.
+   *
+   * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+   * THE SOFTWARE.
+   *
+   * Originally forked from (with the author's permission):
+   *   Fabrice Bellard's javascript vt100 for jslinux:
+   *   http://bellard.org/jslinux/
+   *   Copyright (c) 2011 Fabrice Bellard
+   *   The original design remains. The terminal itself
+   *   has been extended to include xterm CSI codes, among
+   *   other features.
+   *)
+*/

@@ -33,6 +33,11 @@ import {
   openRunCronJobDialog,
   openScaleDialog,
 } from './mutation-dialogs.ts';
+import {
+  openDashboardLauncher,
+  openExecDialog,
+  openPortForwardDialog,
+} from './session-dialogs.ts';
 
 const SPLIT_RATIO_STORAGE_KEY = 'ui.splitRatio';
 
@@ -93,6 +98,7 @@ export class ClustersExplorer {
     this.warningsHost = h('div', { className: 'k8s-warning-host', hidden: true });
     this.inspector = new InspectorPane({
       bridge: this.bridge,
+      orca: this.orca,
       toasts: this.toasts,
       getLocale: this.getLocale,
       onRefreshBranch: (nodeId) => {
@@ -102,6 +108,9 @@ export class ClustersExplorer {
       onMutationApplied: (dto) => {
         this.refreshParentOrBranch(dto);
       },
+      onOpenExec: (dto) => this.openExecModal(dto),
+      onOpenPortForward: (dto) => this.openPortForwardModal(dto),
+      onOpenDashboard: (ctx) => this.openDashboard(ctx),
     });
     this.inspectorHost = h('div', { className: 'k8s-pane-scroll' }, this.inspector.element);
 
@@ -269,6 +278,9 @@ export class ClustersExplorer {
     this.renderWarnings(payload.kubeconfigWarnings, payload.warnings);
     this.rootDtos = this.deriveRootDtos(payload);
     this.syncTreeFromDtos();
+    if (payload.activeContext) {
+      void this.inspector.syncActiveSessions(payload.activeContext);
+    }
 
     if (forceReload) {
       this.toasts.show({ message: t(locale, 'app.refreshed'), tone: 'info', durationMs: 2200 });
@@ -404,7 +416,55 @@ export class ClustersExplorer {
           : t(locale, 'app.readOnlyDisabled'),
         tone: 'info',
       });
+    } else if (commandId === COMMAND_IDS.showPortForwards) {
+      this.openPortForwardSessions();
     }
+  }
+
+  public openExecModal(dto: ExplorerNodeDto): void {
+    this.activeDialog?.close();
+    this.activeDialog = openExecDialog({
+      bridge: this.bridge,
+      toasts: this.toasts,
+      locale: this.getLocale(),
+      readOnlyMode: this.readOnlyMode,
+      node: dto,
+    });
+  }
+
+  public openPortForwardModal(dto: ExplorerNodeDto): void {
+    this.activeDialog?.close();
+    this.activeDialog = openPortForwardDialog({
+      bridge: this.bridge,
+      toasts: this.toasts,
+      locale: this.getLocale(),
+      node: dto,
+      onStarted: (session) => {
+        this.splitView.setActivePane('secondary');
+        this.inspector.addPortForwardSession(session);
+      },
+    });
+  }
+
+  public openPortForwardSessions(): void {
+    this.splitView.setActivePane('secondary');
+    void this.inspector.openPortForwards(this.getActiveContext() || undefined);
+  }
+
+  public openDashboard(contextName?: string): void {
+    const context = contextName || this.getActiveContext();
+    if (!context) {
+      this.toasts.show({ message: t(this.getLocale(), 'app.noContextsTitle'), tone: 'warning' });
+      return;
+    }
+    this.activeDialog?.close();
+    this.activeDialog = openDashboardLauncher({
+      bridge: this.bridge,
+      orca: this.orca,
+      toasts: this.toasts,
+      locale: this.getLocale(),
+      context,
+    });
   }
 
   public setReadOnlyMode(readOnly: boolean): void {
@@ -627,7 +687,7 @@ export class ClustersExplorer {
         namespace: effectiveNs,
         resource: { kind: 'Context', name: ctx.name, namespace: effectiveNs },
         actions: ctx.isCurrent
-          ? ['refresh-branch', 'cluster-info', 'show-events', 'follow-events', 'explain', 'deleteContext', 'copy-name', 'show-info']
+          ? ['refresh-branch', 'cluster-info', 'dashboard', 'show-events', 'follow-events', 'explain', 'deleteContext', 'copy-name', 'show-info']
           : ['useContext', 'deleteContext', 'copy-name', 'show-info'],
         children: ctx.isCurrent
           ? EXPLORER_GROUP_SPECS.map((g) => ({
@@ -959,6 +1019,40 @@ export class ClustersExplorer {
           label: t(locale, 'action.logs'),
           icon: 'logs',
           onSelect: () => openInspector(() => void this.inspector.openLogs(dto)),
+        });
+      } else if (actionId === 'terminal') {
+        if (surface === 'inline' && dto.kind !== 'pod') continue;
+        out.push({
+          id: 'terminal',
+          label: t(locale, 'action.terminal'),
+          icon: 'terminal',
+          disabled: this.readOnlyMode,
+          onSelect: () => openInspector(() => void this.inspector.openTerminal(dto)),
+        });
+      } else if (actionId === 'exec') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'exec',
+          label: t(locale, 'action.exec'),
+          icon: 'play',
+          disabled: this.readOnlyMode,
+          onSelect: () => this.openExecModal(dto),
+        });
+      } else if (actionId === 'portForward') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'portForward',
+          label: t(locale, 'action.portForward'),
+          icon: 'port-forward',
+          onSelect: () => this.openPortForwardModal(dto),
+        });
+      } else if (actionId === 'dashboard') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'dashboard',
+          label: t(locale, 'action.dashboard'),
+          icon: 'dashboard',
+          onSelect: () => this.openDashboard(dto.context),
         });
       } else if (actionId === 'show-events') {
         if (surface === 'inline') continue;

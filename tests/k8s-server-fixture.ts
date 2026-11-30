@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { TLSSocket } from 'node:tls';
 import { gzipSync } from 'node:zlib';
 import { MockMutationStore } from './k8s-server-mutations.ts';
+import { MockK8sWsHandler } from './k8s-ws-fixture.ts';
 
 // ---------------------------------------------------------------------------
 // Minimal Pure-TS X.509 v3 Certificate Generator (ECDSA P-256 + SHA-256)
@@ -322,12 +323,17 @@ export interface MockK8sFaultConfig {
   watchEmitEvent?: boolean;
   watchKeepOpen?: boolean;
   enableStatefulMutations?: boolean;
+  enableDashboardService?: boolean;
+  dashboardNamespace?: 'kubernetes-dashboard' | 'kube-system';
+  wsRedirectPath?: string;
+  wsFail401Count?: number;
 }
 
 export class MockK8sServer {
   public readonly pki: EphemeralPki;
   public readonly requests: RecordedRequest[] = [];
   public readonly mutations = new MockMutationStore();
+  public readonly ws = new MockK8sWsHandler();
   public faults: MockK8sFaultConfig;
   private server: Server | null = null;
   private port = 0;
@@ -348,6 +354,7 @@ export class MockK8sServer {
     this.requests.length = 0;
     this.crdReadCounts.clear();
     this.mutations.reset();
+    this.ws.reset();
   }
 
   public async start(): Promise<string> {
@@ -361,6 +368,18 @@ export class MockK8sServer {
       },
       (req, res) => this.handleRequest(req, res)
     );
+
+    this.server.on('upgrade', (req, socket, head) => {
+      this.ws.faults = {
+        expectedBearerToken: this.faults.expectedBearerToken,
+        expectedBasicAuth: this.faults.expectedBasicAuth,
+        requireMtls: this.faults.requireMtls,
+        wsRedirectPath: this.faults.wsRedirectPath,
+        wsFail401Count: this.faults.wsFail401Count,
+      };
+      this.ws.handleUpgrade(req, socket, head);
+      this.faults.wsFail401Count = this.ws.faults.wsFail401Count;
+    });
 
     await new Promise<void>((resolve, reject) => {
       this.server!.once('error', reject);
@@ -377,6 +396,7 @@ export class MockK8sServer {
   }
 
   public async stop(): Promise<void> {
+    this.ws.closeAll();
     for (const streamRes of this.openStreams) {
       try {
         streamRes.end();
@@ -551,7 +571,17 @@ export class MockK8sServer {
           serviceAccountName: 'web-sa',
           restartPolicy: 'Always',
           initContainers: [{ name: 'init-db', image: 'busybox:1.36' }],
-          containers: [{ name: 'nginx', image: 'nginx:1.27' }],
+          containers: [
+            {
+              name: 'nginx',
+              image: 'nginx:1.27',
+              ports: [
+                { name: 'dns-udp', containerPort: 53, protocol: 'UDP' },
+                { name: 'http', containerPort: 8080, protocol: 'TCP' },
+                { name: 'metrics', containerPort: 9090, protocol: 'TCP' },
+              ],
+            },
+          ],
           ephemeralContainers: [{ name: 'debugger', image: 'alpine:3.20' }],
         },
         status: {
@@ -854,7 +884,23 @@ export class MockK8sServer {
     if (pathname === '/apis/apps/v1/namespaces/default/deployments/web') {
       this.sendJson(res, 200, {
         metadata: { name: 'web', namespace: 'default', uid: 'dep-web', resourceVersion: '401' },
-        spec: { replicas: 2, selector: { matchLabels: { app: 'web' } } },
+        spec: {
+          replicas: 2,
+          selector: { matchLabels: { app: 'web' } },
+          template: {
+            spec: {
+              containers: [
+                {
+                  name: 'nginx',
+                  ports: [
+                    { name: 'http', containerPort: 8080, protocol: 'TCP' },
+                    { name: 'metrics', containerPort: 9090, protocol: 'TCP' },
+                  ],
+                },
+              ],
+            },
+          },
+        },
         status: { readyReplicas: 2, availableReplicas: 2 },
       });
       return;
@@ -932,6 +978,75 @@ export class MockK8sServer {
     }
 
     // 7. Network: Services, Endpoints, Ingress
+    if (pathname === '/api/v1/namespaces/default/services/web-svc') {
+      this.sendJson(res, 200, {
+        apiVersion: 'v1',
+        kind: 'Service',
+        metadata: { name: 'web-svc', namespace: 'default', uid: 'svc-web', resourceVersion: '501' },
+        spec: {
+          type: 'ClusterIP',
+          clusterIP: '10.96.0.10',
+          ports: [
+            { name: 'udp-skip', port: 53, targetPort: 53, protocol: 'UDP' },
+            { name: 'http', port: 80, targetPort: 'http', protocol: 'TCP' },
+            { name: 'alt', port: 8443, targetPort: 9090, protocol: 'TCP' },
+          ],
+          selector: { app: 'web' },
+        },
+      });
+      return;
+    }
+
+    if (
+      pathname === '/api/v1/namespaces/kubernetes-dashboard/services' ||
+      pathname === '/api/v1/namespaces/kube-system/services'
+    ) {
+      const targetNs = this.faults.dashboardNamespace ?? 'kubernetes-dashboard';
+      const ns = pathname.includes('kubernetes-dashboard') ? 'kubernetes-dashboard' : 'kube-system';
+      const items: Array<Record<string, unknown>> = [];
+      if (ns === 'kube-system') {
+        items.push({
+          metadata: { name: 'kube-dns', namespace: 'kube-system', uid: 'svc-dns', labels: { 'k8s-app': 'kube-dns' } },
+          spec: { type: 'ClusterIP', ports: [{ name: 'dns', port: 53, protocol: 'UDP' }] },
+        });
+      }
+      if (this.faults.enableDashboardService && ns === targetNs) {
+        items.push({
+          metadata: {
+            name: 'kubernetes-dashboard',
+            namespace: ns,
+            uid: 'svc-dashboard-1',
+            labels: { 'k8s-app': 'kubernetes-dashboard' },
+          },
+          spec: {
+            type: 'ClusterIP',
+            ports: [{ name: 'https', port: 443, targetPort: 8443, protocol: 'TCP' }],
+          },
+        });
+      }
+      this.sendJson(res, 200, { kind: 'ServiceList', metadata: { resourceVersion: '505' }, items });
+      return;
+    }
+
+    const dashProxyMatch = /^\/api\/v1\/namespaces\/([^/]+)\/services\/(https?):kubernetes-dashboard:(\d+)\/proxy(.*)$/.exec(
+      pathname
+    );
+    if (dashProxyMatch && this.faults.enableDashboardService) {
+      const subPath = dashProxyMatch[4] || '/';
+      if (subPath === '/redirect-external') {
+        res.writeHead(302, { Location: 'https://evil.example/steal-token' });
+        res.end();
+        return;
+      }
+      const html = `<!doctype html><html><body><h1>Kubernetes Dashboard Mock</h1><p>path=${subPath}</p></body></html>`;
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Length': String(Buffer.byteLength(html, 'utf8')),
+      });
+      res.end(html);
+      return;
+    }
+
     if (pathname === '/api/v1/namespaces/default/services') {
       const items = [
         {

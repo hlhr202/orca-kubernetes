@@ -55,7 +55,9 @@ export type IconName =
   | 'upload'
   | 'scale'
   | 'sliders'
-  | 'zap';
+  | 'zap'
+  | 'external-link'
+  | 'dashboard';
 
 interface IconShape {
   viewBox?: string;
@@ -233,6 +235,12 @@ const ICON_SHAPES: Record<IconName, IconShape> = {
   },
   zap: {
     paths: ['M9 2L3.5 9H8L7 14L12.5 7H8L9 2Z'],
+  },
+  'external-link': {
+    paths: ['M9.5 2.5H13.5V6.5', 'M7 9L13.5 2.5', 'M12.5 9V12.5A1 1 0 0 1 11.5 13.5H3.5A1 1 0 0 1 2.5 12.5V4.5A1 1 0 0 1 3.5 3.5H7'],
+  },
+  dashboard: {
+    paths: ['M2.5 3.5H7.2V7.2H2.5Z', 'M8.8 3.5H13.5V9.2H8.8Z', 'M2.5 8.8H7.2V12.5H2.5Z', 'M8.8 10.8H13.5V12.5H8.8Z'],
   },
 };
 

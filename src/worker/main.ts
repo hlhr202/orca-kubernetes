@@ -35,6 +35,7 @@ import { LogSessionManager } from './k8s/log-session.ts';
 import { K8sTransport, K8sTransportError } from './k8s/transport.ts';
 import { ClustersTreeService } from './k8s/tree-service.ts';
 import { WatchStreamManager } from './k8s/watch-manager.ts';
+import { K8sWsClient } from './k8s/ws-client.ts';
 import { AuthResolver, KubeAuthError } from './kubeconfig/auth.ts';
 import { KubeconfigLoader, type KubeconfigSnapshot } from './kubeconfig/loader.ts';
 import { handlePhase3Operation } from './mutations/handlers.ts';
@@ -44,6 +45,11 @@ import { PayloadStagingStore } from './mutations/staging.ts';
 import { WriteGate, isWriteOperation } from './mutations/write-gate.ts';
 import { createWorkerLogger, type WorkerLogger } from './security/logs.ts';
 import { redactErrorMessage } from './security/redact.ts';
+import { DashboardService } from './sessions/dashboard-service.ts';
+import { ExecService } from './sessions/exec-service.ts';
+import { handlePhase4Operation } from './sessions/handlers.ts';
+import { PortForwardManager } from './sessions/portforward-manager.ts';
+import { TerminalSessionManager } from './sessions/terminal-manager.ts';
 
 const PLUGIN_VERSION = '1.0.0';
 
@@ -65,6 +71,11 @@ interface WorkerRuntimeState {
   staging: PayloadStagingStore;
   resourceMutations: ResourceMutationService;
   kubeconfigMutations: KubeconfigMutationService;
+  wsClient: K8sWsClient;
+  terminalManager: TerminalSessionManager;
+  execService: ExecService;
+  portForwardManager: PortForwardManager;
+  dashboardService: DashboardService;
   snapshot: KubeconfigSnapshot;
   startedAt: number;
   settings: PluginSettings;
@@ -120,11 +131,16 @@ async function reloadSnapshot(state: WorkerRuntimeState): Promise<KubeconfigSnap
     state.writeGate.clearState();
     state.logManager.stopAll();
     state.watchManager.stopAll();
+    state.terminalManager.stopAll();
+    await state.portForwardManager.stopAll();
+    await state.dashboardService.stopAll();
   }
   return next;
 }
 
 function buildStatusPayload(state: WorkerRuntimeState): StatusEventPayload {
+  state.activeTerminals = state.terminalManager.activeCount();
+  state.activePortForwards = state.portForwardManager.activeCount();
   return {
     connected: Boolean(state.snapshot.activeContext),
     activeContext: state.snapshot.activeContext,
@@ -163,8 +179,14 @@ async function syncStatusBar(state: WorkerRuntimeState): Promise<void> {
   } else {
     labelParts.push('Kubernetes');
   }
+  state.activeTerminals = state.terminalManager.activeCount();
+  state.activePortForwards = state.portForwardManager.activeCount();
+
   if (state.settings.readOnlyMode) {
     labelParts.push('RO');
+  }
+  if (state.activeTerminals > 0) {
+    labelParts.push(`Term:${state.activeTerminals}`);
   }
   if (state.activePortForwards > 0) {
     labelParts.push(`PF:${state.activePortForwards}`);
@@ -291,6 +313,12 @@ async function handleOperation(
     input.op === 'logs.stop' ||
     input.op === 'watch.delete' ||
     input.op === 'watch.list' ||
+    input.op === 'terminal.list' ||
+    input.op === 'terminal.close' ||
+    input.op === 'portforward.list' ||
+    input.op === 'portforward.stop' ||
+    input.op === 'dashboard.status' ||
+    input.op === 'dashboard.stop' ||
     isWriteOperation(input.op);
 
   if (!bypassEpochCheck && input.identityEpoch && input.identityEpoch !== epoch) {
@@ -318,6 +346,21 @@ async function handleOperation(
     );
     if (phase3Result !== null) {
       return phase3Result;
+    }
+
+    const phase4Result = await handlePhase4Operation(
+      {
+        terminalManager: state.terminalManager,
+        execService: state.execService,
+        portForwardManager: state.portForwardManager,
+        dashboardService: state.dashboardService,
+        getSnapshot: () => state.snapshot,
+      },
+      input,
+      ctx?.signal
+    );
+    if (phase4Result !== null) {
+      return phase4Result;
     }
 
     switch (input.op) {
@@ -871,8 +914,8 @@ function handleDiagnostics(state: WorkerRuntimeState): ApiResponse<DiagnosticsSu
     readOnlyMode: state.settings.readOnlyMode,
     activeWatches: state.watchManager.activeCount(),
     activeLogStreams: state.logManager.activeCount(),
-    activeTerminals: state.activeTerminals,
-    activePortForwards: state.activePortForwards,
+    activeTerminals: state.terminalManager.activeCount(),
+    activePortForwards: state.portForwardManager.activeCount(),
     cacheEntries: state.coordinator.size(),
     registeredCleanups: state.cleanups.size,
   };
@@ -1030,6 +1073,33 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     },
   });
 
+  const notifySessionsChanged = (): void => {
+    if (!stateRef) return;
+    broadcastStatus(stateRef);
+    void syncStatusBar(stateRef);
+  };
+
+  const wsClient = new K8sWsClient({ transport });
+  const terminalManager = new TerminalSessionManager({
+    transport,
+    wsClient,
+    emitStream: (payload) => orca.panels.post('k8s:stream', payload),
+    isReadOnly: () => stateRef?.settings.readOnlyMode ?? settings.readOnlyMode,
+    onSessionsChanged: notifySessionsChanged,
+  });
+  const execService = new ExecService({
+    transport,
+    wsClient,
+    isReadOnly: () => stateRef?.settings.readOnlyMode ?? settings.readOnlyMode,
+  });
+  const portForwardManager = new PortForwardManager({
+    transport,
+    wsClient,
+    emitStream: (payload) => orca.panels.post('k8s:stream', payload),
+    onSessionsChanged: notifySessionsChanged,
+  });
+  const dashboardService = new DashboardService({ transport });
+
   const state: WorkerRuntimeState = {
     orca,
     logger,
@@ -1046,6 +1116,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     staging,
     resourceMutations,
     kubeconfigMutations,
+    wsClient,
+    terminalManager,
+    execService,
+    portForwardManager,
+    dashboardService,
     snapshot,
     startedAt: Date.now(),
     settings,
@@ -1059,9 +1134,13 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   stateRef = state;
   runtime = state;
 
-  state.cleanups.add(() => {
+  state.cleanups.add(async () => {
     state.logManager.stopAll();
     state.watchManager.stopAll();
+    state.terminalManager.stopAll();
+    await state.portForwardManager.stopAll();
+    await state.dashboardService.stopAll();
+    state.wsClient.close();
     state.cliAdapter.close();
     state.inspectService.clearCache();
     state.staging.clear();

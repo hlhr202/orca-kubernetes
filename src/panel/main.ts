@@ -79,18 +79,23 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
     disposables.push(
       orca.on('theme', (event) => {
         applyColorScheme(event.colorScheme);
+        explorerRef?.inspector.syncTheme();
       })
     );
     disposables.push(
       orca.on('editor.typography.changed', (typography) => {
         applyEditorTypography(typography);
+        explorerRef?.inspector.syncTypography();
       })
     );
     if (orca.host.has('editor.readTypography')) {
       void orca.host
         .call('editor.readTypography')
         .then((typography) => {
-          if (typography) applyEditorTypography(typography);
+          if (typography) {
+            applyEditorTypography(typography);
+            explorerRef?.inspector.syncTypography();
+          }
         })
         .catch(() => {
           // keep CSS defaults
@@ -191,6 +196,28 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
           onClick: () => explorer.openKubeconfigManager(),
         },
         createIcon('sliders', '', 14)
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'k8s-icon-btn',
+          title: t(locale, 'toolbar.portForwards'),
+          attrs: { 'aria-label': t(locale, 'toolbar.portForwards') },
+          onClick: () => explorer.openPortForwardSessions(),
+        },
+        createIcon('port-forward', '', 14)
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'k8s-icon-btn',
+          title: t(locale, 'toolbar.dashboard'),
+          attrs: { 'aria-label': t(locale, 'toolbar.dashboard') },
+          onClick: () => explorer.openDashboard(),
+        },
+        createIcon('dashboard', '', 14)
       ),
       h(
         'button',

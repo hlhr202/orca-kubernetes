@@ -294,7 +294,7 @@ export function mapPodsToNodes(
         podIp: podInfo.podIp,
         status: podInfo.status,
       },
-      actions: ['refresh-branch', 'load', 'diff', 'apply', 'get', 'describe', 'logs', 'expose', 'show-events', 'add-watch', 'explain', 'delete', 'deleteNow', 'copy-name', 'show-info'],
+      actions: ['refresh-branch', 'load', 'diff', 'apply', 'get', 'describe', 'logs', 'terminal', 'exec', 'portForward', 'expose', 'show-events', 'add-watch', 'explain', 'delete', 'deleteNow', 'copy-name', 'show-info'],
     });
   }
 
