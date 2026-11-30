@@ -50,6 +50,12 @@ import { ExecService } from './sessions/exec-service.ts';
 import { handlePhase4Operation } from './sessions/handlers.ts';
 import { PortForwardManager } from './sessions/portforward-manager.ts';
 import { TerminalSessionManager } from './sessions/terminal-manager.ts';
+import { HelmChartService } from './helm/chart-service.ts';
+import { HelmCliAdapter } from './helm/cli-adapter.ts';
+import { handlePhase5Operation } from './helm/handlers.ts';
+import { MinikubeService } from './helm/minikube-service.ts';
+import { HelmReleaseService } from './helm/release-service.ts';
+import { HelmRepoService } from './helm/repo-service.ts';
 
 const PLUGIN_VERSION = '1.0.0';
 
@@ -76,6 +82,11 @@ interface WorkerRuntimeState {
   execService: ExecService;
   portForwardManager: PortForwardManager;
   dashboardService: DashboardService;
+  helmCliAdapter: HelmCliAdapter;
+  helmRepoService: HelmRepoService;
+  helmChartService: HelmChartService;
+  helmReleaseService: HelmReleaseService;
+  minikubeService: MinikubeService;
   snapshot: KubeconfigSnapshot;
   startedAt: number;
   settings: PluginSettings;
@@ -361,6 +372,21 @@ async function handleOperation(
     );
     if (phase4Result !== null) {
       return phase4Result;
+    }
+
+    const phase5Result = await handlePhase5Operation(
+      {
+        repoService: state.helmRepoService,
+        chartService: state.helmChartService,
+        releaseService: state.helmReleaseService,
+        minikubeService: state.minikubeService,
+        getSnapshot: () => state.snapshot,
+      },
+      input,
+      ctx?.signal
+    );
+    if (phase5Result !== null) {
+      return phase5Result;
     }
 
     switch (input.op) {
@@ -1103,6 +1129,30 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     onSessionsChanged: notifySessionsChanged,
   });
   const dashboardService = new DashboardService({ transport });
+  const getHelmPath = (): string | undefined =>
+    (stateRef?.settings.helmPath ?? settings.helmPath) || undefined;
+  const helmCliAdapter = new HelmCliAdapter({ authResolver });
+  const helmRepoService = new HelmRepoService({
+    cliAdapter: helmCliAdapter,
+    getHelmPath,
+  });
+  const helmChartService = new HelmChartService({
+    cliAdapter: helmCliAdapter,
+    repoService: helmRepoService,
+    writeGate,
+    getHelmPath,
+  });
+  const helmReleaseService = new HelmReleaseService({
+    transport,
+    cliAdapter: helmCliAdapter,
+    repoService: helmRepoService,
+    writeGate,
+    getHelmPath,
+  });
+  const minikubeService = new MinikubeService({
+    cliAdapter: helmCliAdapter,
+    writeGate,
+  });
 
   const state: WorkerRuntimeState = {
     orca,
@@ -1125,6 +1175,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     execService,
     portForwardManager,
     dashboardService,
+    helmCliAdapter,
+    helmRepoService,
+    helmChartService,
+    helmReleaseService,
+    minikubeService,
     snapshot,
     startedAt: Date.now(),
     settings,
@@ -1146,6 +1201,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     await state.dashboardService.stopAll();
     state.wsClient.close();
     state.cliAdapter.close();
+    state.helmCliAdapter.close();
     state.inspectService.clearCache();
     state.staging.clear();
     state.writeGate.clearState();

@@ -1,8 +1,24 @@
 import { gunzipSync } from 'node:zlib';
+import { stringify as stringifyYaml } from 'yaml';
 import type { NodeStatusTone } from '../../shared/tree-types.ts';
 
 export const MAX_HELM_INFLATED_BYTES = 2 * 1024 * 1024;
 const MAX_HELM_ENCODED_BYTES = 2 * 1024 * 1024;
+
+export interface HelmReleaseDecodedDetail {
+  release: string;
+  namespace: string;
+  revision: number;
+  status: string;
+  updated?: string;
+  description?: string;
+  chart?: string;
+  appVersion?: string;
+  manifest: string;
+  notes: string;
+  valuesYaml: string;
+  secretName: string;
+}
 
 export interface HelmRevisionSummary {
   release: string;
@@ -204,4 +220,119 @@ export function groupHelmReleaseSecrets(
 
   groups.sort((a, b) => a.release.localeCompare(b.release));
   return groups;
+}
+
+/**
+ * On-demand full decoder for `Helm Get` (`helm.release.get`).
+ * Reuses the strict double-base64 + bounded `gunzipSync` cap; NEVER called during tree listing.
+ */
+export function decodeHelmReleaseDetail(
+  secretObj: unknown,
+  maxInflatedBytes: number = MAX_HELM_INFLATED_BYTES
+): HelmReleaseDecodedDetail | null {
+  if (!isRecord(secretObj)) return null;
+  const meta = isRecord(secretObj.metadata) ? secretObj.metadata : undefined;
+  const labels = meta && isRecord(meta.labels) ? meta.labels : undefined;
+  const secretName = typeof meta?.name === 'string' ? meta.name : '';
+  const namespace = typeof meta?.namespace === 'string' ? meta.namespace : 'default';
+
+  const owner = typeof labels?.owner === 'string' ? labels.owner : '';
+  const secretType = typeof secretObj.type === 'string' ? secretObj.type : '';
+  if (owner !== 'helm' && secretType !== 'helm.sh/release.v1') {
+    return null;
+  }
+
+  const data = isRecord(secretObj.data) ? secretObj.data : undefined;
+  const encodedRelease = typeof data?.release === 'string' ? data.release.trim() : '';
+  if (!encodedRelease || Buffer.byteLength(encodedRelease, 'utf8') > MAX_HELM_ENCODED_BYTES) {
+    return null;
+  }
+
+  let payloadBuf: Buffer = Buffer.from(encodedRelease, 'base64');
+  if (!isGzipMagic(payloadBuf)) {
+    const innerText = payloadBuf.toString('utf8').trim();
+    if (innerText.length > 0 && innerText.length <= MAX_HELM_ENCODED_BYTES) {
+      const decodedSecond = Buffer.from(innerText, 'base64');
+      if (isGzipMagic(decodedSecond) || decodedSecond.toString('utf8').trimStart().startsWith('{')) {
+        payloadBuf = decodedSecond;
+      }
+    }
+  }
+
+  let jsonText: string;
+  if (isGzipMagic(payloadBuf)) {
+    try {
+      const inflated = gunzipSync(payloadBuf, { maxOutputLength: maxInflatedBytes });
+      jsonText = inflated.toString('utf8');
+    } catch {
+      return null;
+    }
+  } else {
+    if (payloadBuf.byteLength > maxInflatedBytes) {
+      return null;
+    }
+    jsonText = payloadBuf.toString('utf8');
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return null;
+  }
+
+  if (!isRecord(parsed)) return null;
+
+  const releaseName =
+    (typeof parsed.name === 'string' && parsed.name.trim()) ||
+    (typeof labels?.name === 'string' && labels.name.trim()) ||
+    '';
+  if (!releaseName) return null;
+
+  const rawRevision =
+    typeof parsed.version === 'number'
+      ? parsed.version
+      : typeof labels?.version === 'string'
+        ? Number(labels.version)
+        : NaN;
+  if (!Number.isInteger(rawRevision) || rawRevision < 1) {
+    return null;
+  }
+
+  const info = isRecord(parsed.info) ? parsed.info : undefined;
+  const chartObj = isRecord(parsed.chart) ? parsed.chart : undefined;
+  const chartMeta = chartObj && isRecord(chartObj.metadata) ? chartObj.metadata : undefined;
+
+  const status =
+    (typeof info?.status === 'string' && info.status.trim()) ||
+    (typeof labels?.status === 'string' && labels.status.trim()) ||
+    'unknown';
+
+  const chartName = typeof chartMeta?.name === 'string' ? chartMeta.name : undefined;
+  const chartVersion = typeof chartMeta?.version === 'string' ? chartMeta.version : undefined;
+  const chart = chartName && chartVersion ? `${chartName}-${chartVersion}` : chartName;
+
+  const manifest = typeof parsed.manifest === 'string' ? parsed.manifest : '';
+  const notes = typeof info?.notes === 'string' ? info.notes : '';
+
+  const userConfig = isRecord(parsed.config) ? parsed.config : {};
+  const chartValues = chartObj && isRecord(chartObj.values) ? chartObj.values : {};
+  const valuesSource = Object.keys(userConfig).length > 0 ? userConfig : chartValues;
+  const valuesYaml =
+    Object.keys(valuesSource).length > 0 ? stringifyYaml(valuesSource, { lineWidth: 0 }) : '{}\n';
+
+  return {
+    release: releaseName,
+    namespace: (typeof parsed.namespace === 'string' && parsed.namespace.trim()) || namespace,
+    revision: rawRevision,
+    status,
+    updated: typeof info?.last_deployed === 'string' ? info.last_deployed : undefined,
+    description: typeof info?.description === 'string' ? info.description.slice(0, 240) : undefined,
+    chart,
+    appVersion: typeof chartMeta?.appVersion === 'string' ? chartMeta.appVersion : undefined,
+    manifest,
+    notes,
+    valuesYaml,
+    secretName,
+  };
 }

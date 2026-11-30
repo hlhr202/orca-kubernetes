@@ -15,6 +15,7 @@ import type {
   MutationResourceResult,
 } from '../../shared/mutation-types.ts';
 import type { PortForwardSessionDto } from '../../shared/session-types.ts';
+import type { HelmReleaseDetailDto, MinikubeStatusDto } from '../../shared/helm-types.ts';
 import type { ExplorerNodeDto, NodeInfoSummary } from '../../shared/tree-types.ts';
 import type { PanelBridge } from '../bridge.ts';
 import { openConfirmDialog } from '../ui/dialog.ts';
@@ -45,6 +46,11 @@ import {
 } from './manifest-editor.ts';
 import { PortForwardSessionsView } from './session-dialogs.ts';
 import { TerminalView } from './terminal-view.ts';
+import {
+  renderHelmInspectorView,
+  type HelmInspectorPayload,
+  type HelmInspectorRenderState,
+} from './helm-dialogs.ts';
 
 export type InspectorTabId =
   | 'info'
@@ -58,7 +64,8 @@ export type InspectorTabId =
   | 'events'
   | 'explain'
   | 'cluster-info'
-  | 'watches';
+  | 'watches'
+  | 'helm';
 
 export interface InspectorPaneOptions {
   bridge: PanelBridge;
@@ -144,6 +151,16 @@ export class InspectorPane {
   private watchCount = 0;
   private terminalCount = 0;
   private portForwardCount = 0;
+
+  // Phase 5 Helm / Minikube viewer state
+  private helmState: HelmInspectorRenderState = {
+    loading: false,
+    error: null,
+    payload: null,
+    releaseSubTab: 'manifest',
+    valuesRevealed: false,
+    selectedDocIndex: -1,
+  };
 
   constructor(options: InspectorPaneOptions) {
     this.bridge = options.bridge;
@@ -253,6 +270,86 @@ export class InspectorPane {
 
   public syncTypography(): void {
     this.terminalView.syncTypography();
+  }
+
+  public showHelmLoading(loading: boolean, error: string | null = null): void {
+    this.activeTab = 'helm';
+    this.helmState = {
+      ...this.helmState,
+      loading,
+      error,
+    };
+    this.renderWorkspace();
+  }
+
+  public showHelmPayload(payload: HelmInspectorPayload): void {
+    this.activeTab = 'helm';
+    this.helmState = {
+      loading: false,
+      error: null,
+      payload,
+      releaseSubTab: 'manifest',
+      valuesRevealed: false,
+      selectedDocIndex: -1,
+    };
+    this.renderWorkspace();
+  }
+
+  public async openHelmReleaseGet(node: ExplorerNodeDto): Promise<void> {
+    const releaseName = node.resource?.release ?? node.resource?.name ?? '';
+    const revision = node.resource?.revision ?? 1;
+    const namespace = node.namespace ?? node.resource?.namespace ?? 'default';
+    if (!releaseName) return;
+
+    this.activeTab = 'helm';
+    this.helmState = {
+      loading: true,
+      error: null,
+      payload: null,
+      releaseSubTab: 'manifest',
+      valuesRevealed: false,
+      selectedDocIndex: -1,
+    };
+    this.renderWorkspace();
+
+    const res = await this.bridge.op<HelmReleaseDetailDto>(
+      {
+        op: 'helm.release.get',
+        context: node.context,
+        namespace,
+        params: {
+          context: node.context,
+          namespace,
+          releaseName,
+          revision,
+        },
+      },
+      { scope: 'helm.release.get' }
+    );
+    if (res.stale) return;
+    if (!res.response.ok) {
+      this.showHelmLoading(false, res.response.error.message);
+      return;
+    }
+    this.showHelmPayload({ kind: 'release-get', data: res.response.data });
+  }
+
+  public async openMinikubeStatus(context: string): Promise<void> {
+    this.showHelmLoading(true, null);
+    const res = await this.bridge.op<MinikubeStatusDto>(
+      {
+        op: 'minikube.status',
+        context,
+        params: { context },
+      },
+      { scope: 'minikube.status' }
+    );
+    if (res.stale) return;
+    if (!res.response.ok) {
+      this.showHelmLoading(false, res.response.error.message);
+      return;
+    }
+    this.showHelmPayload({ kind: 'minikube-status', data: res.response.data });
   }
 
   public getTerminalView(): TerminalView {
@@ -806,6 +903,21 @@ export class InspectorPane {
       });
     }
 
+    if (
+      actions.has('helmGet') ||
+      this.helmState.payload !== null ||
+      this.helmState.loading ||
+      this.helmState.error !== null ||
+      this.activeTab === 'helm'
+    ) {
+      tabsList.push({
+        id: 'helm',
+        label: t(locale, 'helm.tabTitle'),
+        icon: 'helm',
+        render: () => this.renderHelmTab(),
+      });
+    }
+
     if (tabsList.length === 0) {
       return;
     }
@@ -836,6 +948,8 @@ export class InspectorPane {
           void this.openClusterInfo(node.context);
         } else if (tabId === 'watches') {
           void this.watchesView.refreshList(node.context);
+        } else if (tabId === 'helm' && actions.has('helmGet') && !this.helmState.payload && !this.helmState.loading) {
+          void this.openHelmReleaseGet(node);
         }
       }
     });
@@ -962,6 +1076,22 @@ export class InspectorPane {
             { type: 'button', className: 'k8s-btn k8s-btn-xs', onClick: () => void this.openClusterInfo(dto.context) },
             createIcon('cluster', '', 12),
             t(locale, 'action.clusterInfo')
+          )
+        : null,
+      actions.has('helmGet')
+        ? h(
+            'button',
+            { type: 'button', className: 'k8s-btn k8s-btn-xs k8s-btn-primary', onClick: () => void this.openHelmReleaseGet(dto) },
+            createIcon('helm', '', 12),
+            t(locale, 'action.helmGet')
+          )
+        : null,
+      actions.has('minikubeStatus')
+        ? h(
+            'button',
+            { type: 'button', className: 'k8s-btn k8s-btn-xs', onClick: () => void this.openMinikubeStatus(dto.context) },
+            createIcon('info', '', 12),
+            t(locale, 'action.minikubeStatus')
           )
         : null
     );
@@ -1220,6 +1350,27 @@ export class InspectorPane {
       info: this.clusterInfo,
       onRefresh: () => {
         if (ctx) void this.openClusterInfo(ctx);
+      },
+    });
+  }
+
+  private renderHelmTab(): HTMLDivElement {
+    return renderHelmInspectorView({
+      locale: this.getLocale(),
+      bridge: this.bridge,
+      toasts: this.toasts,
+      state: this.helmState,
+      onSelectReleaseSubTab: (tab) => {
+        this.helmState = { ...this.helmState, releaseSubTab: tab };
+        this.renderWorkspace();
+      },
+      onToggleValuesReveal: () => {
+        this.helmState = { ...this.helmState, valuesRevealed: !this.helmState.valuesRevealed };
+        this.renderWorkspace();
+      },
+      onSelectPreviewDoc: (index) => {
+        this.helmState = { ...this.helmState, selectedDocIndex: index };
+        this.renderWorkspace();
       },
     });
   }

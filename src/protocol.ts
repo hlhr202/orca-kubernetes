@@ -274,6 +274,36 @@ export const PHASE4_OPS = Object.freeze([
 
 export type Phase4OpName = (typeof PHASE4_OPS)[number];
 
+export const PHASE5_OPS = Object.freeze([
+  'helm.repos.list',
+  'helm.repos.getChildren',
+  'helm.repos.refresh',
+  'helm.version',
+  'helm.inspectChart',
+  'helm.fetchValues',
+  'helm.dependencies',
+  'helm.template',
+  'helm.templatePreview',
+  'helm.lint',
+  'helm.dryRun',
+  'helm.fetch',
+  'helm.depUp',
+  'helm.create',
+  'helm.package',
+  'helm.insertDependency',
+  'helm.convertToTemplate',
+  'helm.parameterise',
+  'helm.release.get',
+  'helm.release.install',
+  'helm.release.rollback',
+  'helm.release.uninstall',
+  'minikube.status',
+  'minikube.start',
+  'minikube.stop',
+] as const);
+
+export type Phase5OpName = (typeof PHASE5_OPS)[number];
+
 export const MAX_UPLOAD_CHUNK_BYTES = 60 * 1024;
 
 export function okResponse<T>(data: T, identityEpoch?: string): ApiResponse<T> {

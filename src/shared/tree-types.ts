@@ -26,7 +26,10 @@ export type ExplorerNodeKind =
   | 'crd-instance'
   | 'load-more'
   | 'helm-release'
-  | 'helm-revision';
+  | 'helm-revision'
+  | 'helm-repo'
+  | 'helm-chart'
+  | 'helm-chart-version';
 
 export type NodeStatusTone = 'neutral' | 'ready' | 'progressing' | 'warning' | 'error' | 'muted';
 
@@ -46,6 +49,7 @@ export type ExplorerIconName =
   | 'secret'
   | 'crd'
   | 'helm'
+  | 'helm-repo'
   | 'status-ready'
   | 'status-progressing'
   | 'status-warning'
@@ -86,7 +90,21 @@ export type ExplorerActionId =
   | 'terminal'
   | 'exec'
   | 'portForward'
-  | 'dashboard';
+  | 'dashboard'
+  | 'helmGet'
+  | 'helmRollback'
+  | 'helmUninstall'
+  | 'helmInstall'
+  | 'helmInspectChart'
+  | 'helmFetchValues'
+  | 'helmFetch'
+  | 'helmTemplate'
+  | 'helmTemplatePreview'
+  | 'helmDryRun'
+  | 'helmInsertReq'
+  | 'minikubeStart'
+  | 'minikubeStop'
+  | 'minikubeStatus';
 
 export type ExplorerGroupKey =
   | 'namespaces'
@@ -167,6 +185,13 @@ export interface ResourceRef {
   status?: string;
   creationTimestamp?: string;
   crdName?: string;
+  repoName?: string;
+  chartName?: string;
+  chartVersion?: string;
+  chartRef?: string;
+  repositoryUrl?: string;
+  description?: string;
+  indexExists?: boolean;
 }
 
 export interface CrdCursor {

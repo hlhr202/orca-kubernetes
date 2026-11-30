@@ -108,17 +108,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path6) {
-      const ctrl = callVisitor(key, node, visitor, path6);
+    function visit_(key, node, visitor, path9) {
+      const ctrl = callVisitor(key, node, visitor, path9);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path6, ctrl);
-        return visit_(key, ctrl, visitor, path6);
+        replaceNode(key, path9, ctrl);
+        return visit_(key, ctrl, visitor, path9);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path6 = Object.freeze(path6.concat(node));
+          path9 = Object.freeze(path9.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path6);
+            const ci = visit_(i, node.items[i], visitor, path9);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -129,13 +129,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path6 = Object.freeze(path6.concat(node));
-          const ck = visit_("key", node.key, visitor, path6);
+          path9 = Object.freeze(path9.concat(node));
+          const ck = visit_("key", node.key, visitor, path9);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path6);
+          const cv = visit_("value", node.value, visitor, path9);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -156,17 +156,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path6) {
-      const ctrl = await callVisitor(key, node, visitor, path6);
+    async function visitAsync_(key, node, visitor, path9) {
+      const ctrl = await callVisitor(key, node, visitor, path9);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path6, ctrl);
-        return visitAsync_(key, ctrl, visitor, path6);
+        replaceNode(key, path9, ctrl);
+        return visitAsync_(key, ctrl, visitor, path9);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path6 = Object.freeze(path6.concat(node));
+          path9 = Object.freeze(path9.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path6);
+            const ci = await visitAsync_(i, node.items[i], visitor, path9);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -177,13 +177,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path6 = Object.freeze(path6.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path6);
+          path9 = Object.freeze(path9.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path9);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path6);
+          const cv = await visitAsync_("value", node.value, visitor, path9);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -210,23 +210,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path6) {
+    function callVisitor(key, node, visitor, path9) {
       if (typeof visitor === "function")
-        return visitor(key, node, path6);
+        return visitor(key, node, path9);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path6);
+        return visitor.Map?.(key, node, path9);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path6);
+        return visitor.Seq?.(key, node, path9);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path6);
+        return visitor.Pair?.(key, node, path9);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path6);
+        return visitor.Scalar?.(key, node, path9);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path6);
+        return visitor.Alias?.(key, node, path9);
       return void 0;
     }
-    function replaceNode(key, path6, node) {
-      const parent = path6[path6.length - 1];
+    function replaceNode(key, path9, node) {
+      const parent = path9[path9.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -838,10 +838,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path6, value) {
+    function collectionFromPath(schema, path9, value) {
       let v = value;
-      for (let i = path6.length - 1; i >= 0; --i) {
-        const k = path6[i];
+      for (let i = path9.length - 1; i >= 0; --i) {
+        const k = path9[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -860,7 +860,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path6) => path6 == null || typeof path6 === "object" && !!path6[Symbol.iterator]().next().done;
+    var isEmptyPath = (path9) => path9 == null || typeof path9 === "object" && !!path9[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -890,11 +890,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path6, value) {
-        if (isEmptyPath(path6))
+      addIn(path9, value) {
+        if (isEmptyPath(path9))
           this.add(value);
         else {
-          const [key, ...rest] = path6;
+          const [key, ...rest] = path9;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -908,8 +908,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path6) {
-        const [key, ...rest] = path6;
+      deleteIn(path9) {
+        const [key, ...rest] = path9;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -923,8 +923,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path6, keepScalar) {
-        const [key, ...rest] = path6;
+      getIn(path9, keepScalar) {
+        const [key, ...rest] = path9;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -942,8 +942,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path6) {
-        const [key, ...rest] = path6;
+      hasIn(path9) {
+        const [key, ...rest] = path9;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -953,8 +953,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path6, value) {
-        const [key, ...rest] = path6;
+      setIn(path9, value) {
+        const [key, ...rest] = path9;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3469,9 +3469,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path6, value) {
+      addIn(path9, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path6, value);
+          this.contents.addIn(path9, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3546,14 +3546,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path6) {
-        if (Collection.isEmptyPath(path6)) {
+      deleteIn(path9) {
+        if (Collection.isEmptyPath(path9)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path6) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path9) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3568,10 +3568,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path6, keepScalar) {
-        if (Collection.isEmptyPath(path6))
+      getIn(path9, keepScalar) {
+        if (Collection.isEmptyPath(path9))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path6, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path9, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3582,10 +3582,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path6) {
-        if (Collection.isEmptyPath(path6))
+      hasIn(path9) {
+        if (Collection.isEmptyPath(path9))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path6) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path9) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3602,13 +3602,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path6, value) {
-        if (Collection.isEmptyPath(path6)) {
+      setIn(path9, value) {
+        if (Collection.isEmptyPath(path9)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path6), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path9), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path6, value);
+          this.contents.setIn(path9, value);
         }
       }
       /**
@@ -5569,9 +5569,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path6) => {
+    visit.itemAtPath = (cst, path9) => {
       let item = cst;
-      for (const [field, index] of path6) {
+      for (const [field, index] of path9) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5580,23 +5580,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path6) => {
-      const parent = visit.itemAtPath(cst, path6.slice(0, -1));
-      const field = path6[path6.length - 1][0];
+    visit.parentCollection = (cst, path9) => {
+      const parent = visit.itemAtPath(cst, path9.slice(0, -1));
+      const field = path9[path9.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path6, item, visitor) {
-      let ctrl = visitor(item, path6);
+    function _visit(path9, item, visitor) {
+      let ctrl = visitor(item, path9);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path6.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path9.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5607,10 +5607,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path6);
+            ctrl = ctrl(item, path9);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path6) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path9) : ctrl;
     }
     exports.visit = visit;
   }
@@ -7228,7 +7228,7 @@ var require_public_api = __commonJS({
       const lineCounter$1 = options.lineCounter || prettyErrors && new lineCounter.LineCounter() || null;
       return { lineCounter: lineCounter$1, prettyErrors };
     }
-    function parseAllDocuments2(source, options = {}) {
+    function parseAllDocuments3(source, options = {}) {
       const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options);
       const parser$1 = new parser.Parser(lineCounter2?.addNewLine);
       const composer$1 = new composer.Composer(options);
@@ -7303,7 +7303,7 @@ var require_public_api = __commonJS({
       return new Document.Document(value, _replacer, options).toString(options);
     }
     exports.parse = parse;
-    exports.parseAllDocuments = parseAllDocuments2;
+    exports.parseAllDocuments = parseAllDocuments3;
     exports.parseDocument = parseDocument;
     exports.stringify = stringify;
   }
@@ -7466,6 +7466,33 @@ var PHASE4_OPS = Object.freeze([
   "dashboard.start",
   "dashboard.status",
   "dashboard.stop"
+]);
+var PHASE5_OPS = Object.freeze([
+  "helm.repos.list",
+  "helm.repos.getChildren",
+  "helm.repos.refresh",
+  "helm.version",
+  "helm.inspectChart",
+  "helm.fetchValues",
+  "helm.dependencies",
+  "helm.template",
+  "helm.templatePreview",
+  "helm.lint",
+  "helm.dryRun",
+  "helm.fetch",
+  "helm.depUp",
+  "helm.create",
+  "helm.package",
+  "helm.insertDependency",
+  "helm.convertToTemplate",
+  "helm.parameterise",
+  "helm.release.get",
+  "helm.release.install",
+  "helm.release.rollback",
+  "helm.release.uninstall",
+  "minikube.status",
+  "minikube.start",
+  "minikube.stop"
 ]);
 var MAX_UPLOAD_CHUNK_BYTES = 60 * 1024;
 function okResponse(data, identityEpoch) {
@@ -10449,9 +10476,9 @@ var InspectService = class {
     };
   }
   async fetchRelatedEvents(snapshot, contextName, namespace, objectName, objectUid, signal) {
-    const path6 = namespace ? `/api/v1/namespaces/${encodeSeg(namespace)}/events` : "/api/v1/events";
+    const path9 = namespace ? `/api/v1/namespaces/${encodeSeg(namespace)}/events` : "/api/v1/events";
     const resp = await this.transport.requestJson(snapshot, contextName, {
-      path: path6,
+      path: path9,
       query: { fieldSelector: `involvedObject.name=${objectName}` },
       preferPartialMetadata: false,
       signal
@@ -11651,6 +11678,353 @@ var EXPLORER_GROUP_SPECS = Object.freeze([
   { key: "helm-releases", label: "Helm Releases", icon: "helm" }
 ]);
 
+// src/worker/kubeconfig/loader.ts
+var import_yaml2 = __toESM(require_dist(), 1);
+import { createHmac, randomBytes } from "node:crypto";
+import { readFile as readFile2, stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import path3 from "node:path";
+function isRecord4(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function asNonEmptyString(value) {
+  if (typeof value !== "string") return void 0;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : void 0;
+}
+function expandHomePath(rawPath, homeDir) {
+  if (rawPath === "~") {
+    return homeDir;
+  }
+  if (rawPath.startsWith("~/") || rawPath.startsWith("~\\")) {
+    return path3.join(homeDir, rawPath.slice(2));
+  }
+  return rawPath;
+}
+function splitKubeconfigPaths(raw, homeDir = homedir(), delimiter = path3.delimiter) {
+  if (!raw || typeof raw !== "string") {
+    return [];
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const part of raw.split(delimiter)) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const expanded = path3.resolve(expandHomePath(trimmed, homeDir));
+    if (!seen.has(expanded)) {
+      seen.add(expanded);
+      out.push(expanded);
+    }
+  }
+  return out;
+}
+function isMinikubeContext(contextName, clusterName, server) {
+  const ctxLower = contextName.toLowerCase();
+  const clusterLower = (clusterName ?? "").toLowerCase();
+  if (ctxLower === "minikube" || ctxLower.startsWith("minikube-") || clusterLower === "minikube" || clusterLower.startsWith("minikube-")) {
+    return true;
+  }
+  if (server && /192\.168\.49\.\d+/.test(server)) {
+    return true;
+  }
+  return false;
+}
+function parseExecConfig(raw) {
+  if (!isRecord4(raw)) return void 0;
+  const command = asNonEmptyString(raw.command);
+  if (!command) return void 0;
+  const args = Array.isArray(raw.args) ? raw.args.filter((item) => typeof item === "string") : void 0;
+  let env;
+  if (Array.isArray(raw.env)) {
+    env = [];
+    for (const entry of raw.env) {
+      if (isRecord4(entry) && typeof entry.name === "string" && typeof entry.value === "string") {
+        env.push({ name: entry.name, value: entry.value });
+      }
+    }
+  }
+  return {
+    apiVersion: asNonEmptyString(raw.apiVersion),
+    command,
+    args,
+    env,
+    interactiveMode: asNonEmptyString(raw.interactiveMode),
+    provideClusterInfo: raw.provideClusterInfo === true
+  };
+}
+var KubeconfigLoader = class {
+  hmacKey;
+  constructor(hmacKey) {
+    this.hmacKey = hmacKey ?? randomBytes(32);
+  }
+  computeSourceIdentity(sources) {
+    const hmac = createHmac("sha256", this.hmacKey);
+    for (const src of sources) {
+      hmac.update(`${src.path}|${src.exists ? "1" : "0"}|${src.mtimeMs}|${src.size}
+`);
+    }
+    return hmac.digest("hex").slice(0, 24);
+  }
+  computeIdentityEpoch(discoveryMode, sourceIdentity, activeContext, activeNamespace) {
+    const hmac = createHmac("sha256", this.hmacKey);
+    hmac.update(`mode=${discoveryMode}
+`);
+    hmac.update(`src=${sourceIdentity}
+`);
+    hmac.update(`ctx=${activeContext ?? ""}
+`);
+    hmac.update(`ns=${activeNamespace ?? ""}
+`);
+    return `k8s-${hmac.digest("hex").slice(0, 24)}`;
+  }
+  /**
+   * Re-stats the kubeconfig candidate paths from a snapshot and verifies whether
+   * any source file appeared, disappeared, or changed mtime/size.
+   */
+  async verifySourceIdentity(snapshot) {
+    const freshMeta = [];
+    for (const candidate of snapshot.candidatePaths) {
+      try {
+        const info = await stat(candidate);
+        freshMeta.push({
+          path: candidate,
+          exists: info.isFile(),
+          mtimeMs: Math.trunc(info.mtimeMs),
+          size: info.size
+        });
+      } catch {
+        freshMeta.push({
+          path: candidate,
+          exists: false,
+          mtimeMs: 0,
+          size: 0
+        });
+      }
+    }
+    return this.computeSourceIdentity(freshMeta) === snapshot.sourceIdentity;
+  }
+  /**
+   * Discovers and merges kubeconfig files strictly lazily:
+   * NEVER reads client keys, certs, tokenFiles, or runs ExecCredential plugins.
+   */
+  async discover(options = {}) {
+    const env = options.env ?? process.env;
+    const homeDir = options.homeDir ?? homedir();
+    const delimiter = options.delimiter ?? path3.delimiter;
+    let discoveryMode;
+    let candidatePaths;
+    const settingsPathRaw = options.settingsKubeconfigPath?.trim() ?? "";
+    const envKubeconfigRaw = env.KUBECONFIG?.trim() ?? "";
+    if (settingsPathRaw.length > 0) {
+      discoveryMode = "settings";
+      candidatePaths = splitKubeconfigPaths(settingsPathRaw, homeDir, delimiter);
+    } else if (envKubeconfigRaw.length > 0) {
+      discoveryMode = "env";
+      candidatePaths = splitKubeconfigPaths(envKubeconfigRaw, homeDir, delimiter);
+    } else {
+      discoveryMode = "default";
+      candidatePaths = [path3.resolve(path3.join(homeDir, ".kube", "config"))];
+    }
+    const sources = [];
+    const existingSources = [];
+    const warnings = [];
+    const contexts = /* @__PURE__ */ new Map();
+    const clusters = /* @__PURE__ */ new Map();
+    const users = /* @__PURE__ */ new Map();
+    let currentContext;
+    for (const filePath of candidatePaths) {
+      let info;
+      try {
+        info = await stat(filePath);
+      } catch {
+        sources.push({ path: filePath, exists: false, mtimeMs: 0, size: 0 });
+        if (discoveryMode !== "default") {
+          warnings.push({
+            code: "KUBECONFIG_MISSING",
+            message: `Kubeconfig file not found: ${filePath}`,
+            source: filePath
+          });
+        }
+        continue;
+      }
+      if (!info.isFile()) {
+        sources.push({ path: filePath, exists: false, mtimeMs: 0, size: 0 });
+        warnings.push({
+          code: "KUBECONFIG_NOT_FILE",
+          message: `Kubeconfig path is not a regular file: ${filePath}`,
+          source: filePath
+        });
+        continue;
+      }
+      sources.push({
+        path: filePath,
+        exists: true,
+        mtimeMs: Math.trunc(info.mtimeMs),
+        size: info.size
+      });
+      existingSources.push(filePath);
+      let rawContent;
+      try {
+        rawContent = await readFile2(filePath, "utf8");
+      } catch (err) {
+        warnings.push({
+          code: "KUBECONFIG_READ_ERROR",
+          message: `Failed to read kubeconfig ${filePath}: ${redactErrorMessage(err)}`,
+          source: filePath
+        });
+        continue;
+      }
+      if (!rawContent.trim()) {
+        continue;
+      }
+      let parsed;
+      try {
+        parsed = (0, import_yaml2.parse)(rawContent);
+      } catch (err) {
+        warnings.push({
+          code: "KUBECONFIG_PARSE_ERROR",
+          message: `Failed to parse kubeconfig ${filePath}: ${redactErrorMessage(err)}`,
+          source: filePath
+        });
+        continue;
+      }
+      if (!isRecord4(parsed)) {
+        warnings.push({
+          code: "KUBECONFIG_INVALID_ROOT",
+          message: `Kubeconfig ${filePath} did not parse into an object.`,
+          source: filePath
+        });
+        continue;
+      }
+      const sourceDir = path3.dirname(filePath);
+      if (!currentContext) {
+        const fileCurrent = asNonEmptyString(parsed["current-context"]);
+        if (fileCurrent) {
+          currentContext = fileCurrent;
+        }
+      }
+      if (Array.isArray(parsed.clusters)) {
+        for (const item of parsed.clusters) {
+          if (!isRecord4(item)) continue;
+          const name = asNonEmptyString(item.name);
+          const clusterObj = isRecord4(item.cluster) ? item.cluster : void 0;
+          const server = clusterObj ? asNonEmptyString(clusterObj.server) : void 0;
+          if (!name || !clusterObj || !server) continue;
+          if (clusters.has(name)) continue;
+          clusters.set(name, {
+            name,
+            server,
+            certificateAuthority: asNonEmptyString(clusterObj["certificate-authority"]),
+            certificateAuthorityData: asNonEmptyString(clusterObj["certificate-authority-data"]),
+            insecureSkipTlsVerify: clusterObj["insecure-skip-tls-verify"] === true,
+            sourcePath: filePath,
+            sourceDir
+          });
+        }
+      }
+      if (Array.isArray(parsed.users)) {
+        for (const item of parsed.users) {
+          if (!isRecord4(item)) continue;
+          const name = asNonEmptyString(item.name);
+          const userObj = isRecord4(item.user) ? item.user : {};
+          if (!name) continue;
+          if (users.has(name)) continue;
+          users.set(name, {
+            name,
+            token: asNonEmptyString(userObj.token),
+            tokenFile: asNonEmptyString(userObj.tokenFile),
+            username: asNonEmptyString(userObj.username),
+            password: typeof userObj.password === "string" ? userObj.password : void 0,
+            clientCertificate: asNonEmptyString(userObj["client-certificate"]),
+            clientCertificateData: asNonEmptyString(userObj["client-certificate-data"]),
+            clientKey: asNonEmptyString(userObj["client-key"]),
+            clientKeyData: asNonEmptyString(userObj["client-key-data"]),
+            exec: parseExecConfig(userObj.exec),
+            sourcePath: filePath,
+            sourceDir
+          });
+        }
+      }
+      if (Array.isArray(parsed.contexts)) {
+        for (const item of parsed.contexts) {
+          if (!isRecord4(item)) continue;
+          const name = asNonEmptyString(item.name);
+          const ctxObj = isRecord4(item.context) ? item.context : void 0;
+          if (!name || !ctxObj) continue;
+          if (contexts.has(name)) continue;
+          contexts.set(name, {
+            name,
+            cluster: asNonEmptyString(ctxObj.cluster) ?? "",
+            user: asNonEmptyString(ctxObj.user) ?? "",
+            namespace: asNonEmptyString(ctxObj.namespace),
+            sourcePath: filePath,
+            sourceDir
+          });
+        }
+      }
+    }
+    if ((discoveryMode === "settings" || discoveryMode === "env") && existingSources.length === 0 && candidatePaths.length > 0 && !warnings.some((w) => w.code === "KUBECONFIG_NONE_FOUND")) {
+      warnings.push({
+        code: "KUBECONFIG_NONE_FOUND",
+        message: `None of the configured kubeconfig paths exist (${candidatePaths.join(", ")}).`
+      });
+    }
+    let activeContext;
+    if (options.activeContextOverride && contexts.has(options.activeContextOverride)) {
+      activeContext = options.activeContextOverride;
+    } else if (currentContext && contexts.has(currentContext)) {
+      activeContext = currentContext;
+    } else if (currentContext && contexts.size > 0) {
+      warnings.push({
+        code: "CURRENT_CONTEXT_MISSING",
+        message: `current-context "${currentContext}" was not found in merged contexts.`
+      });
+    }
+    const activeCtxObj = activeContext ? contexts.get(activeContext) : void 0;
+    const activeNamespace = options.activeNamespaceOverride ?? activeCtxObj?.namespace ?? (activeContext ? "default" : void 0);
+    const sourceIdentity = this.computeSourceIdentity(sources);
+    const identityEpoch = this.computeIdentityEpoch(
+      discoveryMode,
+      sourceIdentity,
+      activeContext,
+      activeNamespace
+    );
+    return {
+      discoveryMode,
+      candidatePaths,
+      sources,
+      existingSources,
+      currentContext,
+      activeContext,
+      activeNamespace,
+      contexts,
+      clusters,
+      users,
+      warnings: options.suppressWarnings ? [] : warnings,
+      sourceIdentity,
+      identityEpoch
+    };
+  }
+  summarizeContexts(snapshot) {
+    const out = [];
+    for (const ctx of snapshot.contexts.values()) {
+      const cluster = snapshot.clusters.get(ctx.cluster);
+      const isCurrent = snapshot.activeContext === ctx.name;
+      out.push({
+        name: ctx.name,
+        cluster: ctx.cluster || void 0,
+        user: ctx.user || void 0,
+        namespace: (isCurrent ? snapshot.activeNamespace : void 0) ?? ctx.namespace ?? "default",
+        server: cluster?.server,
+        isCurrent,
+        isMinikube: isMinikubeContext(ctx.name, ctx.cluster, cluster?.server),
+        sourcePath: ctx.sourcePath
+      });
+    }
+    return out;
+  }
+};
+
 // src/worker/k8s/crd-service.ts
 function parseCrdNameParts(crdName) {
   const dotIdx = crdName.indexOf(".");
@@ -11969,10 +12343,11 @@ ${itemNs ? `${itemNs}/${name}` : name}`,
 }
 
 // src/worker/k8s/helm-secrets.ts
+var import_yaml3 = __toESM(require_dist(), 1);
 import { gunzipSync } from "node:zlib";
 var MAX_HELM_INFLATED_BYTES = 2 * 1024 * 1024;
 var MAX_HELM_ENCODED_BYTES = 2 * 1024 * 1024;
-function isRecord4(value) {
+function isRecord5(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function isGzipMagic(buf) {
@@ -12002,9 +12377,9 @@ function formatRelativeTime(isoTimestamp, nowMs = Date.now()) {
   return `${diffMo}mo ago`;
 }
 function decodeHelmReleaseSecret(secretObj, maxInflatedBytes = MAX_HELM_INFLATED_BYTES) {
-  if (!isRecord4(secretObj)) return null;
-  const meta = isRecord4(secretObj.metadata) ? secretObj.metadata : void 0;
-  const labels = meta && isRecord4(meta.labels) ? meta.labels : void 0;
+  if (!isRecord5(secretObj)) return null;
+  const meta = isRecord5(secretObj.metadata) ? secretObj.metadata : void 0;
+  const labels = meta && isRecord5(meta.labels) ? meta.labels : void 0;
   const secretName = typeof meta?.name === "string" ? meta.name : "";
   const namespace = typeof meta?.namespace === "string" ? meta.namespace : "default";
   const owner = typeof labels?.owner === "string" ? labels.owner : "";
@@ -12012,7 +12387,7 @@ function decodeHelmReleaseSecret(secretObj, maxInflatedBytes = MAX_HELM_INFLATED
   if (owner !== "helm" && secretType !== "helm.sh/release.v1") {
     return null;
   }
-  const data = isRecord4(secretObj.data) ? secretObj.data : void 0;
+  const data = isRecord5(secretObj.data) ? secretObj.data : void 0;
   const encodedRelease = typeof data?.release === "string" ? data.release.trim() : "";
   if (!encodedRelease || Buffer.byteLength(encodedRelease, "utf8") > MAX_HELM_ENCODED_BYTES) {
     return null;
@@ -12047,16 +12422,16 @@ function decodeHelmReleaseSecret(secretObj, maxInflatedBytes = MAX_HELM_INFLATED
   } catch {
     return null;
   }
-  if (!isRecord4(parsed)) return null;
+  if (!isRecord5(parsed)) return null;
   const releaseName = typeof parsed.name === "string" && parsed.name.trim() || typeof labels?.name === "string" && labels.name.trim() || "";
   if (!releaseName) return null;
   const rawRevision = typeof parsed.version === "number" ? parsed.version : typeof labels?.version === "string" ? Number(labels.version) : NaN;
   if (!Number.isInteger(rawRevision) || rawRevision < 1) {
     return null;
   }
-  const info = isRecord4(parsed.info) ? parsed.info : void 0;
-  const chartObj = isRecord4(parsed.chart) ? parsed.chart : void 0;
-  const chartMeta = chartObj && isRecord4(chartObj.metadata) ? chartObj.metadata : void 0;
+  const info = isRecord5(parsed.info) ? parsed.info : void 0;
+  const chartObj = isRecord5(parsed.chart) ? parsed.chart : void 0;
+  const chartMeta = chartObj && isRecord5(chartObj.metadata) ? chartObj.metadata : void 0;
   const status = typeof info?.status === "string" && info.status.trim() || typeof labels?.status === "string" && labels.status.trim() || "unknown";
   const chartName = typeof chartMeta?.name === "string" ? chartMeta.name : void 0;
   const chartVersion = typeof chartMeta?.version === "string" ? chartMeta.version : void 0;
@@ -12102,6 +12477,87 @@ function groupHelmReleaseSecrets(secretItems, maxInflatedBytes = MAX_HELM_INFLAT
   }
   groups.sort((a, b) => a.release.localeCompare(b.release));
   return groups;
+}
+function decodeHelmReleaseDetail(secretObj, maxInflatedBytes = MAX_HELM_INFLATED_BYTES) {
+  if (!isRecord5(secretObj)) return null;
+  const meta = isRecord5(secretObj.metadata) ? secretObj.metadata : void 0;
+  const labels = meta && isRecord5(meta.labels) ? meta.labels : void 0;
+  const secretName = typeof meta?.name === "string" ? meta.name : "";
+  const namespace = typeof meta?.namespace === "string" ? meta.namespace : "default";
+  const owner = typeof labels?.owner === "string" ? labels.owner : "";
+  const secretType = typeof secretObj.type === "string" ? secretObj.type : "";
+  if (owner !== "helm" && secretType !== "helm.sh/release.v1") {
+    return null;
+  }
+  const data = isRecord5(secretObj.data) ? secretObj.data : void 0;
+  const encodedRelease = typeof data?.release === "string" ? data.release.trim() : "";
+  if (!encodedRelease || Buffer.byteLength(encodedRelease, "utf8") > MAX_HELM_ENCODED_BYTES) {
+    return null;
+  }
+  let payloadBuf = Buffer.from(encodedRelease, "base64");
+  if (!isGzipMagic(payloadBuf)) {
+    const innerText = payloadBuf.toString("utf8").trim();
+    if (innerText.length > 0 && innerText.length <= MAX_HELM_ENCODED_BYTES) {
+      const decodedSecond = Buffer.from(innerText, "base64");
+      if (isGzipMagic(decodedSecond) || decodedSecond.toString("utf8").trimStart().startsWith("{")) {
+        payloadBuf = decodedSecond;
+      }
+    }
+  }
+  let jsonText;
+  if (isGzipMagic(payloadBuf)) {
+    try {
+      const inflated = gunzipSync(payloadBuf, { maxOutputLength: maxInflatedBytes });
+      jsonText = inflated.toString("utf8");
+    } catch {
+      return null;
+    }
+  } else {
+    if (payloadBuf.byteLength > maxInflatedBytes) {
+      return null;
+    }
+    jsonText = payloadBuf.toString("utf8");
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return null;
+  }
+  if (!isRecord5(parsed)) return null;
+  const releaseName = typeof parsed.name === "string" && parsed.name.trim() || typeof labels?.name === "string" && labels.name.trim() || "";
+  if (!releaseName) return null;
+  const rawRevision = typeof parsed.version === "number" ? parsed.version : typeof labels?.version === "string" ? Number(labels.version) : NaN;
+  if (!Number.isInteger(rawRevision) || rawRevision < 1) {
+    return null;
+  }
+  const info = isRecord5(parsed.info) ? parsed.info : void 0;
+  const chartObj = isRecord5(parsed.chart) ? parsed.chart : void 0;
+  const chartMeta = chartObj && isRecord5(chartObj.metadata) ? chartObj.metadata : void 0;
+  const status = typeof info?.status === "string" && info.status.trim() || typeof labels?.status === "string" && labels.status.trim() || "unknown";
+  const chartName = typeof chartMeta?.name === "string" ? chartMeta.name : void 0;
+  const chartVersion = typeof chartMeta?.version === "string" ? chartMeta.version : void 0;
+  const chart = chartName && chartVersion ? `${chartName}-${chartVersion}` : chartName;
+  const manifest = typeof parsed.manifest === "string" ? parsed.manifest : "";
+  const notes = typeof info?.notes === "string" ? info.notes : "";
+  const userConfig = isRecord5(parsed.config) ? parsed.config : {};
+  const chartValues = chartObj && isRecord5(chartObj.values) ? chartObj.values : {};
+  const valuesSource = Object.keys(userConfig).length > 0 ? userConfig : chartValues;
+  const valuesYaml = Object.keys(valuesSource).length > 0 ? (0, import_yaml3.stringify)(valuesSource, { lineWidth: 0 }) : "{}\n";
+  return {
+    release: releaseName,
+    namespace: typeof parsed.namespace === "string" && parsed.namespace.trim() || namespace,
+    revision: rawRevision,
+    status,
+    updated: typeof info?.last_deployed === "string" ? info.last_deployed : void 0,
+    description: typeof info?.description === "string" ? info.description.slice(0, 240) : void 0,
+    chart,
+    appVersion: typeof chartMeta?.appVersion === "string" ? chartMeta.appVersion : void 0,
+    manifest,
+    notes,
+    valuesYaml,
+    secretName
+  };
 }
 
 // src/worker/k8s/tree-service.ts
@@ -12250,7 +12706,13 @@ var ClustersTreeService = class {
     for (const ctx of snapshot.contexts.values()) {
       const cluster = snapshot.clusters.get(ctx.cluster);
       const isCurrent = snapshot.activeContext === ctx.name;
+      const isMinikube = isMinikubeContext(ctx.name, ctx.cluster, cluster?.server);
       const effectiveNs = (isCurrent ? snapshot.activeNamespace : void 0) ?? ctx.namespace ?? "default";
+      const baseActions = isCurrent ? ["refresh-branch", "cluster-info", "dashboard", "show-events", "follow-events", "explain"] : ["useContext"];
+      if (isMinikube) {
+        baseActions.push("minikubeStatus", "minikubeStart", "minikubeStop");
+      }
+      baseActions.push("deleteContext", "copy-name", "show-info");
       nodes.push({
         id: `context:${ctx.name}`,
         kind: "context",
@@ -12268,7 +12730,7 @@ Namespace: ${effectiveNs}`,
         context: ctx.name,
         namespace: effectiveNs,
         resource: { kind: "Context", name: ctx.name, namespace: effectiveNs },
-        actions: isCurrent ? ["refresh-branch", "cluster-info", "dashboard", "show-events", "follow-events", "explain", "deleteContext", "copy-name", "show-info"] : ["useContext", "deleteContext", "copy-name", "show-info"],
+        actions: baseActions,
         children: isCurrent ? this.buildGroupNodes(ctx.name, effectiveNs) : void 0
       });
     }
@@ -12917,7 +13379,7 @@ Chart: ${group.chart}` : ""}`,
         appVersion: group.appVersion,
         updated: group.updated
       },
-      actions: ["refresh-branch", "copy-name", "show-info"]
+      actions: ["refresh-branch", "helmGet", "helmRollback", "helmUninstall", "copy-name", "show-info"]
     }));
     return { nodes, fetchedAt: this.now() };
   }
@@ -12956,7 +13418,7 @@ Updated: ${rev.updated}` : ""}`,
           appVersion: rev.appVersion,
           updated: rev.updated
         },
-        actions: ["copy-name", "show-info"]
+        actions: ["helmGet", "helmRollback", "copy-name", "show-info"]
       };
     });
     return { nodes, fetchedAt: nowMs };
@@ -13015,13 +13477,13 @@ var WatchStreamManager = class {
    */
   async listEvents(snapshot, params, signal) {
     const ns = params.namespace?.trim() || void 0;
-    const path6 = ns ? `/api/v1/namespaces/${encodeSeg(ns)}/events` : "/api/v1/events";
+    const path9 = ns ? `/api/v1/namespaces/${encodeSeg(ns)}/events` : "/api/v1/events";
     const query = {};
     if (params.involvedObjectName) {
       query.fieldSelector = `involvedObject.name=${params.involvedObjectName}`;
     }
     const resp = await this.transport.requestJson(snapshot, params.context, {
-      path: path6,
+      path: path9,
       query,
       preferPartialMetadata: false,
       signal
@@ -13052,8 +13514,8 @@ var WatchStreamManager = class {
    */
   async followEvents(snapshot, params, signal) {
     const ns = params.namespace?.trim() || void 0;
-    const path6 = ns ? `/api/v1/namespaces/${encodeSeg(ns)}/events` : "/api/v1/events";
-    const targetKey = this.buildTargetKey(snapshot.identityEpoch, params.context, "events", path6);
+    const path9 = ns ? `/api/v1/namespaces/${encodeSeg(ns)}/events` : "/api/v1/events";
+    const targetKey = this.buildTargetKey(snapshot.identityEpoch, params.context, "events", path9);
     for (const existing of this.watches.values()) {
       if (!existing.stopped && existing.targetKey === targetKey) {
         return { watchId: existing.watchId, resourceVersion: existing.resourceVersion };
@@ -13206,9 +13668,9 @@ var WatchStreamManager = class {
       startedAt: record.startedAt
     };
   }
-  async fetchInitialResourceVersion(snapshot, contextName, path6, fieldSelector, signal) {
+  async fetchInitialResourceVersion(snapshot, contextName, path9, fieldSelector, signal) {
     const resp = await this.transport.requestJson(snapshot, contextName, {
-      path: path6,
+      path: path9,
       query: {
         ...fieldSelector ? { fieldSelector } : {},
         limit: 1
@@ -13589,7 +14051,7 @@ var WatchStreamManager = class {
 };
 
 // src/worker/k8s/ws-client.ts
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes as randomBytes2 } from "node:crypto";
 import http2 from "node:http";
 import https2 from "node:https";
 var WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
@@ -13679,7 +14141,7 @@ function extractStatusMessage(rawBody, statusCode) {
 }
 function encodeMaskedClientFrame(opcode, payload, fin = true) {
   const len = payload.byteLength;
-  const maskKey = randomBytes(4);
+  const maskKey = randomBytes2(4);
   let headerLen = 2 + 4;
   if (len >= 126 && len <= 65535) {
     headerLen += 2;
@@ -14026,7 +14488,7 @@ var K8sWsClient = class {
     const connectTimeoutMs = options.connectTimeoutMs ?? this.defaultConnectTimeoutMs;
     const maxMessageBytes = options.maxMessageBytes ?? DEFAULT_MAX_WS_MESSAGE_BYTES;
     const detachSignalOnResolve = options.detachSignalOnResolve !== false;
-    const wsKey = randomBytes(16).toString("base64");
+    const wsKey = randomBytes2(16).toString("base64");
     const expectedAccept = createHash("sha1").update(wsKey + WS_GUID).digest("base64");
     const headers = {
       Connection: "Upgrade",
@@ -14225,353 +14687,6 @@ var K8sWsClient = class {
       });
       req.end();
     });
-  }
-};
-
-// src/worker/kubeconfig/loader.ts
-var import_yaml2 = __toESM(require_dist(), 1);
-import { createHmac, randomBytes as randomBytes2 } from "node:crypto";
-import { readFile as readFile2, stat } from "node:fs/promises";
-import { homedir } from "node:os";
-import path3 from "node:path";
-function isRecord5(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function asNonEmptyString(value) {
-  if (typeof value !== "string") return void 0;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : void 0;
-}
-function expandHomePath(rawPath, homeDir) {
-  if (rawPath === "~") {
-    return homeDir;
-  }
-  if (rawPath.startsWith("~/") || rawPath.startsWith("~\\")) {
-    return path3.join(homeDir, rawPath.slice(2));
-  }
-  return rawPath;
-}
-function splitKubeconfigPaths(raw, homeDir = homedir(), delimiter = path3.delimiter) {
-  if (!raw || typeof raw !== "string") {
-    return [];
-  }
-  const seen = /* @__PURE__ */ new Set();
-  const out = [];
-  for (const part of raw.split(delimiter)) {
-    const trimmed = part.trim();
-    if (!trimmed) continue;
-    const expanded = path3.resolve(expandHomePath(trimmed, homeDir));
-    if (!seen.has(expanded)) {
-      seen.add(expanded);
-      out.push(expanded);
-    }
-  }
-  return out;
-}
-function isMinikubeContext(contextName, clusterName, server) {
-  const ctxLower = contextName.toLowerCase();
-  const clusterLower = (clusterName ?? "").toLowerCase();
-  if (ctxLower === "minikube" || ctxLower.startsWith("minikube-") || clusterLower === "minikube" || clusterLower.startsWith("minikube-")) {
-    return true;
-  }
-  if (server && /192\.168\.49\.\d+/.test(server)) {
-    return true;
-  }
-  return false;
-}
-function parseExecConfig(raw) {
-  if (!isRecord5(raw)) return void 0;
-  const command = asNonEmptyString(raw.command);
-  if (!command) return void 0;
-  const args = Array.isArray(raw.args) ? raw.args.filter((item) => typeof item === "string") : void 0;
-  let env;
-  if (Array.isArray(raw.env)) {
-    env = [];
-    for (const entry of raw.env) {
-      if (isRecord5(entry) && typeof entry.name === "string" && typeof entry.value === "string") {
-        env.push({ name: entry.name, value: entry.value });
-      }
-    }
-  }
-  return {
-    apiVersion: asNonEmptyString(raw.apiVersion),
-    command,
-    args,
-    env,
-    interactiveMode: asNonEmptyString(raw.interactiveMode),
-    provideClusterInfo: raw.provideClusterInfo === true
-  };
-}
-var KubeconfigLoader = class {
-  hmacKey;
-  constructor(hmacKey) {
-    this.hmacKey = hmacKey ?? randomBytes2(32);
-  }
-  computeSourceIdentity(sources) {
-    const hmac = createHmac("sha256", this.hmacKey);
-    for (const src of sources) {
-      hmac.update(`${src.path}|${src.exists ? "1" : "0"}|${src.mtimeMs}|${src.size}
-`);
-    }
-    return hmac.digest("hex").slice(0, 24);
-  }
-  computeIdentityEpoch(discoveryMode, sourceIdentity, activeContext, activeNamespace) {
-    const hmac = createHmac("sha256", this.hmacKey);
-    hmac.update(`mode=${discoveryMode}
-`);
-    hmac.update(`src=${sourceIdentity}
-`);
-    hmac.update(`ctx=${activeContext ?? ""}
-`);
-    hmac.update(`ns=${activeNamespace ?? ""}
-`);
-    return `k8s-${hmac.digest("hex").slice(0, 24)}`;
-  }
-  /**
-   * Re-stats the kubeconfig candidate paths from a snapshot and verifies whether
-   * any source file appeared, disappeared, or changed mtime/size.
-   */
-  async verifySourceIdentity(snapshot) {
-    const freshMeta = [];
-    for (const candidate of snapshot.candidatePaths) {
-      try {
-        const info = await stat(candidate);
-        freshMeta.push({
-          path: candidate,
-          exists: info.isFile(),
-          mtimeMs: Math.trunc(info.mtimeMs),
-          size: info.size
-        });
-      } catch {
-        freshMeta.push({
-          path: candidate,
-          exists: false,
-          mtimeMs: 0,
-          size: 0
-        });
-      }
-    }
-    return this.computeSourceIdentity(freshMeta) === snapshot.sourceIdentity;
-  }
-  /**
-   * Discovers and merges kubeconfig files strictly lazily:
-   * NEVER reads client keys, certs, tokenFiles, or runs ExecCredential plugins.
-   */
-  async discover(options = {}) {
-    const env = options.env ?? process.env;
-    const homeDir = options.homeDir ?? homedir();
-    const delimiter = options.delimiter ?? path3.delimiter;
-    let discoveryMode;
-    let candidatePaths;
-    const settingsPathRaw = options.settingsKubeconfigPath?.trim() ?? "";
-    const envKubeconfigRaw = env.KUBECONFIG?.trim() ?? "";
-    if (settingsPathRaw.length > 0) {
-      discoveryMode = "settings";
-      candidatePaths = splitKubeconfigPaths(settingsPathRaw, homeDir, delimiter);
-    } else if (envKubeconfigRaw.length > 0) {
-      discoveryMode = "env";
-      candidatePaths = splitKubeconfigPaths(envKubeconfigRaw, homeDir, delimiter);
-    } else {
-      discoveryMode = "default";
-      candidatePaths = [path3.resolve(path3.join(homeDir, ".kube", "config"))];
-    }
-    const sources = [];
-    const existingSources = [];
-    const warnings = [];
-    const contexts = /* @__PURE__ */ new Map();
-    const clusters = /* @__PURE__ */ new Map();
-    const users = /* @__PURE__ */ new Map();
-    let currentContext;
-    for (const filePath of candidatePaths) {
-      let info;
-      try {
-        info = await stat(filePath);
-      } catch {
-        sources.push({ path: filePath, exists: false, mtimeMs: 0, size: 0 });
-        if (discoveryMode !== "default") {
-          warnings.push({
-            code: "KUBECONFIG_MISSING",
-            message: `Kubeconfig file not found: ${filePath}`,
-            source: filePath
-          });
-        }
-        continue;
-      }
-      if (!info.isFile()) {
-        sources.push({ path: filePath, exists: false, mtimeMs: 0, size: 0 });
-        warnings.push({
-          code: "KUBECONFIG_NOT_FILE",
-          message: `Kubeconfig path is not a regular file: ${filePath}`,
-          source: filePath
-        });
-        continue;
-      }
-      sources.push({
-        path: filePath,
-        exists: true,
-        mtimeMs: Math.trunc(info.mtimeMs),
-        size: info.size
-      });
-      existingSources.push(filePath);
-      let rawContent;
-      try {
-        rawContent = await readFile2(filePath, "utf8");
-      } catch (err) {
-        warnings.push({
-          code: "KUBECONFIG_READ_ERROR",
-          message: `Failed to read kubeconfig ${filePath}: ${redactErrorMessage(err)}`,
-          source: filePath
-        });
-        continue;
-      }
-      if (!rawContent.trim()) {
-        continue;
-      }
-      let parsed;
-      try {
-        parsed = (0, import_yaml2.parse)(rawContent);
-      } catch (err) {
-        warnings.push({
-          code: "KUBECONFIG_PARSE_ERROR",
-          message: `Failed to parse kubeconfig ${filePath}: ${redactErrorMessage(err)}`,
-          source: filePath
-        });
-        continue;
-      }
-      if (!isRecord5(parsed)) {
-        warnings.push({
-          code: "KUBECONFIG_INVALID_ROOT",
-          message: `Kubeconfig ${filePath} did not parse into an object.`,
-          source: filePath
-        });
-        continue;
-      }
-      const sourceDir = path3.dirname(filePath);
-      if (!currentContext) {
-        const fileCurrent = asNonEmptyString(parsed["current-context"]);
-        if (fileCurrent) {
-          currentContext = fileCurrent;
-        }
-      }
-      if (Array.isArray(parsed.clusters)) {
-        for (const item of parsed.clusters) {
-          if (!isRecord5(item)) continue;
-          const name = asNonEmptyString(item.name);
-          const clusterObj = isRecord5(item.cluster) ? item.cluster : void 0;
-          const server = clusterObj ? asNonEmptyString(clusterObj.server) : void 0;
-          if (!name || !clusterObj || !server) continue;
-          if (clusters.has(name)) continue;
-          clusters.set(name, {
-            name,
-            server,
-            certificateAuthority: asNonEmptyString(clusterObj["certificate-authority"]),
-            certificateAuthorityData: asNonEmptyString(clusterObj["certificate-authority-data"]),
-            insecureSkipTlsVerify: clusterObj["insecure-skip-tls-verify"] === true,
-            sourcePath: filePath,
-            sourceDir
-          });
-        }
-      }
-      if (Array.isArray(parsed.users)) {
-        for (const item of parsed.users) {
-          if (!isRecord5(item)) continue;
-          const name = asNonEmptyString(item.name);
-          const userObj = isRecord5(item.user) ? item.user : {};
-          if (!name) continue;
-          if (users.has(name)) continue;
-          users.set(name, {
-            name,
-            token: asNonEmptyString(userObj.token),
-            tokenFile: asNonEmptyString(userObj.tokenFile),
-            username: asNonEmptyString(userObj.username),
-            password: typeof userObj.password === "string" ? userObj.password : void 0,
-            clientCertificate: asNonEmptyString(userObj["client-certificate"]),
-            clientCertificateData: asNonEmptyString(userObj["client-certificate-data"]),
-            clientKey: asNonEmptyString(userObj["client-key"]),
-            clientKeyData: asNonEmptyString(userObj["client-key-data"]),
-            exec: parseExecConfig(userObj.exec),
-            sourcePath: filePath,
-            sourceDir
-          });
-        }
-      }
-      if (Array.isArray(parsed.contexts)) {
-        for (const item of parsed.contexts) {
-          if (!isRecord5(item)) continue;
-          const name = asNonEmptyString(item.name);
-          const ctxObj = isRecord5(item.context) ? item.context : void 0;
-          if (!name || !ctxObj) continue;
-          if (contexts.has(name)) continue;
-          contexts.set(name, {
-            name,
-            cluster: asNonEmptyString(ctxObj.cluster) ?? "",
-            user: asNonEmptyString(ctxObj.user) ?? "",
-            namespace: asNonEmptyString(ctxObj.namespace),
-            sourcePath: filePath,
-            sourceDir
-          });
-        }
-      }
-    }
-    if ((discoveryMode === "settings" || discoveryMode === "env") && existingSources.length === 0 && candidatePaths.length > 0 && !warnings.some((w) => w.code === "KUBECONFIG_NONE_FOUND")) {
-      warnings.push({
-        code: "KUBECONFIG_NONE_FOUND",
-        message: `None of the configured kubeconfig paths exist (${candidatePaths.join(", ")}).`
-      });
-    }
-    let activeContext;
-    if (options.activeContextOverride && contexts.has(options.activeContextOverride)) {
-      activeContext = options.activeContextOverride;
-    } else if (currentContext && contexts.has(currentContext)) {
-      activeContext = currentContext;
-    } else if (currentContext && contexts.size > 0) {
-      warnings.push({
-        code: "CURRENT_CONTEXT_MISSING",
-        message: `current-context "${currentContext}" was not found in merged contexts.`
-      });
-    }
-    const activeCtxObj = activeContext ? contexts.get(activeContext) : void 0;
-    const activeNamespace = options.activeNamespaceOverride ?? activeCtxObj?.namespace ?? (activeContext ? "default" : void 0);
-    const sourceIdentity = this.computeSourceIdentity(sources);
-    const identityEpoch = this.computeIdentityEpoch(
-      discoveryMode,
-      sourceIdentity,
-      activeContext,
-      activeNamespace
-    );
-    return {
-      discoveryMode,
-      candidatePaths,
-      sources,
-      existingSources,
-      currentContext,
-      activeContext,
-      activeNamespace,
-      contexts,
-      clusters,
-      users,
-      warnings: options.suppressWarnings ? [] : warnings,
-      sourceIdentity,
-      identityEpoch
-    };
-  }
-  summarizeContexts(snapshot) {
-    const out = [];
-    for (const ctx of snapshot.contexts.values()) {
-      const cluster = snapshot.clusters.get(ctx.cluster);
-      const isCurrent = snapshot.activeContext === ctx.name;
-      out.push({
-        name: ctx.name,
-        cluster: ctx.cluster || void 0,
-        user: ctx.user || void 0,
-        namespace: (isCurrent ? snapshot.activeNamespace : void 0) ?? ctx.namespace ?? "default",
-        server: cluster?.server,
-        isCurrent,
-        isMinikube: isMinikubeContext(ctx.name, ctx.cluster, cluster?.server),
-        sourcePath: ctx.sourcePath
-      });
-    }
-    return out;
   }
 };
 
@@ -14942,14 +15057,14 @@ async function handlePhase3Operation(deps, input, signal) {
 }
 
 // src/worker/mutations/kubeconfig-mutations.ts
-var import_yaml4 = __toESM(require_dist(), 1);
+var import_yaml5 = __toESM(require_dist(), 1);
 import { createHash as createHash2, randomBytes as randomBytes4 } from "node:crypto";
 import { chmod, lstat as lstat2, open, readFile as readFile4, realpath as realpath2, rename, stat as stat3, unlink } from "node:fs/promises";
 import { homedir as homedir2 } from "node:os";
 import path5 from "node:path";
 
 // src/worker/mutations/staging.ts
-var import_yaml3 = __toESM(require_dist(), 1);
+var import_yaml4 = __toESM(require_dist(), 1);
 import { lstat, readFile as readFile3, realpath, stat as stat2 } from "node:fs/promises";
 import path4 from "node:path";
 var MAX_STAGED_TOTAL_BYTES = 16 * 1024 * 1024;
@@ -15200,7 +15315,7 @@ function sanitizeYamlParseError(err) {
 }
 function parseMultiDocManifests(rawText, defaultNamespace) {
   const warnings = [];
-  const yamlDocs = (0, import_yaml3.parseAllDocuments)(rawText, { prettyErrors: false });
+  const yamlDocs = (0, import_yaml4.parseAllDocuments)(rawText, { prettyErrors: false });
   const nonEmptyDocs = yamlDocs.filter((doc) => doc.contents !== null || doc.errors.length > 0);
   if (nonEmptyDocs.length === 0) {
     throw new K8sTransportError("INVALID_PARAMS", "No Kubernetes manifest documents found in input.", 400);
@@ -15397,7 +15512,19 @@ var WRITE_OPERATIONS = Object.freeze([
   "kubeconfig.useNamespace",
   "kubeconfig.deleteContext",
   "kubeconfig.merge",
-  "kubeconfig.save"
+  "kubeconfig.save",
+  "helm.fetch",
+  "helm.depUp",
+  "helm.create",
+  "helm.package",
+  "helm.insertDependency",
+  "helm.convertToTemplate",
+  "helm.parameterise",
+  "helm.release.install",
+  "helm.release.rollback",
+  "helm.release.uninstall",
+  "minikube.start",
+  "minikube.stop"
 ]);
 var WRITE_OPERATION_SET = new Set(WRITE_OPERATIONS);
 function isWriteOperation(op) {
@@ -15696,7 +15823,7 @@ function sha256Hex(content) {
   return createHash2("sha256").update(content).digest("hex");
 }
 function normalizeYamlDoc(obj) {
-  return (0, import_yaml4.stringify)(obj, { lineWidth: 0 });
+  return (0, import_yaml5.stringify)(obj, { lineWidth: 0 });
 }
 function getNamedArray(doc, key) {
   const raw = doc[key];
@@ -15738,7 +15865,7 @@ function parseKubeconfigYamlOrThrow(rawText, label) {
   }
   let parsed;
   try {
-    parsed = (0, import_yaml4.parse)(rawText, { prettyErrors: false });
+    parsed = (0, import_yaml5.parse)(rawText, { prettyErrors: false });
   } catch (err) {
     const firstLine = redactErrorMessage(err).split(/\r?\n/)[0]?.trim() || "invalid YAML";
     throw new K8sTransportError("INVALID_PARAMS", `Failed to parse ${label}: ${firstLine}`, 400);
@@ -19611,6 +19738,2728 @@ var PortForwardManager = class {
   }
 };
 
+// src/worker/helm/chart-service.ts
+var import_yaml6 = __toESM(require_dist(), 1);
+import { randomBytes as randomBytes7 } from "node:crypto";
+import { lstat as lstat4, mkdir, readFile as readFile5, rename as rename2, unlink as unlink3, writeFile as writeFile2 } from "node:fs/promises";
+import path7 from "node:path";
+
+// src/worker/helm/cli-adapter.ts
+import { execFile as execFile3 } from "node:child_process";
+import { randomBytes as randomBytes6 } from "node:crypto";
+import { chmod as chmod2, lstat as lstat3, realpath as realpath3, unlink as unlink2, writeFile } from "node:fs/promises";
+import { homedir as homedir3, tmpdir } from "node:os";
+import path6 from "node:path";
+var DEFAULT_HELM_TIMEOUT_MS = 3e4;
+var DEFAULT_MINIKUBE_TIMEOUT_MS = 45e3;
+var MAX_CLI_OUTPUT_BYTES = 700 * 1024;
+var MAX_LOCAL_YAML_BYTES = 1024 * 1024;
+var RELEASE_NAME_RE = /^[a-z0-9](?:[-a-z0-9]{0,51}[a-z0-9])?$/;
+var NAMESPACE_RE = /^[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?$/;
+var CHART_NAME_RE = /^[a-z0-9](?:[-a-z0-9]{0,62}[a-z0-9])?$/;
+var VERSION_RE = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/;
+var PROFILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+var REPO_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+var TEMPLATE_FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(?:ya?ml|tpl)$/;
+var UNSAFE_ARG_CHAR_RE = /[\0\r\n]/;
+function assertSafeCliArg(value, label, pattern) {
+  if (typeof value !== "string") {
+    throw new K8sTransportError("INVALID_PARAMS", `${label} must be a non-empty string.`, 400);
+  }
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.startsWith("-") || UNSAFE_ARG_CHAR_RE.test(trimmed)) {
+    throw new K8sTransportError(
+      "INVALID_PARAMS",
+      `Invalid ${label} argument: value must not be empty, start with "-", or contain control characters.`,
+      400
+    );
+  }
+  if (pattern && !pattern.test(trimmed)) {
+    throw new K8sTransportError(
+      "INVALID_PARAMS",
+      `Invalid ${label} argument "${trimmed.slice(0, 64)}".`,
+      400
+    );
+  }
+  return trimmed;
+}
+function assertSafeReleaseName(name) {
+  return assertSafeCliArg(name, "releaseName", RELEASE_NAME_RE);
+}
+function assertSafeNamespace(namespace) {
+  return assertSafeCliArg(namespace, "namespace", NAMESPACE_RE);
+}
+function assertSafeChartName(name) {
+  return assertSafeCliArg(name, "chartName", CHART_NAME_RE);
+}
+function assertSafeVersion(version) {
+  return assertSafeCliArg(version, "version", VERSION_RE);
+}
+function assertSafeProfileName(profile) {
+  return assertSafeCliArg(profile, "profile", PROFILE_RE);
+}
+function assertSafeRepoName(repoName) {
+  return assertSafeCliArg(repoName, "repoName", REPO_NAME_RE);
+}
+function assertSafeTemplateFileName(fileName) {
+  const safe = assertSafeCliArg(fileName, "templateName", TEMPLATE_FILE_RE);
+  if (safe.includes("/") || safe.includes("\\") || safe.includes("..")) {
+    throw new K8sTransportError("INVALID_PARAMS", "templateName must be a plain filename without path separators.", 400);
+  }
+  return safe;
+}
+function assertSafeChartRef(chartRef) {
+  const safe = assertSafeCliArg(chartRef, "chartRef");
+  if (/\s/.test(safe) || /[;&|`$<>]/.test(safe)) {
+    throw new K8sTransportError(
+      "INVALID_PARAMS",
+      "Invalid chartRef: whitespace and shell metacharacters are not allowed.",
+      400
+    );
+  }
+  return safe;
+}
+function assertSafeBinaryPath(binaryPath, toolLabel) {
+  const safe = assertSafeCliArg(binaryPath, `${toolLabel}Path`);
+  if (safe.length > 512) {
+    throw new K8sTransportError("INVALID_PARAMS", `${toolLabel} binary path is too long.`, 400);
+  }
+  return safe;
+}
+function truncateUtf8Text(text, maxBytes) {
+  const buf = Buffer.from(text, "utf8");
+  if (buf.byteLength <= maxBytes) {
+    return { text, truncated: false };
+  }
+  const suffix = "\n... [truncated to stay within safe IPC byte budget]";
+  const suffixBytes = Buffer.byteLength(suffix, "utf8");
+  const limit = Math.max(0, maxBytes - suffixBytes);
+  let slice = buf.subarray(0, limit).toString("utf8");
+  while (slice.endsWith("\uFFFD")) {
+    slice = slice.slice(0, -1);
+  }
+  return { text: `${slice}${suffix}`, truncated: true };
+}
+async function validateLocalPath(rawPath, options = {}) {
+  const label = options.label ?? "path";
+  const safeRaw = assertSafeCliArg(rawPath, label);
+  const home = options.homeDir ?? homedir3();
+  const resolvedPath = path6.resolve(expandHomePath(safeRaw, home));
+  let info;
+  try {
+    info = await lstat3(resolvedPath);
+  } catch {
+    if (options.mustExist) {
+      throw new K8sTransportError("NOT_FOUND", `${label} does not exist: ${resolvedPath}`, 404);
+    }
+    const parentDir = path6.dirname(resolvedPath);
+    let realParent;
+    try {
+      const parentLstat = await lstat3(parentDir);
+      if (options.rejectSymlink && parentLstat.isSymbolicLink()) {
+        throw new K8sTransportError(
+          "FORBIDDEN",
+          `Refusing to write inside symlinked parent directory for ${label}.`,
+          403
+        );
+      }
+      realParent = await realpath3(parentDir);
+    } catch (err) {
+      if (err instanceof K8sTransportError) throw err;
+      throw new K8sTransportError("NOT_FOUND", `Parent directory for ${label} does not exist: ${parentDir}`, 404);
+    }
+    return {
+      originalPath: safeRaw,
+      resolvedPath,
+      realPath: path6.join(realParent, path6.basename(resolvedPath)),
+      exists: false
+    };
+  }
+  if (options.rejectSymlink && info.isSymbolicLink()) {
+    throw new K8sTransportError("FORBIDDEN", `Refusing to access symlinked ${label}: ${resolvedPath}`, 403);
+  }
+  const realTarget = await realpath3(resolvedPath);
+  const realStat = info.isSymbolicLink() ? await lstat3(realTarget) : info;
+  if (options.expectDir && !realStat.isDirectory()) {
+    throw new K8sTransportError("INVALID_PARAMS", `${label} must be a directory: ${resolvedPath}`, 400);
+  }
+  if (options.expectFile && !realStat.isFile()) {
+    throw new K8sTransportError("INVALID_PARAMS", `${label} must be a regular file: ${resolvedPath}`, 400);
+  }
+  if (options.maxBytes !== void 0 && realStat.isFile() && realStat.size > options.maxBytes) {
+    throw new K8sTransportError(
+      "TOO_LARGE",
+      `${label} (${realStat.size} bytes) exceeds the ${Math.floor(options.maxBytes / 1024)} KiB limit.`,
+      413
+    );
+  }
+  return {
+    originalPath: safeRaw,
+    resolvedPath,
+    realPath: realTarget,
+    exists: true
+  };
+}
+async function validatePathInsideBase(baseRealDir, relPath, options = {}) {
+  const label = options.label ?? "relative path";
+  const safeRel = assertSafeCliArg(relPath, label);
+  if (path6.isAbsolute(safeRel)) {
+    throw new K8sTransportError("INVALID_PARAMS", `${label} must be relative to the chart directory.`, 400);
+  }
+  const joined = path6.resolve(baseRealDir, safeRel);
+  const relativeCheck = path6.relative(baseRealDir, joined);
+  if (relativeCheck.startsWith("..") || path6.isAbsolute(relativeCheck)) {
+    throw new K8sTransportError("FORBIDDEN", `${label} escapes the chart directory.`, 403);
+  }
+  const validated = await validateLocalPath(joined, {
+    mustExist: options.mustExist,
+    expectFile: options.mustExist,
+    rejectSymlink: options.rejectSymlink ?? true,
+    maxBytes: options.maxBytes,
+    label
+  });
+  const realRel = path6.relative(baseRealDir, validated.realPath);
+  if (realRel.startsWith("..") || path6.isAbsolute(realRel)) {
+    throw new K8sTransportError("FORBIDDEN", `${label} resolves outside the chart directory.`, 403);
+  }
+  return validated;
+}
+var HelmCliAdapter = class {
+  authResolver;
+  baseEnv;
+  tempDir;
+  activeChildren = /* @__PURE__ */ new Set();
+  constructor(options = {}) {
+    this.authResolver = options.authResolver;
+    this.baseEnv = options.baseEnv ?? process.env;
+    this.tempDir = options.tempDir ?? tmpdir();
+  }
+  close() {
+    for (const child of this.activeChildren) {
+      try {
+        child.kill("SIGTERM");
+      } catch {
+      }
+    }
+    this.activeChildren.clear();
+  }
+  async runHelm(args, options = {}) {
+    const binary = options.binaryPath?.trim() ? assertSafeBinaryPath(options.binaryPath, "helm") : "helm";
+    return this.runBinary("helm", binary, args, {
+      ...options,
+      timeoutMs: options.timeoutMs ?? DEFAULT_HELM_TIMEOUT_MS
+    });
+  }
+  async runMinikube(args, options = {}) {
+    const binary = options.binaryPath?.trim() ? assertSafeBinaryPath(options.binaryPath, "minikube") : "minikube";
+    return this.runBinary("minikube", binary, args, {
+      ...options,
+      timeoutMs: options.timeoutMs ?? DEFAULT_MINIKUBE_TIMEOUT_MS
+    });
+  }
+  /**
+   * Executes a server-side Helm command (`dryRun`, `install`, `rollback`, `uninstall`)
+   * with strict credential isolation:
+   * - Token / exec-token / none: passes `HELM_KUBEAPISERVER`, `HELM_KUBETOKEN`,
+   *   `HELM_KUBEINSECURE_SKIP_TLS_VERIFY`, and public CA via existing file or ephemeral `0o600` CA-only PEM.
+   * - File-backed mTLS: passes existing read-only `KUBECONFIG` + `--kube-context <context>` ONLY if
+   *   `snapshot.existingSources.length > 0`.
+   * - NEVER writes bearer tokens, private keys, or credential-bearing kubeconfigs to temp files.
+   */
+  async runHelmWithClusterAuth(snapshot, contextName, args, options = {}) {
+    const safeContext = assertSafeCliArg(contextName, "context");
+    const ctx = snapshot.contexts.get(safeContext);
+    if (!ctx) {
+      throw new K8sTransportError("NOT_FOUND", `Kubernetes context "${safeContext}" not found.`, 404);
+    }
+    const cluster = snapshot.clusters.get(ctx.cluster);
+    if (!cluster) {
+      throw new K8sTransportError(
+        "NOT_FOUND",
+        `Cluster "${ctx.cluster}" referenced by context "${safeContext}" not found.`,
+        404
+      );
+    }
+    const user = ctx.user ? snapshot.users.get(ctx.user) : void 0;
+    const childEnv = { ...options.env ?? {} };
+    const finalArgs = [...args];
+    const extraSecrets = [...options.extraSecrets ?? []];
+    let tempCaFile;
+    const usesFileBackedMtls = Boolean(
+      user && (user.clientCertificate || user.clientKey || user.clientCertificateData || user.clientKeyData)
+    );
+    try {
+      if (this.authResolver) {
+        const resolved = await this.authResolver.resolveAuth(snapshot, safeContext, options.signal);
+        for (const s of resolved.secretValues) {
+          if (s) extraSecrets.push(s);
+        }
+        if (resolved.cert && resolved.key) {
+          if (snapshot.existingSources.length === 0) {
+            throw new K8sTransportError(
+              "UNAVAILABLE",
+              "mTLS client private keys are never written to temporary files; provide a file-backed kubeconfig for server-side Helm operations.",
+              503
+            );
+          }
+          childEnv.KUBECONFIG = snapshot.existingSources.join(path6.delimiter);
+          finalArgs.push("--kube-context", safeContext);
+        } else {
+          childEnv.HELM_KUBEAPISERVER = resolved.server;
+          const authHeader = resolved.headers.Authorization;
+          if (authHeader && authHeader.startsWith("Bearer ")) {
+            const token = authHeader.slice("Bearer ".length).trim();
+            if (token) {
+              childEnv.HELM_KUBETOKEN = token;
+              extraSecrets.push(token);
+            }
+          } else if (authHeader && authHeader.startsWith("Basic ")) {
+            if (snapshot.existingSources.length > 0) {
+              delete childEnv.HELM_KUBEAPISERVER;
+              childEnv.KUBECONFIG = snapshot.existingSources.join(path6.delimiter);
+              finalArgs.push("--kube-context", safeContext);
+            }
+          }
+          if (!resolved.rejectUnauthorized) {
+            childEnv.HELM_KUBEINSECURE_SKIP_TLS_VERIFY = "true";
+          } else if (cluster.certificateAuthority) {
+            const caPath = path6.isAbsolute(cluster.certificateAuthority) ? cluster.certificateAuthority : path6.resolve(cluster.sourceDir, cluster.certificateAuthority);
+            childEnv.HELM_KUBECAFILE = caPath;
+          } else if (resolved.ca) {
+            tempCaFile = path6.join(this.tempDir, `orca-helm-ca-${randomBytes6(12).toString("hex")}.crt`);
+            await writeFile(tempCaFile, resolved.ca, { mode: 384 });
+            await chmod2(tempCaFile, 384);
+            childEnv.HELM_KUBECAFILE = tempCaFile;
+          }
+        }
+      } else if (usesFileBackedMtls) {
+        if (snapshot.existingSources.length === 0) {
+          throw new K8sTransportError(
+            "UNAVAILABLE",
+            "mTLS kubeconfig sources are required for server-side Helm commands.",
+            503
+          );
+        }
+        childEnv.KUBECONFIG = snapshot.existingSources.join(path6.delimiter);
+        finalArgs.push("--kube-context", safeContext);
+      } else {
+        childEnv.HELM_KUBEAPISERVER = cluster.server.replace(/\/+$/, "");
+        if (user?.token) {
+          childEnv.HELM_KUBETOKEN = user.token;
+          extraSecrets.push(user.token);
+        }
+        if (cluster.insecureSkipTlsVerify) {
+          childEnv.HELM_KUBEINSECURE_SKIP_TLS_VERIFY = "true";
+        }
+      }
+      return await this.runHelm(finalArgs, {
+        ...options,
+        env: childEnv,
+        extraSecrets
+      });
+    } finally {
+      if (tempCaFile) {
+        await unlink2(tempCaFile).catch(() => {
+        });
+      }
+    }
+  }
+  buildMinimalEnv(overrides) {
+    const env = {};
+    for (const key of ["PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TEMP", "TMP"]) {
+      if (this.baseEnv[key] !== void 0) {
+        env[key] = this.baseEnv[key];
+      }
+    }
+    if (overrides) {
+      for (const [k, v] of Object.entries(overrides)) {
+        if (v === void 0) {
+          delete env[k];
+        } else {
+          env[k] = v;
+        }
+      }
+    }
+    return env;
+  }
+  runBinary(tool, binary, args, options) {
+    const timeoutMs = options.timeoutMs ?? DEFAULT_HELM_TIMEOUT_MS;
+    const maxBytes = options.maxOutputBytes ?? MAX_CLI_OUTPUT_BYTES;
+    const extraSecrets = options.extraSecrets ?? [];
+    if (options.signal?.aborted) {
+      return Promise.reject(new K8sTransportError("CANCELLED", `${tool} command was cancelled.`));
+    }
+    const env = this.buildMinimalEnv(options.env);
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const finishError = (err) => {
+        if (settled) return;
+        settled = true;
+        options.signal?.removeEventListener("abort", onAbort);
+        reject(err);
+      };
+      const finishOk = (res) => {
+        if (settled) return;
+        settled = true;
+        options.signal?.removeEventListener("abort", onAbort);
+        resolve(res);
+      };
+      const child = execFile3(
+        binary,
+        args,
+        {
+          cwd: options.cwd,
+          env,
+          timeout: timeoutMs,
+          maxBuffer: maxBytes * 2,
+          windowsHide: true,
+          shell: false
+        },
+        (error, stdout, stderr) => {
+          this.activeChildren.delete(child);
+          const rawStdout = redactText(String(stdout ?? ""), extraSecrets);
+          const rawStderr = redactText(String(stderr ?? ""), extraSecrets);
+          const boundedStdout = truncateUtf8Text(rawStdout, maxBytes);
+          const boundedStderr = truncateUtf8Text(rawStderr, Math.min(maxBytes, 128 * 1024));
+          if (error) {
+            const errObj = error;
+            if (options.signal?.aborted) {
+              finishError(new K8sTransportError("CANCELLED", `${tool} command was cancelled.`));
+              return;
+            }
+            if (errObj.code === "ENOENT" || errObj.code === "EACCES") {
+              const hint = tool === "helm" ? "Configure settings.helmPath or install helm on PATH." : "Install minikube on PATH to manage local Minikube contexts.";
+              finishError(
+                new K8sTransportError(
+                  "UNAVAILABLE",
+                  `${tool} binary "${binary}" is not available. ${hint}`,
+                  503,
+                  { tool, binary, reason: errObj.code }
+                )
+              );
+              return;
+            }
+            if (errObj.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
+              finishError(
+                new K8sTransportError(
+                  "TOO_LARGE",
+                  `${tool} output exceeded the ${Math.floor(maxBytes / 1024)} KiB output limit.`,
+                  413
+                )
+              );
+              return;
+            }
+            if (errObj.killed) {
+              finishError(
+                new K8sTransportError(
+                  "TIMEOUT",
+                  `${tool} command timed out after ${timeoutMs}ms.`,
+                  504
+                )
+              );
+              return;
+            }
+            const exitCode = typeof errObj.code === "number" ? errObj.code : 1;
+            if (options.allowNonZeroExit) {
+              finishOk({
+                stdout: boundedStdout.text,
+                stderr: boundedStderr.text,
+                exitCode,
+                truncated: boundedStdout.truncated || boundedStderr.truncated,
+                binary
+              });
+              return;
+            }
+            const detail = boundedStderr.text.trim() || boundedStdout.text.trim() || redactErrorMessage(error, extraSecrets);
+            finishError(
+              new K8sTransportError(
+                "UNAVAILABLE",
+                `${tool} exited with code ${exitCode}: ${detail}`,
+                void 0,
+                { tool, exitCode }
+              )
+            );
+            return;
+          }
+          finishOk({
+            stdout: boundedStdout.text,
+            stderr: boundedStderr.text,
+            exitCode: 0,
+            truncated: boundedStdout.truncated || boundedStderr.truncated,
+            binary
+          });
+        }
+      );
+      this.activeChildren.add(child);
+      if (child.stdin) {
+        child.stdin.on("error", () => {
+        });
+        if (options.stdinText !== void 0) {
+          child.stdin.end(options.stdinText, "utf8");
+        } else {
+          child.stdin.end();
+        }
+      }
+      const onAbort = () => {
+        try {
+          child.kill("SIGTERM");
+        } catch {
+        }
+        finishError(new K8sTransportError("CANCELLED", `${tool} command was cancelled.`));
+      };
+      options.signal?.addEventListener("abort", onAbort, { once: true });
+    });
+  }
+};
+
+// src/worker/helm/chart-service.ts
+var MAX_CONVERT_DOCS = 16;
+var PARAMETER_NAME_RE = /^[a-zA-Z_][a-zA-Z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)*$/;
+var DEP_VERSION_RE = /^[A-Za-z0-9*^~>=<][A-Za-z0-9._+\-*^~>=<|\s,]{0,63}$/;
+var REPO_URL_RE = /^(?:https?:\/\/|oci:\/\/|file:\/\/)\S+$/i;
+async function writeFileAtomic(targetRealPath, content) {
+  const dir = path7.dirname(targetRealPath);
+  const tmpName = `.orca-helm-${randomBytes7(8).toString("hex")}.tmp`;
+  const tmpPath = path7.join(dir, tmpName);
+  try {
+    await writeFile2(tmpPath, content, { encoding: "utf8", mode: 420 });
+    await rename2(tmpPath, targetRealPath);
+  } catch (err) {
+    await unlink3(tmpPath).catch(() => {
+    });
+    throw err;
+  }
+}
+function assertValuesByteBudget(valuesYaml) {
+  if (valuesYaml === void 0) return void 0;
+  if (typeof valuesYaml !== "string") {
+    throw new K8sTransportError("INVALID_PARAMS", "valuesYaml must be a string.", 400);
+  }
+  if (Buffer.byteLength(valuesYaml, "utf8") > MAX_LOCAL_YAML_BYTES) {
+    throw new K8sTransportError(
+      "TOO_LARGE",
+      `valuesYaml exceeds the ${Math.floor(MAX_LOCAL_YAML_BYTES / 1024)} KiB limit.`,
+      413
+    );
+  }
+  return valuesYaml;
+}
+function parseDependencyTable(stdout) {
+  const lines = stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length > 0);
+  const entries = [];
+  for (const line of lines) {
+    if (/^NAME\s+VERSION\s+REPOSITORY/i.test(line)) continue;
+    if (/^WARNING:/i.test(line)) continue;
+    const cols = line.split(/\t+|\s{2,}/).map((c) => c.trim());
+    if (cols.length >= 3) {
+      entries.push({
+        name: cols[0] ?? "",
+        version: cols[1] ?? "",
+        repository: cols[2] ?? "",
+        status: cols[3] ?? "unknown"
+      });
+    }
+  }
+  return entries;
+}
+function parseLintOutput(output) {
+  const messages = [];
+  const lineRe = /^\[(INFO|WARNING|ERROR)\]\s+(?:([^:]+):\s+)?(.*)$/;
+  for (const rawLine of output.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    const match = lineRe.exec(line);
+    if (match) {
+      const severity = match[1];
+      const msgPath = match[2]?.trim();
+      const message = match[3]?.trim() || line;
+      messages.push({
+        severity,
+        ...msgPath ? { path: msgPath } : {},
+        message
+      });
+    }
+  }
+  return messages;
+}
+function splitRenderedManifests(yamlText) {
+  const chunks = yamlText.split(/^---\s*$/m);
+  const docs = [];
+  for (const chunk of chunks) {
+    const trimmed = chunk.trim();
+    if (!trimmed) continue;
+    let source;
+    const sourceMatch = /^#\s*Source:\s*(.+)$/m.exec(trimmed);
+    if (sourceMatch?.[1]) {
+      source = sourceMatch[1].trim();
+    }
+    let apiVersion;
+    let kind;
+    let name;
+    let namespace;
+    try {
+      const parsed = (0, import_yaml6.parse)(trimmed, { prettyErrors: false });
+      if (isRecord2(parsed)) {
+        if (typeof parsed.apiVersion === "string") apiVersion = parsed.apiVersion;
+        if (typeof parsed.kind === "string") kind = parsed.kind;
+        if (isRecord2(parsed.metadata)) {
+          if (typeof parsed.metadata.name === "string") name = parsed.metadata.name;
+          if (typeof parsed.metadata.namespace === "string") namespace = parsed.metadata.namespace;
+        }
+      }
+    } catch {
+    }
+    docs.push({
+      index: docs.length,
+      source,
+      apiVersion,
+      kind,
+      name,
+      namespace,
+      yaml: trimmed
+    });
+  }
+  return docs;
+}
+function maskTemplateExpressions(input) {
+  const tokens = /* @__PURE__ */ new Map();
+  let idx = 0;
+  const masked = input.replace(/\{\{[\s\S]*?\}\}/g, (match) => {
+    const key = `__ORCA_HELM_KEEP_${idx}__`;
+    idx += 1;
+    tokens.set(key, match);
+    return `"${key}"`;
+  });
+  return { masked, tokens };
+}
+function unmaskTemplateExpressions(input, tokens) {
+  let out = input;
+  for (const [key, expr] of tokens.entries()) {
+    const quotedDouble = `"${key}"`;
+    const quotedSingle = `'${key}'`;
+    out = out.split(quotedDouble).join(expr);
+    out = out.split(quotedSingle).join(expr);
+    out = out.split(key).join(expr);
+  }
+  return out;
+}
+function parsePropertySegments(propertyPath) {
+  const trimmed = propertyPath.trim();
+  if (!trimmed || UNSAFE_SEGMENT_RE.test(trimmed)) {
+    throw new K8sTransportError("INVALID_PARAMS", "propertyPath must be a non-empty dot-separated YAML path.", 400);
+  }
+  const rawSegments = trimmed.split(".").map((s) => s.trim());
+  if (rawSegments.some((s) => s.length === 0 || s === "__proto__" || s === "constructor" || s === "prototype")) {
+    throw new K8sTransportError("INVALID_PARAMS", `Invalid propertyPath "${propertyPath}".`, 400);
+  }
+  return rawSegments.map((seg) => /^\d+$/.test(seg) ? Number(seg) : seg);
+}
+var UNSAFE_SEGMENT_RE = /[\0\r\n]/;
+function setNestedValue(root, dotPath, value) {
+  const parts = dotPath.split(".");
+  let current = root;
+  for (let i = 0; i < parts.length - 1; i += 1) {
+    const key = parts[i];
+    if (key === "__proto__" || key === "constructor" || key === "prototype") {
+      throw new K8sTransportError("INVALID_PARAMS", `Forbidden parameter segment "${key}".`, 400);
+    }
+    const existing = current[key];
+    if (!isRecord2(existing)) {
+      current[key] = {};
+    }
+    current = current[key];
+  }
+  const leafKey = parts[parts.length - 1];
+  if (leafKey === "__proto__" || leafKey === "constructor" || leafKey === "prototype") {
+    throw new K8sTransportError("INVALID_PARAMS", `Forbidden parameter segment "${leafKey}".`, 400);
+  }
+  current[leafKey] = value;
+}
+var HelmChartService = class {
+  cliAdapter;
+  repoService;
+  writeGate;
+  getHelmPath;
+  homeDir;
+  constructor(options) {
+    this.cliAdapter = options.cliAdapter;
+    this.repoService = options.repoService;
+    this.writeGate = options.writeGate;
+    this.getHelmPath = options.getHelmPath;
+    this.homeDir = options.homeDir;
+  }
+  /* ------------------------------------------------------------------------ */
+  /* 8 Inspection & Preview Commands                                          */
+  /* ------------------------------------------------------------------------ */
+  async version(signal) {
+    const res = await this.cliAdapter.runHelm(["version", "--short"], {
+      binaryPath: this.getHelmPath(),
+      signal
+    });
+    const raw = (res.stdout || res.stderr).trim();
+    const version = raw.split(/\r?\n/)[0]?.trim() || raw;
+    return {
+      version,
+      raw,
+      binary: res.binary
+    };
+  }
+  async inspectChart(params, signal) {
+    const chartRef = assertSafeChartRef(params.chartRef);
+    const version = params.version ? assertSafeVersion(params.version) : void 0;
+    const repoFlags = await this.repoService.getRepoCliFlags();
+    const args = ["show", "chart", chartRef, ...repoFlags];
+    if (version) {
+      args.push("--version", version);
+    }
+    const res = await this.cliAdapter.runHelm(args, {
+      binaryPath: this.getHelmPath(),
+      signal
+    });
+    return {
+      chartRef,
+      version,
+      chartYaml: res.stdout,
+      truncated: res.truncated
+    };
+  }
+  async fetchValues(params, signal) {
+    const chartRef = assertSafeChartRef(params.chartRef);
+    const version = params.version ? assertSafeVersion(params.version) : void 0;
+    const repoFlags = await this.repoService.getRepoCliFlags();
+    const args = ["show", "values", chartRef, ...repoFlags];
+    if (version) {
+      args.push("--version", version);
+    }
+    const res = await this.cliAdapter.runHelm(args, {
+      binaryPath: this.getHelmPath(),
+      signal
+    });
+    return {
+      chartRef,
+      version,
+      valuesYaml: res.stdout,
+      truncated: res.truncated
+    };
+  }
+  async dependencies(params, signal) {
+    const chartTarget = await validateLocalPath(params.chartDir, {
+      mustExist: true,
+      expectDir: true,
+      rejectSymlink: true,
+      homeDir: this.homeDir,
+      label: "chartDir"
+    });
+    const res = await this.cliAdapter.runHelm(["dependency", "list", chartTarget.realPath], {
+      binaryPath: this.getHelmPath(),
+      signal
+    });
+    return {
+      chartDir: chartTarget.realPath,
+      dependencies: parseDependencyTable(res.stdout),
+      raw: res.stdout
+    };
+  }
+  async template(params, signal) {
+    const releaseName = assertSafeReleaseName(params.releaseName);
+    const chartRef = assertSafeChartRef(params.chartRef);
+    const version = params.version ? assertSafeVersion(params.version) : void 0;
+    const namespace = params.namespace ? assertSafeNamespace(params.namespace) : void 0;
+    const valuesYaml = assertValuesByteBudget(params.valuesYaml);
+    const repoFlags = await this.repoService.getRepoCliFlags();
+    const args = ["template", releaseName, chartRef, ...repoFlags];
+    if (version) args.push("--version", version);
+    if (namespace) args.push("--namespace", namespace);
+    if (valuesYaml && valuesYaml.trim().length > 0) {
+      args.push("-f", "-");
+    }
+    const res = await this.cliAdapter.runHelm(args, {
+      binaryPath: this.getHelmPath(),
+      stdinText: valuesYaml && valuesYaml.trim().length > 0 ? valuesYaml : void 0,
+      signal
+    });
+    return {
+      yaml: res.stdout,
+      truncated: res.truncated
+    };
+  }
+  async templatePreview(params, signal) {
+    const releaseName = assertSafeReleaseName(params.releaseName);
+    const chartRef = assertSafeChartRef(params.chartRef);
+    const version = params.version ? assertSafeVersion(params.version) : void 0;
+    const namespace = params.namespace ? assertSafeNamespace(params.namespace) : void 0;
+    const rendered = await this.template(params, signal);
+    let documents = splitRenderedManifests(rendered.yaml);
+    let rawYaml = rendered.yaml;
+    let truncated = rendered.truncated;
+    const maxBudget = MAX_RESPONSE_BYTES - 16 * 1024;
+    const measure = () => Buffer.byteLength(
+      JSON.stringify({ releaseName, chartRef, version, namespace, documents, rawYaml, truncated }),
+      "utf8"
+    );
+    if (measure() > maxBudget) {
+      truncated = true;
+      const halfBudget = Math.floor(maxBudget / 2);
+      rawYaml = truncateUtf8Text(rawYaml, halfBudget).text;
+      while (documents.length > 1 && measure() > maxBudget) {
+        documents = documents.slice(0, documents.length - 1);
+      }
+      if (documents.length === 1 && measure() > maxBudget) {
+        documents = [
+          {
+            ...documents[0],
+            yaml: truncateUtf8Text(documents[0].yaml, Math.floor(maxBudget / 3)).text
+          }
+        ];
+      }
+    }
+    return {
+      releaseName,
+      chartRef,
+      version,
+      namespace,
+      documents,
+      rawYaml,
+      truncated
+    };
+  }
+  async lint(params, signal) {
+    const chartTarget = await validateLocalPath(params.chartDir, {
+      mustExist: true,
+      expectDir: true,
+      rejectSymlink: true,
+      homeDir: this.homeDir,
+      label: "chartDir"
+    });
+    const valuesYaml = assertValuesByteBudget(params.valuesYaml);
+    const args = ["lint", chartTarget.realPath];
+    if (valuesYaml && valuesYaml.trim().length > 0) {
+      args.push("-f", "-");
+    }
+    const res = await this.cliAdapter.runHelm(args, {
+      binaryPath: this.getHelmPath(),
+      stdinText: valuesYaml && valuesYaml.trim().length > 0 ? valuesYaml : void 0,
+      allowNonZeroExit: true,
+      signal
+    });
+    const combined = [res.stdout.trim(), res.stderr.trim()].filter(Boolean).join("\n");
+    const bounded = truncateUtf8Text(combined, MAX_CLI_OUTPUT_BYTES);
+    const messages = parseLintOutput(bounded.text);
+    return {
+      chartDir: chartTarget.realPath,
+      passed: res.exitCode === 0,
+      exitCode: res.exitCode,
+      messages,
+      output: bounded.text,
+      truncated: res.truncated || bounded.truncated
+    };
+  }
+  async dryRun(snapshot, params, signal) {
+    const context = assertSafeCliArg(params.context, "context");
+    const namespace = assertSafeNamespace(params.namespace);
+    const releaseName = assertSafeReleaseName(params.releaseName);
+    const chartRef = assertSafeChartRef(params.chartRef);
+    const version = params.version ? assertSafeVersion(params.version) : void 0;
+    const valuesYaml = assertValuesByteBudget(params.valuesYaml);
+    const repoFlags = await this.repoService.getRepoCliFlags();
+    const args = ["install", "--dry-run", "--debug", releaseName, chartRef, "--namespace", namespace, ...repoFlags];
+    if (version) args.push("--version", version);
+    if (valuesYaml && valuesYaml.trim().length > 0) {
+      args.push("-f", "-");
+    }
+    const res = await this.cliAdapter.runHelmWithClusterAuth(snapshot, context, args, {
+      binaryPath: this.getHelmPath(),
+      stdinText: valuesYaml && valuesYaml.trim().length > 0 ? valuesYaml : void 0,
+      signal
+    });
+    return {
+      context,
+      namespace,
+      releaseName,
+      chartRef,
+      version,
+      output: res.stdout || res.stderr,
+      truncated: res.truncated
+    };
+  }
+  /* ------------------------------------------------------------------------ */
+  /* 7 Authoring & Packaging Commands (Write-Gated + Path/Symlink Validated)  */
+  /* ------------------------------------------------------------------------ */
+  async fetch(params, signal) {
+    const chartRef = assertSafeChartRef(params.chartRef);
+    const version = params.version ? assertSafeVersion(params.version) : void 0;
+    const rawDest = assertSafeCliArg(params.destinationDir, "destinationDir");
+    return this.writeGate.execute({
+      op: "helm.fetch",
+      clientEpoch: params.clientEpoch,
+      requireEpoch: false,
+      dedupeKey: `fetch:${chartRef}:${rawDest}`,
+      targetLabel: `Helm Fetch ${chartRef} -> ${rawDest}`,
+      requireConfirmedFlag: true,
+      confirmed: params.confirmed,
+      run: async () => {
+        const dest = await validateLocalPath(rawDest, {
+          mustExist: true,
+          expectDir: true,
+          rejectSymlink: true,
+          homeDir: this.homeDir,
+          label: "destinationDir"
+        });
+        const repoFlags = await this.repoService.getRepoCliFlags();
+        const args = ["pull", chartRef, "--destination", dest.realPath, ...repoFlags];
+        if (version) args.push("--version", version);
+        if (params.untar) args.push("--untar");
+        const res = await this.cliAdapter.runHelm(args, {
+          binaryPath: this.getHelmPath(),
+          signal
+        });
+        return {
+          action: "fetch",
+          ok: true,
+          target: chartRef,
+          path: dest.realPath,
+          output: res.stdout || res.stderr,
+          truncated: res.truncated,
+          message: `Fetched "${chartRef}" into ${dest.realPath}.`
+        };
+      }
+    });
+  }
+  async depUp(params, signal) {
+    const rawDir = assertSafeCliArg(params.chartDir, "chartDir");
+    return this.writeGate.execute({
+      op: "helm.depUp",
+      clientEpoch: params.clientEpoch,
+      requireEpoch: false,
+      dedupeKey: `depUp:${rawDir}`,
+      targetLabel: `Helm Dependency Update ${rawDir}`,
+      requireConfirmedFlag: true,
+      confirmed: params.confirmed,
+      run: async () => {
+        const chartDir = await validateLocalPath(rawDir, {
+          mustExist: true,
+          expectDir: true,
+          rejectSymlink: true,
+          homeDir: this.homeDir,
+          label: "chartDir"
+        });
+        await validatePathInsideBase(chartDir.realPath, "Chart.yaml", {
+          mustExist: true,
+          rejectSymlink: true,
+          maxBytes: MAX_LOCAL_YAML_BYTES,
+          label: "Chart.yaml"
+        });
+        const repoFlags = await this.repoService.getRepoCliFlags();
+        const res = await this.cliAdapter.runHelm(
+          ["dependency", "update", chartDir.realPath, ...repoFlags],
+          {
+            binaryPath: this.getHelmPath(),
+            signal
+          }
+        );
+        return {
+          action: "depUp",
+          ok: true,
+          target: chartDir.realPath,
+          path: chartDir.realPath,
+          output: res.stdout || res.stderr,
+          truncated: res.truncated,
+          message: `Updated Helm chart dependencies in ${chartDir.realPath}.`
+        };
+      }
+    });
+  }
+  async create(params, signal) {
+    const rawParent = assertSafeCliArg(params.parentDir, "parentDir");
+    const chartName = assertSafeChartName(params.chartName);
+    return this.writeGate.execute({
+      op: "helm.create",
+      clientEpoch: params.clientEpoch,
+      requireEpoch: false,
+      dedupeKey: `create:${rawParent}:${chartName}`,
+      targetLabel: `Helm Create ${chartName} in ${rawParent}`,
+      requireConfirmedFlag: true,
+      confirmed: params.confirmed,
+      run: async () => {
+        const parent = await validateLocalPath(rawParent, {
+          mustExist: true,
+          expectDir: true,
+          rejectSymlink: true,
+          homeDir: this.homeDir,
+          label: "parentDir"
+        });
+        const targetPath = path7.join(parent.realPath, chartName);
+        let exists = false;
+        try {
+          await lstat4(targetPath);
+          exists = true;
+        } catch {
+          exists = false;
+        }
+        if (exists) {
+          throw new K8sTransportError(
+            "CONFLICT",
+            `Target chart directory already exists: ${targetPath}`,
+            409
+          );
+        }
+        const res = await this.cliAdapter.runHelm(["create", targetPath], {
+          binaryPath: this.getHelmPath(),
+          signal
+        });
+        return {
+          action: "create",
+          ok: true,
+          target: chartName,
+          path: targetPath,
+          output: res.stdout || res.stderr,
+          truncated: res.truncated,
+          message: `Created Helm chart "${chartName}" at ${targetPath}.`
+        };
+      }
+    });
+  }
+  async packageChart(params, signal) {
+    const rawChartDir = assertSafeCliArg(params.chartDir, "chartDir");
+    const rawDestDir = params.destinationDir?.trim() ? assertSafeCliArg(params.destinationDir, "destinationDir") : void 0;
+    return this.writeGate.execute({
+      op: "helm.package",
+      clientEpoch: params.clientEpoch,
+      requireEpoch: false,
+      dedupeKey: `package:${rawChartDir}:${rawDestDir ?? ""}`,
+      targetLabel: `Helm Package ${rawChartDir}`,
+      requireConfirmedFlag: true,
+      confirmed: params.confirmed,
+      run: async () => {
+        const chartDir = await validateLocalPath(rawChartDir, {
+          mustExist: true,
+          expectDir: true,
+          rejectSymlink: true,
+          homeDir: this.homeDir,
+          label: "chartDir"
+        });
+        await validatePathInsideBase(chartDir.realPath, "Chart.yaml", {
+          mustExist: true,
+          rejectSymlink: true,
+          maxBytes: MAX_LOCAL_YAML_BYTES,
+          label: "Chart.yaml"
+        });
+        const args = ["package", chartDir.realPath];
+        let destRealPath = chartDir.realPath;
+        if (rawDestDir) {
+          const dest = await validateLocalPath(rawDestDir, {
+            mustExist: true,
+            expectDir: true,
+            rejectSymlink: true,
+            homeDir: this.homeDir,
+            label: "destinationDir"
+          });
+          destRealPath = dest.realPath;
+          args.push("--destination", dest.realPath);
+        }
+        const res = await this.cliAdapter.runHelm(args, {
+          binaryPath: this.getHelmPath(),
+          cwd: destRealPath,
+          signal
+        });
+        return {
+          action: "package",
+          ok: true,
+          target: chartDir.realPath,
+          path: destRealPath,
+          output: res.stdout || res.stderr,
+          truncated: res.truncated,
+          message: `Packaged Helm chart from ${chartDir.realPath}.`
+        };
+      }
+    });
+  }
+  /**
+   * Atomically updates `Chart.yaml` dependencies without any shell execution, preventing duplicates.
+   */
+  async insertDependency(params) {
+    const rawChartDir = assertSafeCliArg(params.chartDir, "chartDir");
+    const name = assertSafeChartName(params.name);
+    const version = assertSafeCliArg(params.version, "version", DEP_VERSION_RE);
+    const repository = assertSafeCliArg(params.repository, "repository", REPO_URL_RE);
+    return this.writeGate.execute({
+      op: "helm.insertDependency",
+      clientEpoch: params.clientEpoch,
+      requireEpoch: false,
+      dedupeKey: `insertDep:${rawChartDir}:${name}`,
+      targetLabel: `Insert Dependency ${name}@${version} into ${rawChartDir}`,
+      requireConfirmedFlag: true,
+      confirmed: params.confirmed,
+      run: async () => {
+        const chartDir = await validateLocalPath(rawChartDir, {
+          mustExist: true,
+          expectDir: true,
+          rejectSymlink: true,
+          homeDir: this.homeDir,
+          label: "chartDir"
+        });
+        const chartYaml = await validatePathInsideBase(chartDir.realPath, "Chart.yaml", {
+          mustExist: true,
+          rejectSymlink: true,
+          maxBytes: MAX_LOCAL_YAML_BYTES,
+          label: "Chart.yaml"
+        });
+        const rawContent = await readFile5(chartYaml.realPath, "utf8");
+        let parsed;
+        try {
+          parsed = (0, import_yaml6.parse)(rawContent, { prettyErrors: false });
+        } catch (err) {
+          throw new K8sTransportError(
+            "INVALID_PARAMS",
+            `Failed to parse Chart.yaml: ${redactErrorMessage(err)}`,
+            400
+          );
+        }
+        if (!isRecord2(parsed)) {
+          throw new K8sTransportError("INVALID_PARAMS", "Chart.yaml must be a YAML mapping.", 400);
+        }
+        const existingDeps = Array.isArray(parsed.dependencies) ? parsed.dependencies : [];
+        const duplicate = existingDeps.some(
+          (dep) => isRecord2(dep) && dep.name === name && (dep.repository === repository || !dep.repository)
+        );
+        if (duplicate) {
+          throw new K8sTransportError(
+            "CONFLICT",
+            `Dependency "${name}" (${repository}) already exists in Chart.yaml.`,
+            409
+          );
+        }
+        const nextDeps = [...existingDeps, { name, version, repository }];
+        const nextDoc = {
+          ...parsed,
+          dependencies: nextDeps
+        };
+        const serialized = (0, import_yaml6.stringify)(nextDoc, { lineWidth: 0 });
+        await writeFileAtomic(chartYaml.realPath, serialized);
+        return {
+          action: "insertDependency",
+          ok: true,
+          target: `${name}@${version}`,
+          path: chartYaml.realPath,
+          output: serialized,
+          message: `Added dependency "${name}" (${version}) to ${chartYaml.realPath}.`
+        };
+      }
+    });
+  }
+  /**
+   * Converts a Kubernetes YAML buffer or validated local file into a Helm template
+   * with `{{ .Release.Name }}` / `{{ .Release.Namespace }}` scaffolding.
+   * When `writeFile` is true, enforces WriteGate (`readOnlyMode` 403) and symlink/path checks.
+   */
+  async convertToTemplate(params) {
+    const performTransform = async () => {
+      let sourceYaml = "";
+      if (typeof params.yaml === "string" && params.yaml.trim().length > 0) {
+        if (Buffer.byteLength(params.yaml, "utf8") > MAX_LOCAL_YAML_BYTES) {
+          throw new K8sTransportError("TOO_LARGE", "Input YAML exceeds the 1 MiB byte budget.", 413);
+        }
+        sourceYaml = params.yaml;
+      } else if (typeof params.filePath === "string" && params.filePath.trim().length > 0) {
+        const validatedFile = await validateLocalPath(params.filePath, {
+          mustExist: true,
+          expectFile: true,
+          rejectSymlink: true,
+          maxBytes: MAX_LOCAL_YAML_BYTES,
+          homeDir: this.homeDir,
+          label: "filePath"
+        });
+        sourceYaml = await readFile5(validatedFile.realPath, "utf8");
+      } else {
+        throw new K8sTransportError(
+          "INVALID_PARAMS",
+          "convertToTemplate requires either a non-empty yaml buffer or filePath.",
+          400
+        );
+      }
+      const parsedDocs = (0, import_yaml6.parseAllDocuments)(sourceYaml);
+      const nonEmptyDocs = parsedDocs.filter((d) => d.contents !== null);
+      if (nonEmptyDocs.length === 0) {
+        throw new K8sTransportError("INVALID_PARAMS", "Input YAML contains no valid Kubernetes manifests.", 400);
+      }
+      if (nonEmptyDocs.length > MAX_CONVERT_DOCS) {
+        throw new K8sTransportError(
+          "TOO_LARGE",
+          `Input contains ${nonEmptyDocs.length} YAML documents (max ${MAX_CONVERT_DOCS}).`,
+          413
+        );
+      }
+      const tokens = /* @__PURE__ */ new Map();
+      let tokenIdx = 0;
+      const makeToken = (expr) => {
+        const key = `__ORCA_CONV_${tokenIdx}__`;
+        tokenIdx += 1;
+        tokens.set(key, expr);
+        return key;
+      };
+      let replacements = 0;
+      const renderedDocs = [];
+      for (const doc of nonEmptyDocs) {
+        if (doc.errors.length > 0) {
+          throw new K8sTransportError(
+            "INVALID_PARAMS",
+            `Invalid YAML document: ${doc.errors[0]?.message ?? "parse error"}`,
+            400
+          );
+        }
+        const obj = doc.toJS();
+        if (!isRecord2(obj)) {
+          throw new K8sTransportError("INVALID_PARAMS", "Each Kubernetes manifest must be a YAML object.", 400);
+        }
+        const cloned = structuredClone(obj);
+        if (!isRecord2(cloned.metadata)) {
+          cloned.metadata = {};
+        }
+        const meta = cloned.metadata;
+        if (typeof meta.name === "string" && meta.name.trim().length > 0) {
+          const origName = meta.name.trim();
+          meta.name = makeToken(
+            nonEmptyDocs.length === 1 ? `{{ .Release.Name }}` : `{{ .Release.Name }}-${origName}`
+          );
+          replacements += 1;
+        } else {
+          meta.name = makeToken("{{ .Release.Name }}");
+          replacements += 1;
+        }
+        if (typeof meta.namespace === "string" && meta.namespace.trim().length > 0) {
+          meta.namespace = makeToken("{{ .Release.Namespace }}");
+          replacements += 1;
+        } else if (cloned.kind !== "Namespace" && cloned.kind !== "ClusterRole" && cloned.kind !== "ClusterRoleBinding") {
+          meta.namespace = makeToken("{{ .Release.Namespace }}");
+          replacements += 1;
+        }
+        const labels = isRecord2(meta.labels) ? { ...meta.labels } : {};
+        if (!("app.kubernetes.io/managed-by" in labels)) {
+          labels["app.kubernetes.io/managed-by"] = makeToken("{{ .Release.Service }}");
+          replacements += 1;
+        }
+        if (!("app.kubernetes.io/instance" in labels)) {
+          labels["app.kubernetes.io/instance"] = makeToken("{{ .Release.Name }}");
+          replacements += 1;
+        }
+        meta.labels = labels;
+        const outYaml = unmaskTemplateExpressions((0, import_yaml6.stringify)(cloned, { lineWidth: 0 }), tokens);
+        renderedDocs.push(outYaml.trimEnd());
+      }
+      return {
+        templateYaml: `${renderedDocs.join("\n---\n")}
+`,
+        replacements
+      };
+    };
+    if (!params.writeFile) {
+      const { templateYaml, replacements } = await performTransform();
+      return {
+        templateYaml,
+        replacements,
+        message: `Converted YAML into Helm template (${replacements} template expression(s)).`
+      };
+    }
+    const rawChartDir = assertSafeCliArg(params.chartDir ?? "", "chartDir");
+    const templateName = assertSafeTemplateFileName(params.templateName ?? "template.yaml");
+    return this.writeGate.execute({
+      op: "helm.convertToTemplate",
+      clientEpoch: params.clientEpoch,
+      requireEpoch: false,
+      dedupeKey: `convert:${rawChartDir}:${templateName}`,
+      targetLabel: `Convert to Template -> ${rawChartDir}/templates/${templateName}`,
+      requireConfirmedFlag: true,
+      confirmed: params.confirmed,
+      run: async () => {
+        const chartDir = await validateLocalPath(rawChartDir, {
+          mustExist: true,
+          expectDir: true,
+          rejectSymlink: true,
+          homeDir: this.homeDir,
+          label: "chartDir"
+        });
+        const { templateYaml, replacements } = await performTransform();
+        const templatesDir = path7.join(chartDir.realPath, "templates");
+        try {
+          const tStat = await lstat4(templatesDir);
+          if (tStat.isSymbolicLink() || !tStat.isDirectory()) {
+            throw new K8sTransportError(
+              "FORBIDDEN",
+              "Chart templates directory must be a regular non-symlink directory.",
+              403
+            );
+          }
+        } catch (err) {
+          if (err instanceof K8sTransportError) throw err;
+          await mkdir(templatesDir, { recursive: false });
+        }
+        const outTarget = await validatePathInsideBase(
+          chartDir.realPath,
+          path7.join("templates", templateName),
+          {
+            mustExist: false,
+            rejectSymlink: true,
+            label: "template file"
+          }
+        );
+        await writeFileAtomic(outTarget.realPath, templateYaml);
+        return {
+          templateYaml,
+          replacements,
+          writtenPath: outTarget.realPath,
+          message: `Wrote Helm template (${replacements} replacements) to ${outTarget.realPath}.`
+        };
+      }
+    });
+  }
+  /**
+   * Extracts a YAML property at `propertyPath` into `values.yaml` under `parameterName`
+   * and replaces the property in the template with `{{ .Values.<parameterName> }}`.
+   */
+  async parameterise(params) {
+    const propertyPath = assertSafeCliArg(params.propertyPath, "propertyPath");
+    const parameterName = assertSafeCliArg(params.parameterName, "parameterName", PARAMETER_NAME_RE);
+    if (typeof params.templateYaml !== "string" || !params.templateYaml.trim()) {
+      throw new K8sTransportError("INVALID_PARAMS", "templateYaml must be a non-empty string.", 400);
+    }
+    if (Buffer.byteLength(params.templateYaml, "utf8") > MAX_LOCAL_YAML_BYTES) {
+      throw new K8sTransportError("TOO_LARGE", "templateYaml exceeds the 1 MiB byte budget.", 413);
+    }
+    assertValuesByteBudget(params.valuesYaml);
+    const runTransform = (existingValuesText) => {
+      const segments = parsePropertySegments(propertyPath);
+      const { masked, tokens } = maskTemplateExpressions(params.templateYaml);
+      let parsedTemplate;
+      try {
+        parsedTemplate = (0, import_yaml6.parse)(masked, { prettyErrors: false });
+      } catch (err) {
+        throw new K8sTransportError(
+          "INVALID_PARAMS",
+          `Failed to parse templateYaml: ${redactErrorMessage(err)}`,
+          400
+        );
+      }
+      if (!isRecord2(parsedTemplate)) {
+        throw new K8sTransportError("INVALID_PARAMS", "templateYaml must parse into a YAML mapping.", 400);
+      }
+      let cursor = parsedTemplate;
+      for (let i = 0; i < segments.length - 1; i += 1) {
+        const seg = segments[i];
+        if (typeof seg === "number") {
+          if (!Array.isArray(cursor) || seg < 0 || seg >= cursor.length) {
+            throw new K8sTransportError(
+              "NOT_FOUND",
+              `Property path "${propertyPath}" not found at index ${seg}.`,
+              404
+            );
+          }
+          cursor = cursor[seg];
+        } else {
+          if (!isRecord2(cursor) || !(seg in cursor)) {
+            throw new K8sTransportError(
+              "NOT_FOUND",
+              `Property path "${propertyPath}" not found at key "${seg}".`,
+              404
+            );
+          }
+          cursor = cursor[seg];
+        }
+      }
+      const leaf = segments[segments.length - 1];
+      let extractedValue;
+      const exprSentinel = "__ORCA_PARAM_EXPR__";
+      tokens.set(exprSentinel, `{{ .Values.${parameterName} }}`);
+      if (typeof leaf === "number") {
+        if (!Array.isArray(cursor) || leaf < 0 || leaf >= cursor.length) {
+          throw new K8sTransportError(
+            "NOT_FOUND",
+            `Property path "${propertyPath}" not found at index ${leaf}.`,
+            404
+          );
+        }
+        extractedValue = cursor[leaf];
+        cursor[leaf] = exprSentinel;
+      } else {
+        if (!isRecord2(cursor) || !(leaf in cursor)) {
+          throw new K8sTransportError(
+            "NOT_FOUND",
+            `Property path "${propertyPath}" not found at key "${leaf}".`,
+            404
+          );
+        }
+        extractedValue = cursor[leaf];
+        cursor[leaf] = exprSentinel;
+      }
+      let valuesObj = {};
+      const baseValues = existingValuesText ?? params.valuesYaml ?? "";
+      if (baseValues.trim().length > 0) {
+        let parsedVals;
+        try {
+          parsedVals = (0, import_yaml6.parse)(baseValues, { prettyErrors: false });
+        } catch (err) {
+          throw new K8sTransportError(
+            "INVALID_PARAMS",
+            `Failed to parse valuesYaml: ${redactErrorMessage(err)}`,
+            400
+          );
+        }
+        if (isRecord2(parsedVals)) {
+          valuesObj = { ...parsedVals };
+        }
+      }
+      const cleanExtracted = typeof extractedValue === "string" ? unmaskTemplateExpressions(extractedValue, tokens) : extractedValue;
+      setNestedValue(valuesObj, parameterName, cleanExtracted);
+      const nextTemplateYaml = unmaskTemplateExpressions(
+        (0, import_yaml6.stringify)(parsedTemplate, { lineWidth: 0 }),
+        tokens
+      );
+      const nextValuesYaml = (0, import_yaml6.stringify)(valuesObj, { lineWidth: 0 });
+      return {
+        templateYaml: nextTemplateYaml,
+        valuesYaml: nextValuesYaml
+      };
+    };
+    if (!params.writeFile) {
+      const { templateYaml, valuesYaml } = runTransform();
+      return {
+        templateYaml,
+        valuesYaml,
+        propertyPath,
+        parameterName,
+        message: `Parameterised "${propertyPath}" as {{ .Values.${parameterName} }}.`
+      };
+    }
+    const rawChartDir = assertSafeCliArg(params.chartDir ?? "", "chartDir");
+    const rawRelPath = assertSafeCliArg(params.templateRelPath ?? "", "templateRelPath");
+    return this.writeGate.execute({
+      op: "helm.parameterise",
+      clientEpoch: params.clientEpoch,
+      requireEpoch: false,
+      dedupeKey: `parameterise:${rawChartDir}:${rawRelPath}:${parameterName}`,
+      targetLabel: `Parameterise ${rawRelPath} (${propertyPath} -> ${parameterName})`,
+      requireConfirmedFlag: true,
+      confirmed: params.confirmed,
+      run: async () => {
+        const chartDir = await validateLocalPath(rawChartDir, {
+          mustExist: true,
+          expectDir: true,
+          rejectSymlink: true,
+          homeDir: this.homeDir,
+          label: "chartDir"
+        });
+        const templateFile = await validatePathInsideBase(chartDir.realPath, rawRelPath, {
+          mustExist: false,
+          rejectSymlink: true,
+          maxBytes: MAX_LOCAL_YAML_BYTES,
+          label: "templateRelPath"
+        });
+        const valuesFile = await validatePathInsideBase(chartDir.realPath, "values.yaml", {
+          mustExist: false,
+          rejectSymlink: true,
+          maxBytes: MAX_LOCAL_YAML_BYTES,
+          label: "values.yaml"
+        });
+        let diskValuesText = params.valuesYaml;
+        if (diskValuesText === void 0 && valuesFile.exists) {
+          diskValuesText = await readFile5(valuesFile.realPath, "utf8");
+        }
+        const { templateYaml, valuesYaml } = runTransform(diskValuesText);
+        await writeFileAtomic(templateFile.realPath, templateYaml);
+        await writeFileAtomic(valuesFile.realPath, valuesYaml);
+        return {
+          templateYaml,
+          valuesYaml,
+          propertyPath,
+          parameterName,
+          writtenTemplatePath: templateFile.realPath,
+          writtenValuesPath: valuesFile.realPath,
+          message: `Parameterised "${propertyPath}" -> {{ .Values.${parameterName} }} and updated ${templateFile.realPath} & ${valuesFile.realPath}.`
+        };
+      }
+    });
+  }
+};
+
+// src/worker/helm/handlers.ts
+function strParam2(params, key, fallback = "") {
+  const value = params[key];
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : fallback;
+}
+function rawStrParam(params, key) {
+  const value = params[key];
+  return typeof value === "string" ? value : void 0;
+}
+function numParam2(params, key) {
+  const value = params[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : void 0;
+}
+async function handlePhase5Operation(deps, input, signal) {
+  const snapshot = deps.getSnapshot();
+  const epoch = snapshot.identityEpoch;
+  const params = input.params ?? {};
+  const resolveContext2 = () => strParam2(params, "context") || input.context || snapshot.activeContext || "";
+  const resolveNamespace = () => strParam2(params, "namespace") || input.namespace || snapshot.activeNamespace || "default";
+  const requireValidEpoch = () => {
+    if (!input.identityEpoch || input.identityEpoch !== epoch) {
+      return errorResponse(
+        "EXPIRED",
+        "Client identityEpoch is missing or stale. Refresh explorer state before retrying.",
+        { expectedEpoch: epoch },
+        epoch
+      );
+    }
+    return null;
+  };
+  switch (input.op) {
+    /* ---------------------------------------------------------------------- */
+    /* Helm Repos Explorer                                                    */
+    /* ---------------------------------------------------------------------- */
+    case "helm.repos.list": {
+      const data = await deps.repoService.listRepos();
+      return okResponse(data, epoch);
+    }
+    case "helm.repos.getChildren": {
+      const nodeId = strParam2(params, "nodeId");
+      const nodeKind = strParam2(params, "nodeKind");
+      if (!nodeKind || nodeKind !== "root" && nodeKind !== "helm-repo" && nodeKind !== "helm-chart") {
+        return errorResponse(
+          "INVALID_PARAMS",
+          'helm.repos.getChildren requires nodeKind ("root" | "helm-repo" | "helm-chart").',
+          void 0,
+          epoch
+        );
+      }
+      const data = await deps.repoService.getChildren({
+        nodeId,
+        nodeKind,
+        repoName: strParam2(params, "repoName") || void 0,
+        chartName: strParam2(params, "chartName") || void 0
+      });
+      return okResponse(data, epoch);
+    }
+    case "helm.repos.refresh": {
+      const data = await deps.repoService.refreshRepos(signal);
+      return okResponse(data, epoch);
+    }
+    /* ---------------------------------------------------------------------- */
+    /* 8 Helm Chart Inspection & Preview Commands                             */
+    /* ---------------------------------------------------------------------- */
+    case "helm.version": {
+      const data = await deps.chartService.version(signal);
+      return okResponse(data, epoch);
+    }
+    case "helm.inspectChart": {
+      const data = await deps.chartService.inspectChart(
+        {
+          chartRef: strParam2(params, "chartRef"),
+          version: strParam2(params, "version") || void 0
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    case "helm.fetchValues": {
+      const data = await deps.chartService.fetchValues(
+        {
+          chartRef: strParam2(params, "chartRef"),
+          version: strParam2(params, "version") || void 0
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    case "helm.dependencies": {
+      const data = await deps.chartService.dependencies(
+        { chartDir: strParam2(params, "chartDir") },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    case "helm.template": {
+      const data = await deps.chartService.template(
+        {
+          releaseName: strParam2(params, "releaseName"),
+          chartRef: strParam2(params, "chartRef"),
+          version: strParam2(params, "version") || void 0,
+          namespace: strParam2(params, "namespace") || void 0,
+          valuesYaml: rawStrParam(params, "valuesYaml")
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    case "helm.templatePreview": {
+      const data = await deps.chartService.templatePreview(
+        {
+          releaseName: strParam2(params, "releaseName"),
+          chartRef: strParam2(params, "chartRef"),
+          version: strParam2(params, "version") || void 0,
+          namespace: strParam2(params, "namespace") || void 0,
+          valuesYaml: rawStrParam(params, "valuesYaml")
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    case "helm.lint": {
+      const data = await deps.chartService.lint(
+        {
+          chartDir: strParam2(params, "chartDir"),
+          valuesYaml: rawStrParam(params, "valuesYaml")
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    case "helm.dryRun": {
+      const epochErr = requireValidEpoch();
+      if (epochErr) return epochErr;
+      const data = await deps.chartService.dryRun(
+        snapshot,
+        {
+          context: resolveContext2(),
+          namespace: resolveNamespace(),
+          releaseName: strParam2(params, "releaseName"),
+          chartRef: strParam2(params, "chartRef"),
+          version: strParam2(params, "version") || void 0,
+          valuesYaml: rawStrParam(params, "valuesYaml")
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    /* ---------------------------------------------------------------------- */
+    /* 7 Helm Chart Authoring & Packaging Commands                            */
+    /* ---------------------------------------------------------------------- */
+    case "helm.fetch": {
+      const data = await deps.chartService.fetch(
+        {
+          chartRef: strParam2(params, "chartRef"),
+          version: strParam2(params, "version") || void 0,
+          destinationDir: strParam2(params, "destinationDir"),
+          untar: params.untar === true,
+          confirmed: params.confirmed === true,
+          clientEpoch: input.identityEpoch
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    case "helm.depUp": {
+      const data = await deps.chartService.depUp(
+        {
+          chartDir: strParam2(params, "chartDir"),
+          confirmed: params.confirmed === true,
+          clientEpoch: input.identityEpoch
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    case "helm.create": {
+      const data = await deps.chartService.create(
+        {
+          parentDir: strParam2(params, "parentDir"),
+          chartName: strParam2(params, "chartName"),
+          confirmed: params.confirmed === true,
+          clientEpoch: input.identityEpoch
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    case "helm.package": {
+      const data = await deps.chartService.packageChart(
+        {
+          chartDir: strParam2(params, "chartDir"),
+          destinationDir: strParam2(params, "destinationDir") || void 0,
+          confirmed: params.confirmed === true,
+          clientEpoch: input.identityEpoch
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    case "helm.insertDependency": {
+      const data = await deps.chartService.insertDependency({
+        chartDir: strParam2(params, "chartDir"),
+        name: strParam2(params, "name"),
+        version: strParam2(params, "version"),
+        repository: strParam2(params, "repository"),
+        confirmed: params.confirmed === true,
+        clientEpoch: input.identityEpoch
+      });
+      return okResponse(data, epoch);
+    }
+    case "helm.convertToTemplate": {
+      const writeFileFlag = params.writeFile === true;
+      if (!writeFileFlag && input.identityEpoch && input.identityEpoch !== epoch) {
+        return errorResponse(
+          "EXPIRED",
+          "Client identityEpoch is stale. Refresh explorer state before retrying.",
+          { expectedEpoch: epoch },
+          epoch
+        );
+      }
+      const data = await deps.chartService.convertToTemplate({
+        yaml: rawStrParam(params, "yaml"),
+        filePath: strParam2(params, "filePath") || void 0,
+        chartDir: strParam2(params, "chartDir") || void 0,
+        templateName: strParam2(params, "templateName") || void 0,
+        writeFile: writeFileFlag,
+        confirmed: params.confirmed === true,
+        clientEpoch: input.identityEpoch
+      });
+      return okResponse(data, epoch);
+    }
+    case "helm.parameterise": {
+      const writeFileFlag = params.writeFile === true;
+      if (!writeFileFlag && input.identityEpoch && input.identityEpoch !== epoch) {
+        return errorResponse(
+          "EXPIRED",
+          "Client identityEpoch is stale. Refresh explorer state before retrying.",
+          { expectedEpoch: epoch },
+          epoch
+        );
+      }
+      const data = await deps.chartService.parameterise({
+        templateYaml: rawStrParam(params, "templateYaml") ?? "",
+        valuesYaml: rawStrParam(params, "valuesYaml"),
+        chartDir: strParam2(params, "chartDir") || void 0,
+        templateRelPath: strParam2(params, "templateRelPath") || void 0,
+        propertyPath: strParam2(params, "propertyPath"),
+        parameterName: strParam2(params, "parameterName"),
+        writeFile: writeFileFlag,
+        confirmed: params.confirmed === true,
+        clientEpoch: input.identityEpoch
+      });
+      return okResponse(data, epoch);
+    }
+    /* ---------------------------------------------------------------------- */
+    /* 4 Helm Release Lifecycle Commands                                      */
+    /* ---------------------------------------------------------------------- */
+    case "helm.release.get": {
+      const revision = numParam2(params, "revision");
+      const data = await deps.releaseService.getRelease(
+        snapshot,
+        {
+          context: resolveContext2(),
+          namespace: resolveNamespace(),
+          releaseName: strParam2(params, "releaseName"),
+          revision: revision ?? 0
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    case "helm.release.install": {
+      const data = await deps.releaseService.installRelease(
+        snapshot,
+        {
+          clientEpoch: input.identityEpoch,
+          context: resolveContext2(),
+          namespace: resolveNamespace(),
+          releaseName: strParam2(params, "releaseName"),
+          chartRef: strParam2(params, "chartRef"),
+          version: strParam2(params, "version") || void 0,
+          valuesYaml: rawStrParam(params, "valuesYaml"),
+          createNamespace: params.createNamespace === true,
+          confirmed: params.confirmed === true
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    case "helm.release.rollback": {
+      const revision = numParam2(params, "revision");
+      const data = await deps.releaseService.rollbackRelease(
+        snapshot,
+        {
+          clientEpoch: input.identityEpoch,
+          context: resolveContext2(),
+          namespace: resolveNamespace(),
+          releaseName: strParam2(params, "releaseName"),
+          revision: revision ?? 0,
+          confirmed: params.confirmed === true
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    case "helm.release.uninstall": {
+      const data = await deps.releaseService.uninstallRelease(
+        snapshot,
+        {
+          clientEpoch: input.identityEpoch,
+          context: resolveContext2(),
+          namespace: resolveNamespace(),
+          releaseName: strParam2(params, "releaseName"),
+          confirmName: typeof params.confirmName === "string" ? params.confirmName : void 0
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    /* ---------------------------------------------------------------------- */
+    /* 3 Minikube Context Controls                                            */
+    /* ---------------------------------------------------------------------- */
+    case "minikube.status": {
+      const data = await deps.minikubeService.status(
+        snapshot,
+        {
+          context: resolveContext2(),
+          profile: strParam2(params, "profile") || void 0
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    case "minikube.start": {
+      const data = await deps.minikubeService.start(
+        snapshot,
+        {
+          clientEpoch: input.identityEpoch,
+          context: resolveContext2(),
+          profile: strParam2(params, "profile") || void 0,
+          confirmed: params.confirmed === true
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    case "minikube.stop": {
+      const data = await deps.minikubeService.stop(
+        snapshot,
+        {
+          clientEpoch: input.identityEpoch,
+          context: resolveContext2(),
+          profile: strParam2(params, "profile") || void 0,
+          confirmed: params.confirmed === true
+        },
+        signal
+      );
+      return okResponse(data, epoch);
+    }
+    default:
+      return null;
+  }
+}
+
+// src/worker/helm/minikube-service.ts
+function isMinikubeContext2(contextName, clusterName, server) {
+  return isMinikubeContext(contextName, clusterName, server);
+}
+function parseMinikubeStatusOutput(context, profile, raw, exitCode) {
+  const trimmed = raw.trim();
+  let host;
+  let kubelet;
+  let apiserver;
+  let kubeconfig;
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (isRecord2(parsed)) {
+        if (typeof parsed.Host === "string") host = parsed.Host;
+        if (typeof parsed.Kubelet === "string") kubelet = parsed.Kubelet;
+        if (typeof parsed.APIServer === "string") apiserver = parsed.APIServer;
+        if (typeof parsed.Kubeconfig === "string") kubeconfig = parsed.Kubeconfig;
+      }
+    } catch {
+    }
+  }
+  if (!host && !kubelet && !apiserver) {
+    for (const line of trimmed.split(/\r?\n/)) {
+      const idx = line.indexOf(":");
+      if (idx === -1) continue;
+      const key = line.slice(0, idx).trim().toLowerCase();
+      const val = line.slice(idx + 1).trim();
+      if (key === "host") host = val;
+      else if (key === "kubelet") kubelet = val;
+      else if (key === "apiserver") apiserver = val;
+      else if (key === "kubeconfig") kubeconfig = val;
+    }
+  }
+  const running = exitCode === 0 && (host?.toLowerCase() === "running" || apiserver?.toLowerCase() === "running" || !host && !apiserver);
+  return {
+    context,
+    profile,
+    running,
+    host,
+    kubelet,
+    apiserver,
+    kubeconfig,
+    raw: trimmed
+  };
+}
+var MinikubeService = class {
+  cliAdapter;
+  writeGate;
+  getMinikubePath;
+  constructor(options) {
+    this.cliAdapter = options.cliAdapter;
+    this.writeGate = options.writeGate;
+    this.getMinikubePath = options.getMinikubePath;
+  }
+  resolveAndVerifyProfile(snapshot, contextName, profileOverride) {
+    const context = assertSafeCliArg(contextName, "context");
+    const ctx = snapshot.contexts.get(context);
+    if (!ctx) {
+      throw new K8sTransportError("NOT_FOUND", `Kubernetes context "${context}" not found.`, 404);
+    }
+    const cluster = snapshot.clusters.get(ctx.cluster);
+    if (!isMinikubeContext2(ctx.name, ctx.cluster, cluster?.server)) {
+      throw new K8sTransportError(
+        "FORBIDDEN",
+        `Context "${context}" is not a Minikube context. Minikube controls are only available for Minikube contexts.`,
+        403
+      );
+    }
+    const rawProfile = profileOverride?.trim() || ctx.name || "minikube";
+    const profile = assertSafeProfileName(rawProfile);
+    return { context, profile };
+  }
+  async status(snapshot, params, signal) {
+    const { context, profile } = this.resolveAndVerifyProfile(
+      snapshot,
+      params.context,
+      params.profile
+    );
+    const res = await this.cliAdapter.runMinikube(["status", "-p", profile, "-o", "json"], {
+      binaryPath: this.getMinikubePath?.(),
+      allowNonZeroExit: true,
+      signal
+    });
+    const combined = res.stdout.trim() || res.stderr.trim();
+    return parseMinikubeStatusOutput(context, profile, combined, res.exitCode);
+  }
+  async start(snapshot, params, signal) {
+    const { context, profile } = this.resolveAndVerifyProfile(
+      snapshot,
+      params.context,
+      params.profile
+    );
+    return this.writeGate.execute({
+      op: "minikube.start",
+      clientEpoch: params.clientEpoch,
+      requireEpoch: true,
+      dedupeKey: `minikube:start:${profile}`,
+      targetLabel: `Minikube Start (${profile})`,
+      requireConfirmedFlag: true,
+      confirmed: params.confirmed,
+      invalidateScopes: "ALL",
+      run: async () => {
+        const res = await this.cliAdapter.runMinikube(["start", "-p", profile], {
+          binaryPath: this.getMinikubePath?.(),
+          signal
+        });
+        return {
+          action: "start",
+          context,
+          profile,
+          ok: true,
+          output: res.stdout || res.stderr,
+          message: `Started Minikube profile "${profile}".`
+        };
+      }
+    });
+  }
+  async stop(snapshot, params, signal) {
+    const { context, profile } = this.resolveAndVerifyProfile(
+      snapshot,
+      params.context,
+      params.profile
+    );
+    return this.writeGate.execute({
+      op: "minikube.stop",
+      clientEpoch: params.clientEpoch,
+      requireEpoch: true,
+      dedupeKey: `minikube:stop:${profile}`,
+      targetLabel: `Minikube Stop (${profile})`,
+      requireConfirmedFlag: true,
+      confirmed: params.confirmed,
+      invalidateScopes: "ALL",
+      run: async () => {
+        const res = await this.cliAdapter.runMinikube(["stop", "-p", profile], {
+          binaryPath: this.getMinikubePath?.(),
+          signal
+        });
+        return {
+          action: "stop",
+          context,
+          profile,
+          ok: true,
+          output: res.stdout || res.stderr,
+          message: `Stopped Minikube profile "${profile}".`
+        };
+      }
+    });
+  }
+};
+
+// src/worker/helm/release-service.ts
+function assertPositiveRevision(revision) {
+  if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 1) {
+    throw new K8sTransportError(
+      "INVALID_PARAMS",
+      "revision must be a positive integer (>= 1).",
+      400
+    );
+  }
+  return revision;
+}
+function fitReleaseDetailToIpcBudget(detail, maxBytes) {
+  const measure = (candidate2) => Buffer.byteLength(JSON.stringify(candidate2), "utf8");
+  if (measure(detail) <= maxBytes) {
+    return detail;
+  }
+  const safeBodyBudget = Math.max(4096, maxBytes - 8192);
+  const manifestCap = Math.floor(safeBodyBudget * 0.55);
+  const valuesCap = Math.floor(safeBodyBudget * 0.3);
+  const notesCap = Math.floor(safeBodyBudget * 0.15);
+  const boundedManifest = truncateUtf8Text(detail.manifest, manifestCap);
+  const boundedValues = truncateUtf8Text(detail.valuesYaml, valuesCap);
+  const boundedNotes = truncateUtf8Text(detail.notes, notesCap);
+  const candidate = {
+    ...detail,
+    manifest: boundedManifest.text,
+    valuesYaml: boundedValues.text,
+    notes: boundedNotes.text,
+    truncated: true
+  };
+  if (measure(candidate) <= maxBytes) {
+    return candidate;
+  }
+  const tightManifest = truncateUtf8Text(candidate.manifest, Math.floor(manifestCap * 0.5));
+  const tightValues = truncateUtf8Text(candidate.valuesYaml, Math.floor(valuesCap * 0.5));
+  const tightNotes = truncateUtf8Text(candidate.notes, Math.floor(notesCap * 0.5));
+  return {
+    ...candidate,
+    manifest: tightManifest.text,
+    valuesYaml: tightValues.text,
+    notes: tightNotes.text,
+    truncated: true
+  };
+}
+var HelmReleaseService = class {
+  transport;
+  cliAdapter;
+  repoService;
+  writeGate;
+  getHelmPath;
+  maxInflatedBytes;
+  maxIpcResponseBytes;
+  constructor(options) {
+    this.transport = options.transport;
+    this.cliAdapter = options.cliAdapter;
+    this.repoService = options.repoService;
+    this.writeGate = options.writeGate;
+    this.getHelmPath = options.getHelmPath;
+    this.maxInflatedBytes = options.maxInflatedBytes ?? MAX_HELM_INFLATED_BYTES;
+    this.maxIpcResponseBytes = options.maxIpcResponseBytes ?? MAX_RESPONSE_BYTES;
+  }
+  async getRelease(snapshot, params, signal) {
+    const context = assertSafeCliArg(params.context, "context");
+    const namespace = assertSafeNamespace(params.namespace);
+    const releaseName = assertSafeReleaseName(params.releaseName);
+    const revision = assertPositiveRevision(params.revision);
+    const secretName = `sh.helm.release.v1.${releaseName}.v${revision}`;
+    const res = await this.transport.requestJson(snapshot, context, {
+      path: `/api/v1/namespaces/${encodeSeg(namespace)}/secrets/${encodeSeg(secretName)}`,
+      preferPartialMetadata: false,
+      signal
+    });
+    const decoded = decodeHelmReleaseDetail(res.data, this.maxInflatedBytes);
+    if (!decoded) {
+      throw new K8sTransportError(
+        "UNAVAILABLE",
+        `Helm release secret "${secretName}" could not be decoded or exceeded the inflated size limit.`,
+        422
+      );
+    }
+    const dto = {
+      context,
+      namespace: decoded.namespace,
+      releaseName: decoded.release,
+      revision: decoded.revision,
+      status: decoded.status,
+      updated: decoded.updated,
+      description: decoded.description,
+      chart: decoded.chart,
+      appVersion: decoded.appVersion,
+      manifest: decoded.manifest,
+      notes: decoded.notes,
+      valuesYaml: decoded.valuesYaml,
+      truncated: false
+    };
+    return fitReleaseDetailToIpcBudget(dto, this.maxIpcResponseBytes);
+  }
+  async installRelease(snapshot, params, signal) {
+    const context = assertSafeCliArg(params.context, "context");
+    const namespace = assertSafeNamespace(params.namespace);
+    const releaseName = assertSafeReleaseName(params.releaseName);
+    const chartRef = assertSafeChartRef(params.chartRef);
+    const version = params.version ? assertSafeVersion(params.version) : void 0;
+    if (params.valuesYaml !== void 0) {
+      if (typeof params.valuesYaml !== "string") {
+        throw new K8sTransportError("INVALID_PARAMS", "valuesYaml must be a string.", 400);
+      }
+      if (Buffer.byteLength(params.valuesYaml, "utf8") > MAX_LOCAL_YAML_BYTES) {
+        throw new K8sTransportError("TOO_LARGE", "valuesYaml exceeds the 1 MiB limit.", 413);
+      }
+    }
+    const hasValues = Boolean(params.valuesYaml && params.valuesYaml.trim().length > 0);
+    return this.writeGate.execute({
+      op: "helm.release.install",
+      clientEpoch: params.clientEpoch,
+      requireEpoch: true,
+      dedupeKey: `install:${context}:${namespace}:${releaseName}`,
+      targetLabel: `Helm Install ${namespace}/${releaseName} (${chartRef})`,
+      requireConfirmedFlag: true,
+      confirmed: params.confirmed,
+      invalidateScopes: [
+        `${snapshot.identityEpoch}:${context}:helm-releases:${namespace}`,
+        `${snapshot.identityEpoch}:${context}:secrets:${namespace}`
+      ],
+      validate: () => {
+        if (!snapshot.contexts.has(context)) {
+          throw new K8sTransportError("NOT_FOUND", `Kubernetes context "${context}" not found.`, 404);
+        }
+      },
+      run: async () => {
+        const repoFlags = await this.repoService.getRepoCliFlags();
+        const args = ["install", releaseName, chartRef, "--namespace", namespace, ...repoFlags];
+        if (version) args.push("--version", version);
+        if (params.createNamespace) args.push("--create-namespace");
+        if (hasValues) args.push("-f", "-");
+        const res = await this.cliAdapter.runHelmWithClusterAuth(snapshot, context, args, {
+          binaryPath: this.getHelmPath(),
+          stdinText: hasValues ? params.valuesYaml : void 0,
+          signal
+        });
+        return {
+          action: "install",
+          ok: true,
+          target: `${namespace}/${releaseName}`,
+          output: res.stdout || res.stderr,
+          truncated: res.truncated,
+          message: `Installed Helm release "${releaseName}" in namespace "${namespace}".`
+        };
+      }
+    });
+  }
+  async rollbackRelease(snapshot, params, signal) {
+    const context = assertSafeCliArg(params.context, "context");
+    const namespace = assertSafeNamespace(params.namespace);
+    const releaseName = assertSafeReleaseName(params.releaseName);
+    const revision = assertPositiveRevision(params.revision);
+    return this.writeGate.execute({
+      op: "helm.release.rollback",
+      clientEpoch: params.clientEpoch,
+      requireEpoch: true,
+      dedupeKey: `rollback:${context}:${namespace}:${releaseName}:r${revision}`,
+      targetLabel: `Helm Rollback ${namespace}/${releaseName} -> rev ${revision}`,
+      requireConfirmedFlag: true,
+      confirmed: params.confirmed,
+      invalidateScopes: [
+        `${snapshot.identityEpoch}:${context}:helm-releases:${namespace}`,
+        `${snapshot.identityEpoch}:${context}:secrets:${namespace}`
+      ],
+      validate: () => {
+        if (!snapshot.contexts.has(context)) {
+          throw new K8sTransportError("NOT_FOUND", `Kubernetes context "${context}" not found.`, 404);
+        }
+      },
+      run: async () => {
+        const args = ["rollback", releaseName, String(revision), "--namespace", namespace];
+        const res = await this.cliAdapter.runHelmWithClusterAuth(snapshot, context, args, {
+          binaryPath: this.getHelmPath(),
+          signal
+        });
+        return {
+          action: "rollback",
+          ok: true,
+          target: `${namespace}/${releaseName}`,
+          output: res.stdout || res.stderr,
+          truncated: res.truncated,
+          message: `Rolled back Helm release "${releaseName}" in "${namespace}" to revision ${revision}.`
+        };
+      }
+    });
+  }
+  async uninstallRelease(snapshot, params, signal) {
+    const context = assertSafeCliArg(params.context, "context");
+    const namespace = assertSafeNamespace(params.namespace);
+    const releaseName = assertSafeReleaseName(params.releaseName);
+    return this.writeGate.execute({
+      op: "helm.release.uninstall",
+      clientEpoch: params.clientEpoch,
+      requireEpoch: true,
+      dedupeKey: `uninstall:${context}:${namespace}:${releaseName}`,
+      targetLabel: `Helm Uninstall ${namespace}/${releaseName}`,
+      requireConfirmName: releaseName,
+      confirmName: params.confirmName,
+      invalidateScopes: [
+        `${snapshot.identityEpoch}:${context}:helm-releases:${namespace}`,
+        `${snapshot.identityEpoch}:${context}:secrets:${namespace}`
+      ],
+      validate: () => {
+        if (!snapshot.contexts.has(context)) {
+          throw new K8sTransportError("NOT_FOUND", `Kubernetes context "${context}" not found.`, 404);
+        }
+      },
+      run: async () => {
+        const args = ["uninstall", releaseName, "--namespace", namespace];
+        const res = await this.cliAdapter.runHelmWithClusterAuth(snapshot, context, args, {
+          binaryPath: this.getHelmPath(),
+          signal
+        });
+        return {
+          action: "uninstall",
+          ok: true,
+          target: `${namespace}/${releaseName}`,
+          output: res.stdout || res.stderr,
+          truncated: res.truncated,
+          message: `Uninstalled Helm release "${releaseName}" from namespace "${namespace}".`
+        };
+      }
+    });
+  }
+};
+
+// src/worker/helm/repo-service.ts
+var import_yaml7 = __toESM(require_dist(), 1);
+import { createHash as createHash3 } from "node:crypto";
+import { mkdir as mkdir2, readFile as readFile6, stat as stat4 } from "node:fs/promises";
+import { homedir as homedir4, tmpdir as tmpdir2 } from "node:os";
+import path8 from "node:path";
+var MAX_REPO_CONFIG_BYTES = 1024 * 1024;
+var MAX_REPO_INDEX_BYTES = 8 * 1024 * 1024;
+function stripHelmRepoPrefix(chartName, repoName) {
+  const prefix = `${repoName}/`;
+  if (chartName.startsWith(prefix)) {
+    return chartName.slice(prefix.length);
+  }
+  return chartName;
+}
+function resolveDefaultHelmPaths(options) {
+  const env = options.env ?? process.env;
+  const home = options.homeDir ?? homedir4();
+  const platform = options.platform ?? process.platform;
+  const envConfig = env.HELM_REPOSITORY_CONFIG?.trim();
+  const envCache = env.HELM_REPOSITORY_CACHE?.trim();
+  let defaultConfig;
+  let defaultCache;
+  if (platform === "darwin") {
+    defaultConfig = path8.join(home, "Library", "Preferences", "helm", "repositories.yaml");
+    defaultCache = path8.join(home, "Library", "Caches", "helm", "repository");
+  } else if (platform === "win32") {
+    const appData = env.APPDATA || path8.join(home, "AppData", "Roaming");
+    const localAppData = env.LOCALAPPDATA || path8.join(home, "AppData", "Local");
+    defaultConfig = path8.join(appData, "helm", "repositories.yaml");
+    defaultCache = path8.join(localAppData, "Temp", "helm", "repository");
+  } else {
+    const xdgConfig = env.XDG_CONFIG_HOME || path8.join(home, ".config");
+    const xdgCache = env.XDG_CACHE_HOME || path8.join(home, ".cache");
+    defaultConfig = path8.join(xdgConfig, "helm", "repositories.yaml");
+    defaultCache = path8.join(xdgCache, "helm", "repository");
+  }
+  return {
+    configPath: envConfig ? path8.resolve(envConfig) : defaultConfig,
+    cacheDir: envCache ? path8.resolve(envCache) : defaultCache
+  };
+}
+function fitNodesToBudget(nodes, warning, maxBytes) {
+  const measure = (list, warn) => Buffer.byteLength(JSON.stringify(warn ? { nodes: list, warning: warn } : { nodes: list }), "utf8");
+  if (measure(nodes, warning) <= maxBytes) {
+    return warning ? { nodes, warning } : { nodes };
+  }
+  const truncWarning = warning ?? `Helm Repos listing truncated to stay within the ${Math.floor(maxBytes / 1024)} KiB IPC budget.`;
+  let low = 0;
+  let high = nodes.length;
+  let best = 0;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    if (measure(nodes.slice(0, mid), truncWarning) <= maxBytes) {
+      best = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return { nodes: nodes.slice(0, best), warning: truncWarning };
+}
+var HelmRepoService = class {
+  cliAdapter;
+  getHelmPath;
+  repositoryConfigPathOverride;
+  repositoryCacheDirOverride;
+  isolatedCacheDir;
+  env;
+  homeDir;
+  platform;
+  maxConfigBytes;
+  maxIndexBytes;
+  maxIpcResponseBytes;
+  isolatedCachePopulated = false;
+  constructor(options) {
+    this.cliAdapter = options.cliAdapter;
+    this.getHelmPath = options.getHelmPath;
+    this.repositoryConfigPathOverride = options.repositoryConfigPath;
+    this.repositoryCacheDirOverride = options.repositoryCacheDir;
+    this.env = options.env ?? process.env;
+    this.homeDir = options.homeDir;
+    this.platform = options.platform;
+    this.maxConfigBytes = options.maxConfigBytes ?? MAX_REPO_CONFIG_BYTES;
+    this.maxIndexBytes = options.maxIndexBytes ?? MAX_REPO_INDEX_BYTES;
+    this.maxIpcResponseBytes = options.maxIpcResponseBytes ?? MAX_RESPONSE_BYTES;
+    if (options.isolatedCacheDir) {
+      this.isolatedCacheDir = path8.resolve(options.isolatedCacheDir);
+    } else {
+      const cfgHash = createHash3("sha256").update(this.getConfigPath()).digest("hex").slice(0, 12);
+      this.isolatedCacheDir = path8.join(tmpdir2(), "orca-kubernetes-helm-cache", cfgHash);
+    }
+  }
+  getConfigPath() {
+    if (this.repositoryConfigPathOverride) {
+      return path8.resolve(this.repositoryConfigPathOverride);
+    }
+    return resolveDefaultHelmPaths({
+      env: this.env,
+      homeDir: this.homeDir,
+      platform: this.platform
+    }).configPath;
+  }
+  getReadOnlyCacheDir() {
+    if (this.repositoryCacheDirOverride) {
+      return path8.resolve(this.repositoryCacheDirOverride);
+    }
+    return resolveDefaultHelmPaths({
+      env: this.env,
+      homeDir: this.homeDir,
+      platform: this.platform
+    }).cacheDir;
+  }
+  getIsolatedCacheDir() {
+    return this.isolatedCacheDir;
+  }
+  /**
+   * Returns read-only Helm CLI repo config/cache flags when a local `repositories.yaml` exists,
+   * preferring the isolated refresh cache if populated.
+   */
+  async getRepoCliFlags() {
+    const configPath = this.getConfigPath();
+    try {
+      const info = await stat4(configPath);
+      if (!info.isFile()) return [];
+    } catch {
+      return [];
+    }
+    const cacheDir = this.isolatedCachePopulated ? this.isolatedCacheDir : this.getReadOnlyCacheDir();
+    return ["--repository-config", configPath, "--repository-cache", cacheDir];
+  }
+  async listRepos() {
+    const { entries, warnings } = await this.readRepositoriesConfig();
+    const repos = [];
+    for (const entry of entries) {
+      const resolved = await this.resolveIndexFile(entry.name);
+      if (!resolved.exists) {
+        repos.push({
+          name: entry.name,
+          url: entry.url,
+          indexExists: false,
+          indexPath: resolved.indexPath,
+          warning: `Index file "${entry.name}-index.yaml" is missing. Click Refresh Helm Repos to update the isolated cache.`
+        });
+      } else {
+        repos.push({
+          name: entry.name,
+          url: entry.url,
+          indexExists: true,
+          indexPath: resolved.indexPath
+        });
+      }
+    }
+    const nodes = this.buildRepoRootNodes(repos);
+    const activeCacheDir = this.isolatedCachePopulated ? this.isolatedCacheDir : this.getReadOnlyCacheDir();
+    return {
+      repos,
+      cacheDir: activeCacheDir,
+      warnings,
+      nodes
+    };
+  }
+  async getChildren(req) {
+    if (req.nodeKind === "root") {
+      const list = await this.listRepos();
+      return fitNodesToBudget(list.nodes, list.warnings[0], this.maxIpcResponseBytes);
+    }
+    if (req.nodeKind === "helm-repo") {
+      const repoName = assertSafeRepoName(req.repoName ?? this.extractIdPart(req.nodeId, "helm-repo:"));
+      const { entries } = await this.readRepositoriesConfig();
+      const repoEntry = entries.find((e) => e.name === repoName);
+      if (!repoEntry) {
+        throw new K8sTransportError("NOT_FOUND", `Helm repository "${repoName}" was not found.`, 404);
+      }
+      const indexInfo = await this.resolveIndexFile(repoName);
+      if (!indexInfo.exists) {
+        return {
+          nodes: [],
+          warning: `Repository index "${repoName}-index.yaml" is missing locally (no automatic download on expand). Use Refresh Helm Repos to fetch into the isolated cache.`
+        };
+      }
+      const parsed = await this.readRepoIndex(repoName, indexInfo.indexPath);
+      const summaries = [];
+      for (const [chartLabel, versions] of parsed.charts.entries()) {
+        const latest = versions[0];
+        if (!latest) continue;
+        summaries.push({
+          repoName,
+          name: chartLabel,
+          fullName: `${repoName}/${chartLabel}`,
+          latestVersion: latest.version,
+          appVersion: latest.appVersion,
+          description: latest.description,
+          versionCount: versions.length
+        });
+      }
+      summaries.sort((a, b) => a.name.localeCompare(b.name));
+      const chartNodes = summaries.map((chart) => ({
+        id: `helm-chart:${repoName}:${chart.name}`,
+        kind: "helm-chart",
+        label: chart.name,
+        copyValue: chart.fullName,
+        description: chart.latestVersion,
+        tooltip: [
+          `${chart.fullName} (${chart.latestVersion})`,
+          chart.appVersion ? `App Version: ${chart.appVersion}` : "",
+          chart.description ? chart.description : ""
+        ].filter(Boolean).join("\n"),
+        icon: "helm",
+        tone: "neutral",
+        expandable: true,
+        context: "",
+        resource: {
+          kind: "HelmChart",
+          name: chart.name,
+          repoName,
+          chartName: chart.name,
+          chartRef: chart.fullName,
+          chartVersion: chart.latestVersion,
+          appVersion: chart.appVersion,
+          description: chart.description,
+          repositoryUrl: repoEntry.url
+        },
+        actions: [
+          "helmInspectChart",
+          "helmFetchValues",
+          "helmTemplate",
+          "helmTemplatePreview",
+          "helmDryRun",
+          "helmInstall",
+          "helmFetch",
+          "helmInsertReq",
+          "copy-name"
+        ]
+      }));
+      return fitNodesToBudget(chartNodes, void 0, this.maxIpcResponseBytes);
+    }
+    if (req.nodeKind === "helm-chart") {
+      const repoName = assertSafeRepoName(req.repoName ?? "");
+      const rawChartName = (req.chartName ?? "").trim();
+      if (!rawChartName) {
+        throw new K8sTransportError("INVALID_PARAMS", "helm.repos.getChildren requires chartName for helm-chart.", 400);
+      }
+      const chartLabel = stripHelmRepoPrefix(rawChartName, repoName);
+      const { entries } = await this.readRepositoriesConfig();
+      const repoEntry = entries.find((e) => e.name === repoName);
+      const indexInfo = await this.resolveIndexFile(repoName);
+      if (!indexInfo.exists) {
+        return {
+          nodes: [],
+          warning: `Repository index "${repoName}-index.yaml" is missing locally. Use Refresh Helm Repos to update the isolated cache.`
+        };
+      }
+      const parsed = await this.readRepoIndex(repoName, indexInfo.indexPath);
+      const versions = parsed.charts.get(chartLabel) ?? [];
+      const versionNodes = versions.map((ver) => {
+        const tooltipLines = [
+          `${ver.fullName} \xB7 ${ver.version}`,
+          ver.appVersion ? `App Version: ${ver.appVersion}` : "",
+          ver.description ? ver.description : "",
+          ver.deprecated ? "Deprecated" : ""
+        ].filter(Boolean);
+        return {
+          id: `helm-chart-version:${repoName}:${chartLabel}:${ver.version}`,
+          kind: "helm-chart-version",
+          label: ver.version,
+          copyValue: `${ver.fullName}:${ver.version}`,
+          description: ver.appVersion ? `app ${ver.appVersion}` : void 0,
+          tooltip: tooltipLines.join("\n"),
+          icon: "file",
+          tone: ver.deprecated ? "warning" : "neutral",
+          expandable: false,
+          context: "",
+          resource: {
+            kind: "HelmChartVersion",
+            name: ver.version,
+            repoName,
+            chartName: chartLabel,
+            chartRef: ver.fullName,
+            chartVersion: ver.version,
+            appVersion: ver.appVersion,
+            description: ver.description,
+            repositoryUrl: repoEntry?.url
+          },
+          actions: [
+            "helmInspectChart",
+            "helmFetchValues",
+            "helmTemplate",
+            "helmTemplatePreview",
+            "helmDryRun",
+            "helmInstall",
+            "helmFetch",
+            "helmInsertReq",
+            "copy-name"
+          ]
+        };
+      });
+      return fitNodesToBudget(versionNodes, void 0, this.maxIpcResponseBytes);
+    }
+    throw new K8sTransportError(
+      "INVALID_PARAMS",
+      `Unsupported Helm Repos nodeKind "${String(req.nodeKind)}".`,
+      400
+    );
+  }
+  /**
+   * Explicitly refreshes Helm repository indexes strictly into `isolatedCacheDir`
+   * using `--repository-config <readonlyConfig> --repository-cache <isolatedCacheDir>`.
+   * NEVER mutates the user's `repositories.yaml` or `~/.cache/helm`.
+   */
+  async refreshRepos(signal) {
+    const configPath = this.getConfigPath();
+    let configExists = false;
+    try {
+      const info = await stat4(configPath);
+      configExists = info.isFile();
+    } catch {
+      configExists = false;
+    }
+    if (!configExists) {
+      return {
+        refreshed: false,
+        cacheDir: this.isolatedCacheDir,
+        repos: [],
+        nodes: [],
+        warnings: [`Helm repositories.yaml not found at ${configPath}.`]
+      };
+    }
+    await mkdir2(this.isolatedCacheDir, { recursive: true, mode: 448 });
+    const res = await this.cliAdapter.runHelm(
+      [
+        "repo",
+        "update",
+        "--repository-config",
+        configPath,
+        "--repository-cache",
+        this.isolatedCacheDir
+      ],
+      {
+        binaryPath: this.getHelmPath(),
+        signal
+      }
+    );
+    this.isolatedCachePopulated = true;
+    const listed = await this.listRepos();
+    return {
+      refreshed: true,
+      cacheDir: this.isolatedCacheDir,
+      repos: listed.repos,
+      nodes: listed.nodes,
+      output: res.stdout.trim() || res.stderr.trim(),
+      warnings: listed.warnings.length > 0 ? listed.warnings : void 0
+    };
+  }
+  buildRepoRootNodes(repos) {
+    return repos.map((repo) => ({
+      id: `helm-repo:${repo.name}`,
+      kind: "helm-repo",
+      label: repo.name,
+      copyValue: repo.name,
+      description: repo.indexExists ? repo.url : "Index missing",
+      tooltip: repo.indexExists ? `${repo.name}
+${repo.url}` : `${repo.name}
+${repo.url}
+${repo.warning ?? "Index file missing"}`,
+      icon: "helm-repo",
+      tone: repo.indexExists ? "neutral" : "warning",
+      expandable: true,
+      state: repo.indexExists ? "idle" : "stale",
+      stateMessage: repo.warning,
+      context: "",
+      resource: {
+        kind: "HelmRepository",
+        name: repo.name,
+        repoName: repo.name,
+        repositoryUrl: repo.url,
+        indexExists: repo.indexExists
+      },
+      actions: ["refresh-branch", "copy-name"]
+    }));
+  }
+  extractIdPart(nodeId, prefix) {
+    return nodeId.startsWith(prefix) ? nodeId.slice(prefix.length) : nodeId;
+  }
+  async resolveIndexFile(repoName) {
+    const fileName = `${repoName}-index.yaml`;
+    const isolatedPath = path8.join(this.isolatedCacheDir, fileName);
+    if (this.isolatedCachePopulated) {
+      try {
+        const info = await stat4(isolatedPath);
+        if (info.isFile()) {
+          return { exists: true, indexPath: isolatedPath };
+        }
+      } catch {
+      }
+    }
+    const readOnlyPath = path8.join(this.getReadOnlyCacheDir(), fileName);
+    try {
+      const info = await stat4(readOnlyPath);
+      if (info.isFile()) {
+        return { exists: true, indexPath: readOnlyPath };
+      }
+    } catch {
+    }
+    return { exists: false, indexPath: this.isolatedCachePopulated ? isolatedPath : readOnlyPath };
+  }
+  async readRepositoriesConfig() {
+    const configPath = this.getConfigPath();
+    const warnings = [];
+    let info;
+    try {
+      info = await stat4(configPath);
+    } catch {
+      return { entries: [], warnings };
+    }
+    if (!info.isFile()) {
+      warnings.push(`Helm repository config is not a regular file: ${configPath}`);
+      return { entries: [], warnings };
+    }
+    if (info.size > this.maxConfigBytes) {
+      warnings.push(
+        `Helm repositories.yaml (${info.size} bytes) exceeds the ${Math.floor(this.maxConfigBytes / 1024)} KiB limit.`
+      );
+      return { entries: [], warnings };
+    }
+    let raw;
+    try {
+      raw = await readFile6(configPath, "utf8");
+    } catch (err) {
+      warnings.push(`Failed to read Helm repositories.yaml: ${redactErrorMessage(err)}`);
+      return { entries: [], warnings };
+    }
+    if (!raw.trim()) {
+      return { entries: [], warnings };
+    }
+    let parsed;
+    try {
+      parsed = (0, import_yaml7.parse)(raw, { prettyErrors: false });
+    } catch (err) {
+      warnings.push(`Failed to parse Helm repositories.yaml: ${redactErrorMessage(err)}`);
+      return { entries: [], warnings };
+    }
+    if (!isRecord2(parsed) || !Array.isArray(parsed.repositories)) {
+      return { entries: [], warnings };
+    }
+    const entries = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (const item of parsed.repositories) {
+      if (!isRecord2(item)) continue;
+      const name = typeof item.name === "string" ? item.name.trim() : "";
+      const url = typeof item.url === "string" ? item.url.trim() : "";
+      if (!name || !url || seen.has(name)) continue;
+      seen.add(name);
+      entries.push({ name, url });
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    return { entries, warnings };
+  }
+  async readRepoIndex(repoName, indexPath) {
+    let info;
+    try {
+      info = await stat4(indexPath);
+    } catch {
+      throw new K8sTransportError(
+        "NOT_FOUND",
+        `Helm repository index "${repoName}-index.yaml" was not found.`,
+        404
+      );
+    }
+    if (!info.isFile()) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        `Helm repository index "${repoName}-index.yaml" is not a regular file.`,
+        400
+      );
+    }
+    if (info.size > this.maxIndexBytes) {
+      throw new K8sTransportError(
+        "TOO_LARGE",
+        `Helm repository index "${repoName}-index.yaml" (${info.size} bytes) exceeds the ${Math.floor(this.maxIndexBytes / (1024 * 1024))} MiB safety limit.`,
+        413
+      );
+    }
+    let raw;
+    try {
+      raw = await readFile6(indexPath, "utf8");
+    } catch (err) {
+      throw new K8sTransportError(
+        "UNAVAILABLE",
+        `Failed to read Helm index "${repoName}-index.yaml": ${redactErrorMessage(err)}`
+      );
+    }
+    let parsed;
+    try {
+      parsed = (0, import_yaml7.parse)(raw, { prettyErrors: false });
+    } catch (err) {
+      throw new K8sTransportError(
+        "INVALID_PARAMS",
+        `Failed to parse Helm index "${repoName}-index.yaml": ${redactErrorMessage(err)}`,
+        400
+      );
+    }
+    const charts = /* @__PURE__ */ new Map();
+    if (!isRecord2(parsed) || !isRecord2(parsed.entries)) {
+      return { charts };
+    }
+    for (const [rawKey, rawVersions] of Object.entries(parsed.entries)) {
+      if (!Array.isArray(rawVersions)) continue;
+      const chartLabel = stripHelmRepoPrefix(rawKey.trim(), repoName);
+      if (!chartLabel) continue;
+      const versions = [];
+      for (const entry of rawVersions) {
+        if (!isRecord2(entry)) continue;
+        const version = typeof entry.version === "string" ? entry.version.trim() : "";
+        if (!version) continue;
+        const entryName = typeof entry.name === "string" && entry.name.trim() ? stripHelmRepoPrefix(entry.name.trim(), repoName) : chartLabel;
+        versions.push({
+          repoName,
+          chartName: entryName,
+          fullName: `${repoName}/${entryName}`,
+          version,
+          appVersion: typeof entry.appVersion === "string" && entry.appVersion.trim() ? entry.appVersion.trim() : void 0,
+          description: typeof entry.description === "string" && entry.description.trim() ? entry.description.trim().slice(0, 280) : void 0,
+          created: typeof entry.created === "string" ? entry.created : void 0,
+          deprecated: entry.deprecated === true
+        });
+      }
+      if (versions.length > 0) {
+        charts.set(chartLabel, versions);
+      }
+    }
+    return { charts };
+  }
+};
+
 // src/worker/main.ts
 var PLUGIN_VERSION = "1.0.0";
 var runtime = null;
@@ -19834,6 +22683,20 @@ async function handleOperation(state, input, ctx) {
     );
     if (phase4Result !== null) {
       return phase4Result;
+    }
+    const phase5Result = await handlePhase5Operation(
+      {
+        repoService: state.helmRepoService,
+        chartService: state.helmChartService,
+        releaseService: state.helmReleaseService,
+        minikubeService: state.minikubeService,
+        getSnapshot: () => state.snapshot
+      },
+      input,
+      ctx?.signal
+    );
+    if (phase5Result !== null) {
+      return phase5Result;
     }
     switch (input.op) {
       case "health.ping": {
@@ -20410,6 +23273,29 @@ async function activate(orca) {
     onSessionsChanged: notifySessionsChanged
   });
   const dashboardService = new DashboardService({ transport });
+  const getHelmPath = () => (stateRef?.settings.helmPath ?? settings.helmPath) || void 0;
+  const helmCliAdapter = new HelmCliAdapter({ authResolver });
+  const helmRepoService = new HelmRepoService({
+    cliAdapter: helmCliAdapter,
+    getHelmPath
+  });
+  const helmChartService = new HelmChartService({
+    cliAdapter: helmCliAdapter,
+    repoService: helmRepoService,
+    writeGate,
+    getHelmPath
+  });
+  const helmReleaseService = new HelmReleaseService({
+    transport,
+    cliAdapter: helmCliAdapter,
+    repoService: helmRepoService,
+    writeGate,
+    getHelmPath
+  });
+  const minikubeService = new MinikubeService({
+    cliAdapter: helmCliAdapter,
+    writeGate
+  });
   const state = {
     orca,
     logger,
@@ -20431,6 +23317,11 @@ async function activate(orca) {
     execService,
     portForwardManager,
     dashboardService,
+    helmCliAdapter,
+    helmRepoService,
+    helmChartService,
+    helmReleaseService,
+    minikubeService,
     snapshot,
     startedAt: Date.now(),
     settings,
@@ -20451,6 +23342,7 @@ async function activate(orca) {
     await state.dashboardService.stopAll();
     state.wsClient.close();
     state.cliAdapter.close();
+    state.helmCliAdapter.close();
     state.inspectService.clearCache();
     state.staging.clear();
     state.writeGate.clearState();

@@ -39,6 +39,7 @@ import {
   openPortForwardDialog,
   parseExecCommandArgs,
 } from '../src/panel/views/session-dialogs.ts';
+import { openHelmUninstallDialog } from '../src/panel/views/helm-dialogs.ts';
 import { h } from '../src/panel/ui/dom.ts';
 import { renderHighlightedCode } from '../src/panel/ui/highlight.ts';
 import { InspectorPane } from '../src/panel/views/inspector-pane.ts';
@@ -47,6 +48,7 @@ import { SplitView } from '../src/panel/ui/split-view.ts';
 import { computeFlippedPosition, Tree, type TreeNodeData } from '../src/panel/ui/tree.ts';
 import {
   createPhase4MockHarness,
+  createPhase5MockHarness,
   createSampleTreeNodes,
   dispatchChange,
   dispatchInput,
@@ -1670,6 +1672,104 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     assert.ok(dashBrowserModal.dialog.querySelector('[data-action="dashboard-copy-url"]'));
     dashBrowserModal.close();
 
+    app.dispose();
+  });
+
+  it('supports Phase 5 Helm Repos tree (prefix stripping, tooltips, missing index), Helm Get masked values + saveAs, Helm Uninstall exact-name gate & Minikube context-only actions', async () => {
+    const { calledOps, savedFiles, orca } = createPhase5MockHarness();
+
+    const appRoot = document.createElement('div');
+    document.body.appendChild(appRoot);
+    const app = mountPanelApp(appRoot, orca);
+    await app.refresh(false);
+    await new Promise((r) => setTimeout(r, 20));
+
+    // 1. Helm Repos tree hierarchy: repos directly under Helm Repos heading -> Chart (prefix omitted) -> Version tooltip
+    const helmTree = app.helmRepos.element;
+    assert.ok(helmTree.textContent?.includes('Helm Repos'));
+    assert.ok(helmTree.querySelector('[data-node-id="helm-repo:bitnami"]'));
+    assert.ok(helmTree.querySelector('[data-node-id="helm-repo:missing"]'));
+    assert.ok(helmTree.querySelector('.k8s-helm-warning-banner')?.textContent?.includes('missing-index.yaml'));
+
+    // Expand bitnami -> nginx (prefix omitted) -> 18.1.0 (tooltip has appVersion + description)
+    helmTree.querySelector<HTMLElement>('[data-node-id="helm-repo:bitnami"] .k8s-tree-chevron')!.click();
+    await new Promise((r) => setTimeout(r, 20));
+    const chartRow = helmTree.querySelector<HTMLElement>('[data-node-id="helm-chart:bitnami:nginx"]');
+    assert.ok(chartRow);
+    assert.equal(chartRow.querySelector('.k8s-tree-label')?.textContent, 'nginx');
+
+    chartRow.querySelector<HTMLElement>('.k8s-tree-chevron')!.click();
+    await new Promise((r) => setTimeout(r, 20));
+    const verRow = helmTree.querySelector<HTMLElement>('[data-node-id="helm-chart-version:bitnami:nginx:18.1.0"]')!;
+    assert.ok(verRow);
+    verRow.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    const tipText = document.body.querySelector('[role="tooltip"]')?.textContent ?? '';
+    assert.ok(tipText.includes('1.27.0'));
+    assert.ok(tipText.includes('NGINX server'));
+
+    // 2. Helm Get: Values masked by default, Reveal exposes values, Save As invokes orca.files.saveAs
+    await app.inspector.openHelmReleaseGet({
+      id: 'minikube:helm-revision:default:ingress-nginx:2',
+      kind: 'helm-revision',
+      label: 'Revision 2',
+      copyValue: '2',
+      expandable: false,
+      context: 'minikube',
+      namespace: 'default',
+      resource: { release: 'ingress-nginx', revision: 2, namespace: 'default' },
+      actions: ['helmGet', 'helmRollback'],
+    });
+    app.inspector.element.querySelector<HTMLButtonElement>('[data-helm-subtab="values"]')!.click();
+    assert.ok(app.inspector.element.querySelector('[data-helm-values-masked="true"]'), 'Values must be masked by default');
+    assert.equal(app.inspector.element.textContent?.includes('TOP_SECRET_HELM_VAL'), false);
+
+    app.inspector.element.querySelector<HTMLButtonElement>('[data-action="helm-toggle-values"]')!.click();
+    assert.ok(app.inspector.element.querySelector('[data-helm-values-revealed="true"]'));
+    assert.ok(app.inspector.element.textContent?.includes('TOP_SECRET_HELM_VAL'));
+    app.inspector.element.querySelector<HTMLButtonElement>('[data-action="helm-save-as"]')!.click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(savedFiles.length, 1);
+    assert.ok(savedFiles[0]?.suggestedName?.includes('ingress-nginx'));
+
+    // 3. Helm Uninstall requires exact release name match before enabling confirm button
+    const uninstallPromise = openHelmUninstallDialog({
+      bridge: app.bridge,
+      toasts: app.toasts,
+      locale: 'en-US',
+      readOnlyMode: false,
+      context: 'minikube',
+      namespace: 'default',
+      releaseName: 'ingress-nginx',
+    });
+    const confirmBtn = document.body.querySelector<HTMLButtonElement>('.k8s-modal .k8s-btn-danger')!;
+    const matchInput = document.body.querySelector<HTMLInputElement>('.k8s-modal input')!;
+    assert.equal(confirmBtn.disabled, true);
+    matchInput.value = 'wrong-release';
+    dispatchInput(matchInput);
+    assert.equal(confirmBtn.disabled, true);
+    matchInput.value = 'ingress-nginx';
+    dispatchInput(matchInput);
+    assert.equal(confirmBtn.disabled, false);
+    confirmBtn.click();
+    assert.equal(await uninstallPromise, true);
+    assert.ok(calledOps.some((c) => c.op === 'helm.release.uninstall' && c.params?.confirmName === 'ingress-nginx'));
+
+    // 4. Minikube context menu actions appear ONLY on Minikube context nodes, NEVER on prod-eks
+    const mkRow = app.explorer.primaryContainer.querySelector<HTMLElement>('[data-node-id="context:minikube"]')!;
+    mkRow.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    const mkMenuText = document.body.querySelector('.k8s-context-menu')?.textContent ?? '';
+    assert.ok(mkMenuText.includes('Minikube Start'));
+    assert.ok(mkMenuText.includes('Minikube Stop'));
+    assert.ok(mkMenuText.includes('Minikube Status'));
+
+    const prodRow = app.explorer.primaryContainer.querySelector<HTMLElement>('[data-node-id="context:prod-eks"]')!;
+    prodRow.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    const prodMenuText = document.body.querySelector('.k8s-context-menu')?.textContent ?? '';
+    assert.equal(prodMenuText.includes('Minikube Start'), false);
+    assert.equal(prodMenuText.includes('Minikube Stop'), false);
+    assert.equal(prodMenuText.includes('Minikube Status'), false);
+
+    await new Promise((r) => setTimeout(r, 15));
     app.dispose();
   });
 });

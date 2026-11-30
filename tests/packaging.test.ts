@@ -230,6 +230,7 @@ describe('Packaging, Manifest v2, Rules & Built Worker Verification', () => {
   it('enforces all 22 --orca-* tokens, zero hex colors, @container breakpoints, and RTL/LTR rules in style.css', async () => {
     const css = await readFile(path.join(ROOT_DIR, 'src/panel/style.css'), 'utf8');
     const sessionsCss = await readFile(path.join(ROOT_DIR, 'src/panel/styles/sessions.css'), 'utf8');
+    const helmCss = await readFile(path.join(ROOT_DIR, 'src/panel/styles/helm.css'), 'utf8');
 
     const hexMatches = css.match(/#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g);
     assert.equal(hexMatches, null, `Found forbidden hardcoded hex colors in style.css: ${String(hexMatches)}`);
@@ -238,6 +239,12 @@ describe('Packaging, Manifest v2, Rules & Built Worker Verification', () => {
       sessionsHexMatches,
       null,
       `Found forbidden hardcoded hex colors in styles/sessions.css: ${String(sessionsHexMatches)}`
+    );
+    const helmHexMatches = helmCss.match(/#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g);
+    assert.equal(
+      helmHexMatches,
+      null,
+      `Found forbidden hardcoded hex colors in styles/helm.css: ${String(helmHexMatches)}`
     );
 
     for (const token of ALL_22_ORCA_TOKENS) {

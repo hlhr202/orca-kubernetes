@@ -12,6 +12,7 @@ import { ToastManager } from './ui/primitives.ts';
 import { SplitView } from './ui/split-view.ts';
 import type { Tree } from './ui/tree.ts';
 import { ClustersExplorer } from './views/clusters-explorer.ts';
+import { HelmReposExplorer } from './views/helm-repos-explorer.ts';
 import type { InspectorPane } from './views/inspector-pane.ts';
 
 export function isRtlLocale(locale: string): boolean {
@@ -48,6 +49,7 @@ export function applyLocaleDirection(locale: string): void {
 export interface PanelAppHandle {
   bridge: PanelBridge;
   explorer: ClustersExplorer;
+  helmRepos: HelmReposExplorer;
   inspector: InspectorPane;
   tree: Tree;
   splitView: SplitView;
@@ -113,6 +115,7 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
   const contextBadge = h('span', { className: 'k8s-badge k8s-mono', hidden: true }, '');
 
   let explorerRef: ClustersExplorer | null = null;
+  let helmReposRef: HelmReposExplorer | null = null;
   const splitView = new SplitView({
     initialRatio: 0.32,
     minPrimaryPx: 180,
@@ -132,6 +135,7 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
     onSettingsSynced: (settings) => {
       currentSettings = settings;
       readOnlyBadge.hidden = !settings.readOnlyMode;
+      helmReposRef?.setReadOnlyMode(settings.readOnlyMode);
     },
     onBootstrapSynced: (payload) => {
       if (payload.activeContext) {
@@ -145,6 +149,20 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
     },
   });
   explorerRef = explorer;
+
+  const helmRepos = new HelmReposExplorer({
+    bridge,
+    splitView,
+    toasts,
+    announcer,
+    getLocale: () => bridge.getLocale(),
+    getActiveContext: () => explorer.getActiveContext(),
+    getActiveNamespace: () => explorer.getActiveNamespace(),
+    onShowHelmPayload: (payload) => explorer.inspector.showHelmPayload(payload),
+    onShowHelmLoading: (loading, error) => explorer.inspector.showHelmLoading(loading, error),
+    onReleaseMutated: () => explorer.refreshHelmReleasesBranch(),
+  });
+  helmReposRef = helmRepos;
 
   const header = h(
     'header',
@@ -275,7 +293,14 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
     )
   );
 
-  splitView.primaryPane.appendChild(explorer.primaryContainer);
+  const explorerStack = h(
+    'div',
+    { className: 'k8s-explorer-stack' },
+    explorer.primaryContainer,
+    helmRepos.element
+  );
+
+  splitView.primaryPane.appendChild(explorerStack);
   splitView.secondaryPane.appendChild(mobileBackBar);
   splitView.secondaryPane.appendChild(explorer.inspectorHost);
 
@@ -292,6 +317,7 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
       currentSettings = settings;
       readOnlyBadge.hidden = !settings.readOnlyMode;
       explorer.setReadOnlyMode(settings.readOnlyMode);
+      helmRepos.setReadOnlyMode(settings.readOnlyMode);
       explorer.inspector.syncWatchSetting(settings.enableWatchStream);
     })
   );
@@ -300,6 +326,7 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
     bridge.onEvent('k8s:status', (status) => {
       readOnlyBadge.hidden = !status.readOnlyMode;
       explorer.setReadOnlyMode(status.readOnlyMode);
+      helmRepos.setReadOnlyMode(status.readOnlyMode);
       if (status.activeContext) {
         contextBadge.hidden = false;
         contextBadge.textContent = status.activeNamespace
@@ -317,7 +344,12 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
     })
   );
 
-  const refresh = (forceReload = false): Promise<void> => explorer.refreshExplorer(forceReload);
+  const refresh = async (forceReload = false): Promise<void> => {
+    await explorer.refreshExplorer(forceReload);
+    if (bridge.isConnectedToHost()) {
+      await helmRepos.loadRepos();
+    }
+  };
   if (bridge.isConnectedToHost()) {
     void refresh(false);
   }
@@ -325,6 +357,7 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
   return {
     bridge,
     explorer,
+    helmRepos,
     inspector: explorer.inspector,
     tree: explorer.tree,
     splitView,
@@ -332,6 +365,7 @@ export function mountPanelApp(root: HTMLElement, orcaApi?: OrcaFrameApi): PanelA
     refresh,
     dispose: () => {
       explorer.dispose();
+      helmRepos.dispose();
       splitView.dispose();
       toasts.clearAll();
       announcer.dispose();

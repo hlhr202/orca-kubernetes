@@ -95,6 +95,33 @@
     "dashboard.status",
     "dashboard.stop"
   ]);
+  var PHASE5_OPS = Object.freeze([
+    "helm.repos.list",
+    "helm.repos.getChildren",
+    "helm.repos.refresh",
+    "helm.version",
+    "helm.inspectChart",
+    "helm.fetchValues",
+    "helm.dependencies",
+    "helm.template",
+    "helm.templatePreview",
+    "helm.lint",
+    "helm.dryRun",
+    "helm.fetch",
+    "helm.depUp",
+    "helm.create",
+    "helm.package",
+    "helm.insertDependency",
+    "helm.convertToTemplate",
+    "helm.parameterise",
+    "helm.release.get",
+    "helm.release.install",
+    "helm.release.rollback",
+    "helm.release.uninstall",
+    "minikube.status",
+    "minikube.start",
+    "minikube.stop"
+  ]);
   var MAX_UPLOAD_CHUNK_BYTES = 60 * 1024;
   function errorResponse(code, message, details, identityEpoch) {
     const error = details ? { code, message, details } : { code, message };
@@ -458,7 +485,87 @@
     "dashboard.copyUrl": "Copy URL",
     "dashboard.stop": "Stop Proxy",
     "dashboard.stopped": "Kubernetes Dashboard proxy stopped.",
-    "dashboard.browserModeNotice": "External browser launch is unavailable in browser mode. Copy the loopback URL below to open Kubernetes Dashboard manually."
+    "dashboard.browserModeNotice": "External browser launch is unavailable in browser mode. Copy the loopback URL below to open Kubernetes Dashboard manually.",
+    "helm.reposTitle": "Helm Repos",
+    "helm.reposEmpty": "No Helm repositories found in local repositories.yaml.",
+    "helm.reposRefresh": "Refresh Helm Repos",
+    "helm.reposRefreshed": "Helm repositories refreshed into isolated cache.",
+    "helm.reposMissingIndex": "Index file missing locally. Click Refresh Helm Repos to populate the isolated cache.",
+    "helm.chartTools": "Helm Chart Tools",
+    "helm.tabTitle": "Helm",
+    "helm.empty": "Select a Helm Release, Revision, or Chart action to inspect or render output here.",
+    "action.helmGet": "Helm Get",
+    "action.helmInstall": "Helm Install",
+    "action.helmRollback": "Helm Rollback",
+    "action.helmUninstall": "Helm Uninstall",
+    "action.helmVersion": "Helm Version",
+    "action.helmInspectChart": "Inspect Chart",
+    "action.helmFetchValues": "Fetch Values",
+    "action.helmDependencies": "Dependencies",
+    "action.helmFetch": "Fetch Chart",
+    "action.helmTemplate": "Template",
+    "action.helmTemplatePreview": "Template Preview",
+    "action.helmLint": "Lint Chart",
+    "action.helmDryRun": "Dry Run",
+    "action.helmDepUp": "Dependency Update",
+    "action.helmCreate": "Create Chart",
+    "action.helmPackage": "Package Chart",
+    "action.helmInsertReq": "Insert Dependency",
+    "action.helmConvertToTemplate": "Convert to Template",
+    "action.helmParameterise": "Parameterise",
+    "action.minikubeStatus": "Minikube Status",
+    "action.minikubeStart": "Minikube Start",
+    "action.minikubeStop": "Minikube Stop",
+    "helm.getManifest": "Manifest",
+    "helm.getNotes": "Notes",
+    "helm.getValues": "Values",
+    "helm.valuesMasked": "Values are hidden by default to protect sensitive configuration.",
+    "helm.revealValues": "Reveal Values",
+    "helm.hideValues": "Hide Values",
+    "helm.saveAs": "Save As...",
+    "helm.savedAs": 'Saved "{0}".',
+    "helm.saveUnavailable": "File export is unavailable in this host environment.",
+    "helm.allDocuments": "All YAML",
+    "helm.docCount": "{0} rendered document(s)",
+    "helm.releaseName": "Release Name",
+    "helm.namespace": "Namespace",
+    "helm.chartRef": "Chart Reference",
+    "helm.versionOptional": "Version (optional)",
+    "helm.valuesYaml": "Values YAML (streamed via stdin, never written to temp files)",
+    "helm.createNamespace": "Create namespace if missing (--create-namespace)",
+    "helm.revision": "Target Revision",
+    "helm.chartDir": "Local Chart Directory",
+    "helm.parentDir": "Parent Directory",
+    "helm.chartName": "New Chart Name",
+    "helm.destinationDir": "Destination Directory",
+    "helm.destinationOptional": "Destination Directory (optional)",
+    "helm.untar": "Untar chart archive (--untar)",
+    "helm.depName": "Dependency Name",
+    "helm.depVersion": "Dependency Version",
+    "helm.depRepo": "Repository URL",
+    "helm.sourceYaml": "Kubernetes YAML Manifest",
+    "helm.filePathOptional": "Or Local YAML File Path (optional)",
+    "helm.templateName": "Template File Name (e.g. deployment.yaml)",
+    "helm.writeToDisk": "Write generated file(s) to local chart directory",
+    "helm.templateYaml": "Template YAML",
+    "helm.templateRelPath": "Template Relative Path (e.g. templates/deployment.yaml)",
+    "helm.propertyPath": "YAML Property Path (e.g. spec.replicas)",
+    "helm.parameterName": "Values Parameter Name (e.g. replicaCount)",
+    "helm.run": "Run",
+    "helm.installTitle": "Helm Install",
+    "helm.rollbackTitle": 'Helm Rollback "{0}"',
+    "helm.uninstallTitle": 'Helm Uninstall "{0}"?',
+    "helm.uninstallMsg": 'This uninstalls Helm release "{0}" from namespace "{1}".',
+    "helm.lintPassed": "Lint Passed (exit 0)",
+    "helm.lintFailed": "Lint Failed (exit {0})",
+    "helm.readOnlyBlocked": "Read-Only Mode is active. Write operations are disabled.",
+    "minikube.statusTitle": "Minikube Status ({0})",
+    "minikube.startTitle": 'Start Minikube "{0}"?',
+    "minikube.startMsg": 'Starts the local Minikube cluster for profile "{0}".',
+    "minikube.stopTitle": 'Stop Minikube "{0}"?',
+    "minikube.stopMsg": 'Stops the local Minikube cluster for profile "{0}".',
+    "minikube.running": "Running",
+    "minikube.stopped": "Stopped"
   };
 
   // src/shared/locales/zh-cn.ts
@@ -818,7 +925,87 @@
     "dashboard.copyUrl": "\u590D\u5236\u5730\u5740",
     "dashboard.stop": "\u505C\u6B62\u4EE3\u7406",
     "dashboard.stopped": "Kubernetes Dashboard \u4EE3\u7406\u5DF2\u505C\u6B62\u3002",
-    "dashboard.browserModeNotice": "\u6D4F\u89C8\u5668\u6A21\u5F0F\u4E0B\u65E0\u6CD5\u81EA\u52A8\u8C03\u7528\u5916\u90E8\u6D4F\u89C8\u5668\uFF0C\u8BF7\u590D\u5236\u4E0B\u65B9\u56DE\u73AF\u5730\u5740\u624B\u52A8\u8BBF\u95EE Kubernetes Dashboard\u3002"
+    "dashboard.browserModeNotice": "\u6D4F\u89C8\u5668\u6A21\u5F0F\u4E0B\u65E0\u6CD5\u81EA\u52A8\u8C03\u7528\u5916\u90E8\u6D4F\u89C8\u5668\uFF0C\u8BF7\u590D\u5236\u4E0B\u65B9\u56DE\u73AF\u5730\u5740\u624B\u52A8\u8BBF\u95EE Kubernetes Dashboard\u3002",
+    "helm.reposTitle": "Helm Repos",
+    "helm.reposEmpty": "\u5728\u672C\u5730 repositories.yaml \u4E2D\u672A\u627E\u5230 Helm \u4ED3\u5E93\u3002",
+    "helm.reposRefresh": "\u5237\u65B0 Helm \u4ED3\u5E93",
+    "helm.reposRefreshed": "Helm \u4ED3\u5E93\u7D22\u5F15\u5DF2\u5237\u65B0\u5230\u9694\u79BB\u7F13\u5B58\u76EE\u5F55\u3002",
+    "helm.reposMissingIndex": "\u672C\u5730\u7F3A\u5C11\u7D22\u5F15\u6587\u4EF6\u3002\u8BF7\u70B9\u51FB\u201C\u5237\u65B0 Helm \u4ED3\u5E93\u201D\u66F4\u65B0\u9694\u79BB\u7F13\u5B58\u3002",
+    "helm.chartTools": "Helm Chart \u5DE5\u5177",
+    "helm.tabTitle": "Helm",
+    "helm.empty": "\u9009\u62E9\u4E00\u4E2A Helm Release\u3001\u7248\u672C\u6216 Chart \u64CD\u4F5C\u4EE5\u5728\u6B64\u67E5\u770B\u8BE6\u60C5\u6216\u6E32\u67D3\u7ED3\u679C\u3002",
+    "action.helmGet": "Helm Get",
+    "action.helmInstall": "Helm Install",
+    "action.helmRollback": "Helm Rollback",
+    "action.helmUninstall": "Helm Uninstall",
+    "action.helmVersion": "Helm \u7248\u672C",
+    "action.helmInspectChart": "\u67E5\u770B Chart",
+    "action.helmFetchValues": "\u83B7\u53D6 Values",
+    "action.helmDependencies": "\u67E5\u770B\u4F9D\u8D56",
+    "action.helmFetch": "\u62C9\u53D6 Chart",
+    "action.helmTemplate": "\u6E32\u67D3 Template",
+    "action.helmTemplatePreview": "Template \u9884\u89C8",
+    "action.helmLint": "Lint \u68C0\u67E5",
+    "action.helmDryRun": "Dry Run \u9884\u6F14",
+    "action.helmDepUp": "\u66F4\u65B0\u4F9D\u8D56 (Dep Up)",
+    "action.helmCreate": "\u521B\u5EFA Chart",
+    "action.helmPackage": "\u6253\u5305 Chart",
+    "action.helmInsertReq": "\u63D2\u5165\u4F9D\u8D56",
+    "action.helmConvertToTemplate": "\u8F6C\u6362\u4E3A\u6A21\u677F",
+    "action.helmParameterise": "\u53C2\u6570\u5316\u5B57\u6BB5",
+    "action.minikubeStatus": "Minikube \u72B6\u6001",
+    "action.minikubeStart": "\u542F\u52A8 Minikube",
+    "action.minikubeStop": "\u505C\u6B62 Minikube",
+    "helm.getManifest": "Manifest",
+    "helm.getNotes": "Notes",
+    "helm.getValues": "Values",
+    "helm.valuesMasked": "Values \u9ED8\u8BA4\u906E\u7F69\u9690\u85CF\u4EE5\u4FDD\u62A4\u654F\u611F\u914D\u7F6E\u3002",
+    "helm.revealValues": "\u663E\u793A Values",
+    "helm.hideValues": "\u9690\u85CF Values",
+    "helm.saveAs": "\u53E6\u5B58\u4E3A...",
+    "helm.savedAs": '\u5DF2\u4FDD\u5B58 "{0}"\u3002',
+    "helm.saveUnavailable": "\u5F53\u524D\u5BBF\u4E3B\u73AF\u5883\u4E0D\u652F\u6301\u53E6\u5B58\u4E3A\u5BFC\u51FA\u3002",
+    "helm.allDocuments": "\u5168\u90E8 YAML",
+    "helm.docCount": "\u5171\u6E32\u67D3 {0} \u4E2A\u6587\u6863",
+    "helm.releaseName": "Release \u540D\u79F0",
+    "helm.namespace": "\u547D\u540D\u7A7A\u95F4",
+    "helm.chartRef": "Chart \u5F15\u7528",
+    "helm.versionOptional": "\u7248\u672C\uFF08\u53EF\u9009\uFF09",
+    "helm.valuesYaml": "Values YAML\uFF08\u901A\u8FC7 stdin \u4F20\u5165\uFF0C\u7EDD\u4E0D\u5199\u5165\u4E34\u65F6\u6587\u4EF6\uFF09",
+    "helm.createNamespace": "\u547D\u540D\u7A7A\u95F4\u4E0D\u5B58\u5728\u65F6\u81EA\u52A8\u521B\u5EFA (--create-namespace)",
+    "helm.revision": "\u76EE\u6807\u4FEE\u8BA2\u7248\u672C",
+    "helm.chartDir": "\u672C\u5730 Chart \u76EE\u5F55",
+    "helm.parentDir": "\u7236\u76EE\u5F55\u8DEF\u5F84",
+    "helm.chartName": "\u65B0 Chart \u540D\u79F0",
+    "helm.destinationDir": "\u76EE\u6807\u76EE\u5F55",
+    "helm.destinationOptional": "\u76EE\u6807\u76EE\u5F55\uFF08\u53EF\u9009\uFF09",
+    "helm.untar": "\u89E3\u538B Chart \u5F52\u6863 (--untar)",
+    "helm.depName": "\u4F9D\u8D56\u540D\u79F0",
+    "helm.depVersion": "\u4F9D\u8D56\u7248\u672C",
+    "helm.depRepo": "\u4ED3\u5E93 URL",
+    "helm.sourceYaml": "Kubernetes YAML \u6E05\u5355",
+    "helm.filePathOptional": "\u6216\u672C\u5730 YAML \u6587\u4EF6\u8DEF\u5F84\uFF08\u53EF\u9009\uFF09",
+    "helm.templateName": "\u6A21\u677F\u6587\u4EF6\u540D\uFF08\u5982 deployment.yaml\uFF09",
+    "helm.writeToDisk": "\u5C06\u751F\u6210\u7684\u6587\u4EF6\u5199\u5165\u672C\u5730 Chart \u76EE\u5F55",
+    "helm.templateYaml": "\u6A21\u677F YAML",
+    "helm.templateRelPath": "\u6A21\u677F\u76F8\u5BF9\u8DEF\u5F84\uFF08\u5982 templates/deployment.yaml\uFF09",
+    "helm.propertyPath": "YAML \u5C5E\u6027\u8DEF\u5F84\uFF08\u5982 spec.replicas\uFF09",
+    "helm.parameterName": "Values \u53C2\u6570\u540D\uFF08\u5982 replicaCount\uFF09",
+    "helm.run": "\u6267\u884C",
+    "helm.installTitle": "Helm Install",
+    "helm.rollbackTitle": 'Helm Rollback "{0}"',
+    "helm.uninstallTitle": '\u5378\u8F7D Helm Release "{0}"\uFF1F',
+    "helm.uninstallMsg": '\u6B64\u64CD\u4F5C\u5C06\u4ECE\u547D\u540D\u7A7A\u95F4 "{1}" \u5378\u8F7D Helm Release "{0}"\u3002',
+    "helm.lintPassed": "Lint \u901A\u8FC7 (\u9000\u51FA\u7801 0)",
+    "helm.lintFailed": "Lint \u5931\u8D25 (\u9000\u51FA\u7801 {0})",
+    "helm.readOnlyBlocked": "\u5F53\u524D\u4E3A\u53EA\u8BFB\u6A21\u5F0F\uFF0C\u5DF2\u7981\u7528\u5199\u5165\u64CD\u4F5C\u3002",
+    "minikube.statusTitle": "Minikube \u72B6\u6001 ({0})",
+    "minikube.startTitle": '\u542F\u52A8 Minikube "{0}"\uFF1F',
+    "minikube.startMsg": '\u5C06\u542F\u52A8 profile "{0}" \u5BF9\u5E94\u7684\u672C\u5730 Minikube \u96C6\u7FA4\u3002',
+    "minikube.stopTitle": '\u505C\u6B62 Minikube "{0}"\uFF1F',
+    "minikube.stopMsg": '\u5C06\u505C\u6B62 profile "{0}" \u5BF9\u5E94\u7684\u672C\u5730 Minikube \u96C6\u7FA4\u3002',
+    "minikube.running": "\u8FD0\u884C\u4E2D",
+    "minikube.stopped": "\u5DF2\u505C\u6B62"
   };
 
   // src/shared/i18n.ts
@@ -16180,6 +16367,1011 @@ ${h2.join(`
     }
   };
 
+  // src/panel/views/helm-dialogs.ts
+  async function exportYamlFile(bridge, toasts, locale, suggestedName, content) {
+    if (!bridge.canSaveAs()) {
+      toasts.show({ message: t(locale, "helm.saveUnavailable"), tone: "warning" });
+      return;
+    }
+    const ok = await bridge.saveAs({
+      suggestedName,
+      data: content,
+      mimeType: "application/yaml"
+    });
+    if (ok) {
+      toasts.show({ message: t(locale, "helm.savedAs", suggestedName), tone: "success" });
+    }
+  }
+  function makeCopySaveButtons(bridge, toasts, locale, text, suggestedName) {
+    return h(
+      "div",
+      { className: "k8s-helm-subtabs" },
+      h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-xs",
+          onClick: () => {
+            const ok = copyTextSync(text);
+            toasts.show({
+              message: ok ? t(locale, "toast.copied", suggestedName) : t(locale, "toast.copyFailed"),
+              tone: ok ? "success" : "warning"
+            });
+          }
+        },
+        createIcon("copy", "", 12),
+        t(locale, "action.copyName")
+      ),
+      h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-btn k8s-btn-xs",
+          dataset: { action: "helm-save-as" },
+          onClick: () => {
+            void exportYamlFile(bridge, toasts, locale, suggestedName, text);
+          }
+        },
+        createIcon("download", "", 12),
+        t(locale, "helm.saveAs")
+      )
+    );
+  }
+  function renderHelmInspectorView(params) {
+    const { locale, bridge, toasts, state } = params;
+    const root = h("div", { className: "k8s-inspector-body k8s-helm-viewer" });
+    if (state.loading) {
+      root.appendChild(h("div", { className: "k8s-muted-text" }, t(locale, "info.loading")));
+      return root;
+    }
+    if (state.error) {
+      root.appendChild(
+        createErrorState({
+          title: t(locale, "helm.tabTitle"),
+          description: state.error
+        })
+      );
+      return root;
+    }
+    if (!state.payload) {
+      root.appendChild(
+        createEmptyState({
+          icon: "helm",
+          title: t(locale, "helm.tabTitle"),
+          description: t(locale, "helm.empty")
+        })
+      );
+      return root;
+    }
+    const payload = state.payload;
+    if (payload.kind === "release-get") {
+      const d = payload.data;
+      const subTabs = h(
+        "div",
+        { className: "k8s-helm-subtabs" },
+        ...["manifest", "notes", "values"].map((tabKey) => {
+          const labelKey = tabKey === "manifest" ? "helm.getManifest" : tabKey === "notes" ? "helm.getNotes" : "helm.getValues";
+          return h(
+            "button",
+            {
+              type: "button",
+              className: state.releaseSubTab === tabKey ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+              dataset: { helmSubtab: tabKey },
+              onClick: () => params.onSelectReleaseSubTab(tabKey)
+            },
+            t(locale, labelKey)
+          );
+        })
+      );
+      root.appendChild(
+        h(
+          "div",
+          { className: "k8s-helm-header" },
+          h(
+            "div",
+            null,
+            h("div", { className: "k8s-state-title" }, `${d.releaseName} (rev ${d.revision})`),
+            h(
+              "div",
+              { className: "k8s-helm-meta-row" },
+              h("span", { className: "k8s-badge" }, d.status),
+              h("span", { className: "k8s-mono" }, d.namespace),
+              d.chart ? h("span", { className: "k8s-mono" }, d.chart) : null,
+              d.appVersion ? h("span", null, `app ${d.appVersion}`) : null
+            )
+          ),
+          subTabs
+        )
+      );
+      if (state.releaseSubTab === "manifest") {
+        root.appendChild(
+          makeCopySaveButtons(bridge, toasts, locale, d.manifest, `${d.releaseName}-r${d.revision}-manifest.yaml`)
+        );
+        root.appendChild(renderHighlightedCode({ code: d.manifest || "# (empty manifest)", format: "yaml" }));
+      } else if (state.releaseSubTab === "notes") {
+        root.appendChild(h("pre", { className: "k8s-helm-pre" }, d.notes || "(no release notes)"));
+      } else {
+        const revealBtn = h(
+          "button",
+          {
+            type: "button",
+            className: "k8s-btn k8s-btn-xs",
+            dataset: { action: "helm-toggle-values" },
+            onClick: () => params.onToggleValuesReveal()
+          },
+          createIcon(state.valuesRevealed ? "lock" : "unlock", "", 12),
+          t(locale, state.valuesRevealed ? "helm.hideValues" : "helm.revealValues")
+        );
+        if (!state.valuesRevealed) {
+          root.appendChild(
+            h(
+              "div",
+              { className: "k8s-helm-values-mask", dataset: { helmValuesMasked: "true" } },
+              h("span", null, t(locale, "helm.valuesMasked")),
+              h("div", { className: "k8s-mono" }, "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"),
+              revealBtn
+            )
+          );
+        } else {
+          root.appendChild(
+            h(
+              "div",
+              { className: "k8s-helm-subtabs" },
+              revealBtn,
+              makeCopySaveButtons(bridge, toasts, locale, d.valuesYaml, `${d.releaseName}-r${d.revision}-values.yaml`)
+            )
+          );
+          root.appendChild(
+            h(
+              "div",
+              { dataset: { helmValuesRevealed: "true" } },
+              renderHighlightedCode({ code: d.valuesYaml, format: "yaml" })
+            )
+          );
+        }
+      }
+      return root;
+    }
+    if (payload.kind === "template-preview") {
+      const d = payload.data;
+      const pills = h(
+        "div",
+        { className: "k8s-helm-doc-pills" },
+        h(
+          "button",
+          {
+            type: "button",
+            className: state.selectedDocIndex === -1 ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+            onClick: () => params.onSelectPreviewDoc(-1)
+          },
+          t(locale, "helm.allDocuments")
+        ),
+        ...d.documents.map(
+          (doc) => h(
+            "button",
+            {
+              type: "button",
+              className: state.selectedDocIndex === doc.index ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+              title: doc.source ?? `Document #${doc.index + 1}`,
+              onClick: () => params.onSelectPreviewDoc(doc.index)
+            },
+            doc.kind && doc.name ? `${doc.kind}/${doc.name}` : doc.source || `Doc ${doc.index + 1}`
+          )
+        )
+      );
+      const activeDoc = state.selectedDocIndex >= 0 ? d.documents.find((item) => item.index === state.selectedDocIndex) : void 0;
+      const activeYaml = activeDoc ? activeDoc.yaml : d.rawYaml;
+      root.appendChild(
+        h(
+          "div",
+          { className: "k8s-helm-header" },
+          h(
+            "div",
+            null,
+            h("div", { className: "k8s-state-title" }, `${t(locale, "action.helmTemplatePreview")}: ${d.releaseName}`),
+            h(
+              "div",
+              { className: "k8s-helm-meta-row" },
+              h("span", { className: "k8s-mono" }, d.chartRef),
+              h("span", null, t(locale, "helm.docCount", d.documents.length))
+            )
+          ),
+          makeCopySaveButtons(bridge, toasts, locale, activeYaml, `${d.releaseName}-preview.yaml`)
+        )
+      );
+      root.appendChild(pills);
+      if (activeDoc?.source) {
+        root.appendChild(h("div", { className: "k8s-muted-text k8s-mono" }, `# Source: ${activeDoc.source}`));
+      }
+      root.appendChild(renderHighlightedCode({ code: activeYaml || "# (empty output)", format: "yaml" }));
+      return root;
+    }
+    if (payload.kind === "inspect-chart") {
+      const d = payload.data;
+      root.appendChild(
+        h(
+          "div",
+          { className: "k8s-helm-header" },
+          h("div", { className: "k8s-state-title" }, `${t(locale, "action.helmInspectChart")}: ${d.chartRef}`),
+          makeCopySaveButtons(bridge, toasts, locale, d.chartYaml, "Chart.yaml")
+        )
+      );
+      root.appendChild(renderHighlightedCode({ code: d.chartYaml, format: "yaml" }));
+      return root;
+    }
+    if (payload.kind === "fetch-values") {
+      const d = payload.data;
+      const baseName = d.chartRef.replace(/[^A-Za-z0-9._-]/g, "-");
+      root.appendChild(
+        h(
+          "div",
+          { className: "k8s-helm-header" },
+          h("div", { className: "k8s-state-title" }, `${t(locale, "action.helmFetchValues")}: ${d.chartRef}`),
+          makeCopySaveButtons(bridge, toasts, locale, d.valuesYaml, `${baseName}-values.yaml`)
+        )
+      );
+      root.appendChild(renderHighlightedCode({ code: d.valuesYaml, format: "yaml" }));
+      return root;
+    }
+    if (payload.kind === "template") {
+      root.appendChild(
+        h(
+          "div",
+          { className: "k8s-helm-header" },
+          h("div", { className: "k8s-state-title" }, payload.title),
+          makeCopySaveButtons(bridge, toasts, locale, payload.data.yaml, "rendered-template.yaml")
+        )
+      );
+      root.appendChild(renderHighlightedCode({ code: payload.data.yaml, format: "yaml" }));
+      return root;
+    }
+    if (payload.kind === "dry-run") {
+      const d = payload.data;
+      root.appendChild(
+        h(
+          "div",
+          { className: "k8s-helm-header" },
+          h(
+            "div",
+            { className: "k8s-state-title" },
+            `${t(locale, "action.helmDryRun")}: ${d.namespace}/${d.releaseName}`
+          ),
+          makeCopySaveButtons(bridge, toasts, locale, d.output, `${d.releaseName}-dryrun.yaml`)
+        )
+      );
+      root.appendChild(h("pre", { className: "k8s-helm-pre" }, d.output));
+      return root;
+    }
+    if (payload.kind === "lint") {
+      const d = payload.data;
+      root.appendChild(
+        h(
+          "div",
+          { className: "k8s-helm-header" },
+          h("div", { className: "k8s-state-title" }, `${t(locale, "action.helmLint")}: ${d.chartDir}`),
+          h(
+            "span",
+            { className: d.passed ? "k8s-badge k8s-badge-ready" : "k8s-badge k8s-badge-error" },
+            d.passed ? t(locale, "helm.lintPassed") : t(locale, "helm.lintFailed", d.exitCode)
+          )
+        )
+      );
+      if (d.messages.length > 0) {
+        root.appendChild(
+          h(
+            "div",
+            { className: "k8s-helm-lint-list" },
+            ...d.messages.map(
+              (m2) => h(
+                "div",
+                {
+                  className: m2.severity === "ERROR" ? "k8s-helm-lint-item is-error" : m2.severity === "WARNING" ? "k8s-helm-lint-item is-warning" : "k8s-helm-lint-item"
+                },
+                h("span", { className: "k8s-badge" }, m2.severity),
+                m2.path ? h("span", { className: "k8s-mono" }, m2.path) : null,
+                h("span", null, m2.message)
+              )
+            )
+          )
+        );
+      }
+      root.appendChild(h("pre", { className: "k8s-helm-pre" }, d.output));
+      return root;
+    }
+    if (payload.kind === "dependencies") {
+      const d = payload.data;
+      root.appendChild(
+        h(
+          "div",
+          { className: "k8s-helm-header" },
+          h("div", { className: "k8s-state-title" }, `${t(locale, "action.helmDependencies")}: ${d.chartDir}`)
+        )
+      );
+      if (d.dependencies.length > 0) {
+        const table = new Table({
+          ariaLabel: t(locale, "action.helmDependencies"),
+          emptyLabel: t(locale, "tree.noItems"),
+          getRowId: (row) => `${row.name}:${row.version}`,
+          columns: [
+            { key: "name", label: "Name", mono: true, getValue: (r) => r.name },
+            { key: "version", label: "Version", mono: true, getValue: (r) => r.version },
+            { key: "repository", label: "Repository", mono: true, getValue: (r) => r.repository },
+            { key: "status", label: "Status", getValue: (r) => r.status }
+          ]
+        });
+        table.setRows(d.dependencies);
+        root.appendChild(table.element);
+      } else {
+        root.appendChild(h("pre", { className: "k8s-helm-pre" }, d.raw || "(no dependencies)"));
+      }
+      return root;
+    }
+    if (payload.kind === "version") {
+      const d = payload.data;
+      root.appendChild(
+        h(
+          "div",
+          { className: "k8s-helm-header" },
+          h("div", { className: "k8s-state-title" }, t(locale, "action.helmVersion")),
+          h("span", { className: "k8s-badge k8s-mono" }, d.version)
+        )
+      );
+      root.appendChild(h("pre", { className: "k8s-helm-pre" }, `Binary: ${d.binary}
+${d.raw}`));
+      return root;
+    }
+    if (payload.kind === "convert") {
+      const d = payload.data;
+      root.appendChild(
+        h(
+          "div",
+          { className: "k8s-helm-header" },
+          h("div", { className: "k8s-state-title" }, t(locale, "action.helmConvertToTemplate")),
+          makeCopySaveButtons(bridge, toasts, locale, d.templateYaml, "template.yaml")
+        )
+      );
+      root.appendChild(h("div", { className: "k8s-muted-text" }, d.message));
+      root.appendChild(renderHighlightedCode({ code: d.templateYaml, format: "yaml" }));
+      return root;
+    }
+    if (payload.kind === "parameterise") {
+      const d = payload.data;
+      root.appendChild(
+        h(
+          "div",
+          { className: "k8s-helm-header" },
+          h("div", { className: "k8s-state-title" }, t(locale, "action.helmParameterise")),
+          makeCopySaveButtons(bridge, toasts, locale, d.valuesYaml, "values.yaml")
+        )
+      );
+      root.appendChild(h("div", { className: "k8s-muted-text" }, d.message));
+      root.appendChild(h("div", { className: "k8s-field-label" }, t(locale, "helm.templateYaml")));
+      root.appendChild(renderHighlightedCode({ code: d.templateYaml, format: "yaml" }));
+      root.appendChild(h("div", { className: "k8s-field-label" }, "values.yaml"));
+      root.appendChild(renderHighlightedCode({ code: d.valuesYaml, format: "yaml" }));
+      return root;
+    }
+    const mk = payload.data;
+    root.appendChild(
+      h(
+        "div",
+        { className: "k8s-helm-header" },
+        h("div", { className: "k8s-state-title" }, t(locale, "minikube.statusTitle", mk.profile)),
+        h(
+          "span",
+          { className: mk.running ? "k8s-badge k8s-badge-ready" : "k8s-badge k8s-badge-warning" },
+          mk.running ? t(locale, "minikube.running") : t(locale, "minikube.stopped")
+        )
+      )
+    );
+    root.appendChild(
+      h(
+        "dl",
+        { className: "k8s-minikube-grid" },
+        h("dt", { className: "k8s-info-key" }, "Context"),
+        h("dd", { className: "k8s-mono" }, mk.context),
+        h("dt", { className: "k8s-info-key" }, "Profile"),
+        h("dd", { className: "k8s-mono" }, mk.profile),
+        mk.host ? h("dt", { className: "k8s-info-key" }, "Host") : null,
+        mk.host ? h("dd", { className: "k8s-mono" }, mk.host) : null,
+        mk.kubelet ? h("dt", { className: "k8s-info-key" }, "Kubelet") : null,
+        mk.kubelet ? h("dd", { className: "k8s-mono" }, mk.kubelet) : null,
+        mk.apiserver ? h("dt", { className: "k8s-info-key" }, "APIServer") : null,
+        mk.apiserver ? h("dd", { className: "k8s-mono" }, mk.apiserver) : null,
+        mk.kubeconfig ? h("dt", { className: "k8s-info-key" }, "Kubeconfig") : null,
+        mk.kubeconfig ? h("dd", { className: "k8s-mono" }, mk.kubeconfig) : null
+      )
+    );
+    if (mk.raw) {
+      root.appendChild(h("pre", { className: "k8s-helm-pre" }, mk.raw));
+    }
+    return root;
+  }
+  function makeField(label, control) {
+    return h("label", { className: "k8s-field" }, h("span", { className: "k8s-field-label" }, label), control);
+  }
+  function openHelmInstallDialog(options) {
+    const { bridge, toasts, locale, readOnlyMode, context, namespace } = options;
+    const errEl = h("div", { className: "k8s-form-error", hidden: true, attrs: { role: "alert" } });
+    const releaseInput = h("input", {
+      type: "text",
+      className: "k8s-input k8s-mono",
+      placeholder: "my-release",
+      dataset: { role: "helm-release-name" }
+    });
+    const nsInput = h("input", {
+      type: "text",
+      className: "k8s-input k8s-mono",
+      value: namespace || "default",
+      dataset: { role: "helm-namespace" }
+    });
+    const chartInput = h("input", {
+      type: "text",
+      className: "k8s-input k8s-mono",
+      value: options.initialChartRef ?? "",
+      placeholder: "bitnami/nginx",
+      dataset: { role: "helm-chart-ref" }
+    });
+    const versionInput = h("input", {
+      type: "text",
+      className: "k8s-input k8s-mono",
+      value: options.initialVersion ?? "",
+      placeholder: "1.0.0",
+      dataset: { role: "helm-version" }
+    });
+    const createNsCheck = h("input", { type: "checkbox" });
+    const valuesArea = h("textarea", {
+      className: "k8s-editor-textarea k8s-code-pane",
+      rows: 6,
+      dir: "ltr",
+      placeholder: "replicaCount: 2\n",
+      dataset: { role: "helm-values-yaml" }
+    });
+    const submitBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn k8s-btn-primary",
+        disabled: readOnlyMode,
+        onClick: () => void runInstall()
+      },
+      t(locale, "action.helmInstall")
+    );
+    const cancelBtn = h("button", { type: "button", className: "k8s-btn", onClick: () => modal.close() }, t(locale, "dialog.cancel"));
+    const body = h(
+      "div",
+      { className: "k8s-helm-form" },
+      readOnlyMode ? h("div", { className: "k8s-notice-box" }, t(locale, "helm.readOnlyBlocked")) : null,
+      makeField(t(locale, "helm.releaseName"), releaseInput),
+      makeField(t(locale, "helm.namespace"), nsInput),
+      makeField(t(locale, "helm.chartRef"), chartInput),
+      makeField(t(locale, "helm.versionOptional"), versionInput),
+      h("label", { className: "k8s-checkbox-label" }, createNsCheck, h("span", null, t(locale, "helm.createNamespace"))),
+      makeField(t(locale, "helm.valuesYaml"), valuesArea),
+      errEl
+    );
+    const modal = new Modal({
+      title: t(locale, "helm.installTitle"),
+      body,
+      footer: [cancelBtn, submitBtn],
+      width: "md"
+    });
+    async function runInstall() {
+      if (readOnlyMode) return;
+      errEl.hidden = true;
+      submitBtn.disabled = true;
+      const res = await bridge.op({
+        op: "helm.release.install",
+        context,
+        namespace: nsInput.value.trim() || "default",
+        params: {
+          context,
+          namespace: nsInput.value.trim() || "default",
+          releaseName: releaseInput.value.trim(),
+          chartRef: chartInput.value.trim(),
+          version: versionInput.value.trim() || void 0,
+          valuesYaml: valuesArea.value || void 0,
+          createNamespace: createNsCheck.checked,
+          confirmed: true
+        }
+      });
+      submitBtn.disabled = false;
+      if (res.stale) return;
+      if (!res.response.ok) {
+        errEl.textContent = res.response.error.message;
+        errEl.hidden = false;
+        return;
+      }
+      toasts.show({ message: res.response.data.message, tone: "success" });
+      modal.close();
+      options.onSuccess?.();
+    }
+    modal.open();
+    return modal;
+  }
+  function openHelmRollbackDialog(options) {
+    const { bridge, toasts, locale, readOnlyMode, context, namespace, releaseName } = options;
+    const errEl = h("div", { className: "k8s-form-error", hidden: true, attrs: { role: "alert" } });
+    const revInput = h("input", {
+      type: "number",
+      className: "k8s-input k8s-mono",
+      value: String(options.initialRevision ?? 1),
+      attrs: { min: "1", step: "1" }
+    });
+    const submitBtn = h(
+      "button",
+      {
+        type: "button",
+        className: "k8s-btn k8s-btn-primary",
+        disabled: readOnlyMode,
+        onClick: () => void runRollback()
+      },
+      t(locale, "action.helmRollback")
+    );
+    const cancelBtn = h("button", { type: "button", className: "k8s-btn", onClick: () => modal.close() }, t(locale, "dialog.cancel"));
+    const modal = new Modal({
+      title: t(locale, "helm.rollbackTitle", releaseName),
+      body: h(
+        "div",
+        { className: "k8s-helm-form" },
+        readOnlyMode ? h("div", { className: "k8s-notice-box" }, t(locale, "helm.readOnlyBlocked")) : null,
+        makeField(t(locale, "helm.revision"), revInput),
+        errEl
+      ),
+      footer: [cancelBtn, submitBtn],
+      width: "sm"
+    });
+    async function runRollback() {
+      if (readOnlyMode) return;
+      const revision = Number(revInput.value);
+      if (!Number.isInteger(revision) || revision < 1) {
+        errEl.textContent = "Revision must be an integer >= 1.";
+        errEl.hidden = false;
+        return;
+      }
+      errEl.hidden = true;
+      submitBtn.disabled = true;
+      const res = await bridge.op({
+        op: "helm.release.rollback",
+        context,
+        namespace,
+        params: { context, namespace, releaseName, revision, confirmed: true }
+      });
+      submitBtn.disabled = false;
+      if (res.stale) return;
+      if (!res.response.ok) {
+        errEl.textContent = res.response.error.message;
+        errEl.hidden = false;
+        return;
+      }
+      toasts.show({ message: res.response.data.message, tone: "success" });
+      modal.close();
+      options.onSuccess?.();
+    }
+    modal.open();
+    return modal;
+  }
+  async function openHelmUninstallDialog(options) {
+    const { bridge, toasts, locale, readOnlyMode, context, namespace, releaseName } = options;
+    if (readOnlyMode) {
+      toasts.show({ message: t(locale, "helm.readOnlyBlocked"), tone: "warning" });
+      return false;
+    }
+    const { promise } = openConfirmDialog({
+      title: t(locale, "helm.uninstallTitle", releaseName),
+      message: t(locale, "helm.uninstallMsg", releaseName, namespace),
+      confirmLabel: t(locale, "action.helmUninstall"),
+      cancelLabel: t(locale, "dialog.cancel"),
+      danger: true,
+      requireExactMatch: releaseName,
+      matchPrompt: t(locale, "dialog.typeToConfirm", releaseName)
+    });
+    const confirmed = await promise;
+    if (!confirmed) return false;
+    const res = await bridge.op({
+      op: "helm.release.uninstall",
+      context,
+      namespace,
+      params: {
+        context,
+        namespace,
+        releaseName,
+        confirmName: releaseName
+      }
+    });
+    if (res.stale) return false;
+    if (!res.response.ok) {
+      toasts.show({ message: res.response.error.message, tone: "error" });
+      return false;
+    }
+    toasts.show({ message: res.response.data.message, tone: "success" });
+    options.onSuccess?.();
+    return true;
+  }
+  function openHelmRenderDialog(options) {
+    const { mode, bridge, toasts, locale, context, namespace } = options;
+    const errEl = h("div", { className: "k8s-form-error", hidden: true, attrs: { role: "alert" } });
+    const releaseInput = h("input", { type: "text", className: "k8s-input k8s-mono", value: "preview-release" });
+    const nsInput = h("input", { type: "text", className: "k8s-input k8s-mono", value: namespace || "default" });
+    const chartInput = h("input", {
+      type: "text",
+      className: "k8s-input k8s-mono",
+      value: options.initialChartRef ?? "",
+      placeholder: "bitnami/nginx"
+    });
+    const versionInput = h("input", {
+      type: "text",
+      className: "k8s-input k8s-mono",
+      value: options.initialVersion ?? ""
+    });
+    const valuesArea = h("textarea", {
+      className: "k8s-editor-textarea k8s-code-pane",
+      rows: 5,
+      dir: "ltr",
+      placeholder: "replicaCount: 1\n"
+    });
+    const titleKey = mode === "template" ? "action.helmTemplate" : mode === "templatePreview" ? "action.helmTemplatePreview" : "action.helmDryRun";
+    const submitBtn = h("button", { type: "button", className: "k8s-btn k8s-btn-primary", onClick: () => void submit() }, t(locale, "helm.run"));
+    const cancelBtn = h("button", { type: "button", className: "k8s-btn", onClick: () => modal.close() }, t(locale, "dialog.cancel"));
+    const modal = new Modal({
+      title: t(locale, titleKey),
+      body: h(
+        "div",
+        { className: "k8s-helm-form" },
+        makeField(t(locale, "helm.releaseName"), releaseInput),
+        makeField(t(locale, "helm.namespace"), nsInput),
+        makeField(t(locale, "helm.chartRef"), chartInput),
+        makeField(t(locale, "helm.versionOptional"), versionInput),
+        makeField(t(locale, "helm.valuesYaml"), valuesArea),
+        errEl
+      ),
+      footer: [cancelBtn, submitBtn],
+      width: "md"
+    });
+    async function submit() {
+      errEl.hidden = true;
+      submitBtn.disabled = true;
+      const op = mode === "template" ? "helm.template" : mode === "templatePreview" ? "helm.templatePreview" : "helm.dryRun";
+      const res = await bridge.op({
+        op,
+        context: mode === "dryRun" ? context : void 0,
+        namespace: nsInput.value.trim() || "default",
+        params: {
+          context: mode === "dryRun" ? context : void 0,
+          namespace: nsInput.value.trim() || "default",
+          releaseName: releaseInput.value.trim(),
+          chartRef: chartInput.value.trim(),
+          version: versionInput.value.trim() || void 0,
+          valuesYaml: valuesArea.value || void 0
+        }
+      });
+      submitBtn.disabled = false;
+      if (res.stale) return;
+      if (!res.response.ok) {
+        errEl.textContent = res.response.error.message;
+        errEl.hidden = false;
+        return;
+      }
+      if (mode === "template") {
+        options.onResult({
+          kind: "template",
+          title: `${t(locale, "action.helmTemplate")}: ${releaseInput.value.trim()}`,
+          data: res.response.data
+        });
+      } else if (mode === "templatePreview") {
+        options.onResult({ kind: "template-preview", data: res.response.data });
+      } else {
+        options.onResult({ kind: "dry-run", data: res.response.data });
+      }
+      toasts.show({ message: t(locale, titleKey), tone: "success", durationMs: 2e3 });
+      modal.close();
+    }
+    modal.open();
+    return modal;
+  }
+  function openHelmChartToolsDialog(options) {
+    const { bridge, toasts, locale, readOnlyMode } = options;
+    let activeTool = options.initialTool ?? "version";
+    const navHost = h("div", { className: "k8s-helm-tools-nav" });
+    const formHost = h("div", { className: "k8s-helm-form" });
+    const errEl = h("div", { className: "k8s-form-error", hidden: true, attrs: { role: "alert" } });
+    const toolItems = [
+      { id: "version", labelKey: "action.helmVersion" },
+      { id: "lint", labelKey: "action.helmLint" },
+      { id: "dependencies", labelKey: "action.helmDependencies" },
+      { id: "fetch", labelKey: "action.helmFetch", isWrite: true },
+      { id: "depUp", labelKey: "action.helmDepUp", isWrite: true },
+      { id: "create", labelKey: "action.helmCreate", isWrite: true },
+      { id: "package", labelKey: "action.helmPackage", isWrite: true },
+      { id: "insertDependency", labelKey: "action.helmInsertReq", isWrite: true },
+      { id: "convertToTemplate", labelKey: "action.helmConvertToTemplate" },
+      { id: "parameterise", labelKey: "action.helmParameterise" }
+    ];
+    let runHandler = async () => {
+    };
+    const runBtn = h("button", { type: "button", className: "k8s-btn k8s-btn-primary", onClick: () => void runHandler() }, t(locale, "helm.run"));
+    const closeBtn = h("button", { type: "button", className: "k8s-btn", onClick: () => modal.close() }, t(locale, "dialog.close"));
+    const renderToolForm = () => {
+      clear(navHost);
+      clear(formHost);
+      errEl.hidden = true;
+      for (const item of toolItems) {
+        navHost.appendChild(
+          h(
+            "button",
+            {
+              type: "button",
+              className: activeTool === item.id ? "k8s-btn k8s-btn-xs is-active" : "k8s-btn k8s-btn-xs",
+              onClick: () => {
+                activeTool = item.id;
+                renderToolForm();
+              }
+            },
+            t(locale, item.labelKey)
+          )
+        );
+      }
+      const activeSpec = toolItems.find((item) => item.id === activeTool);
+      const blockedWrite = Boolean(activeSpec?.isWrite && readOnlyMode);
+      runBtn.disabled = blockedWrite;
+      if (blockedWrite) {
+        formHost.appendChild(h("div", { className: "k8s-notice-box" }, t(locale, "helm.readOnlyBlocked")));
+      }
+      if (activeTool === "version") {
+        formHost.appendChild(h("p", { className: "k8s-modal-message" }, "Check the configured local Helm CLI version."));
+        runHandler = async () => {
+          const res = await bridge.op({ op: "helm.version" });
+          if (res.stale) return;
+          if (!res.response.ok) {
+            errEl.textContent = res.response.error.message;
+            errEl.hidden = false;
+            return;
+          }
+          options.onResult({ kind: "version", data: res.response.data });
+          modal.close();
+        };
+      } else if (activeTool === "lint") {
+        const dirInput = h("input", { type: "text", className: "k8s-input k8s-mono", placeholder: "/path/to/chart" });
+        const valsArea = h("textarea", { className: "k8s-editor-textarea k8s-code-pane", rows: 4, dir: "ltr" });
+        formHost.append(makeField(t(locale, "helm.chartDir"), dirInput), makeField(t(locale, "helm.valuesYaml"), valsArea));
+        runHandler = async () => {
+          const res = await bridge.op({ op: "helm.lint", params: { chartDir: dirInput.value.trim(), valuesYaml: valsArea.value || void 0 } });
+          if (res.stale) return;
+          if (!res.response.ok) {
+            errEl.textContent = res.response.error.message;
+            errEl.hidden = false;
+            return;
+          }
+          options.onResult({ kind: "lint", data: res.response.data });
+          modal.close();
+        };
+      } else if (activeTool === "dependencies") {
+        const dirInput = h("input", { type: "text", className: "k8s-input k8s-mono", placeholder: "/path/to/chart" });
+        formHost.append(makeField(t(locale, "helm.chartDir"), dirInput));
+        runHandler = async () => {
+          const res = await bridge.op({ op: "helm.dependencies", params: { chartDir: dirInput.value.trim() } });
+          if (res.stale) return;
+          if (!res.response.ok) {
+            errEl.textContent = res.response.error.message;
+            errEl.hidden = false;
+            return;
+          }
+          options.onResult({ kind: "dependencies", data: res.response.data });
+          modal.close();
+        };
+      } else if (activeTool === "fetch") {
+        const chartInput = h("input", { type: "text", className: "k8s-input k8s-mono", value: options.prefill?.chartRef ?? "" });
+        const verInput = h("input", { type: "text", className: "k8s-input k8s-mono", value: options.prefill?.version ?? "" });
+        const destInput = h("input", { type: "text", className: "k8s-input k8s-mono", placeholder: "/path/to/destination" });
+        const untarCheck = h("input", { type: "checkbox" });
+        formHost.append(
+          makeField(t(locale, "helm.chartRef"), chartInput),
+          makeField(t(locale, "helm.versionOptional"), verInput),
+          makeField(t(locale, "helm.destinationDir"), destInput),
+          h("label", { className: "k8s-checkbox-label" }, untarCheck, h("span", null, t(locale, "helm.untar")))
+        );
+        runHandler = async () => {
+          const res = await bridge.op({
+            op: "helm.fetch",
+            params: { chartRef: chartInput.value.trim(), version: verInput.value.trim() || void 0, destinationDir: destInput.value.trim(), untar: untarCheck.checked, confirmed: true }
+          });
+          if (res.stale) return;
+          if (!res.response.ok) {
+            errEl.textContent = res.response.error.message;
+            errEl.hidden = false;
+            return;
+          }
+          toasts.show({ message: res.response.data.message, tone: "success" });
+          modal.close();
+        };
+      } else if (activeTool === "depUp") {
+        const dirInput = h("input", { type: "text", className: "k8s-input k8s-mono", placeholder: "/path/to/chart" });
+        formHost.append(makeField(t(locale, "helm.chartDir"), dirInput));
+        runHandler = async () => {
+          const res = await bridge.op({ op: "helm.depUp", params: { chartDir: dirInput.value.trim(), confirmed: true } });
+          if (res.stale) return;
+          if (!res.response.ok) {
+            errEl.textContent = res.response.error.message;
+            errEl.hidden = false;
+            return;
+          }
+          toasts.show({ message: res.response.data.message, tone: "success" });
+          modal.close();
+        };
+      } else if (activeTool === "create") {
+        const parentInput = h("input", { type: "text", className: "k8s-input k8s-mono", placeholder: "/path/to/workspace" });
+        const nameInput = h("input", { type: "text", className: "k8s-input k8s-mono", placeholder: "my-chart" });
+        formHost.append(makeField(t(locale, "helm.parentDir"), parentInput), makeField(t(locale, "helm.chartName"), nameInput));
+        runHandler = async () => {
+          const res = await bridge.op({ op: "helm.create", params: { parentDir: parentInput.value.trim(), chartName: nameInput.value.trim(), confirmed: true } });
+          if (res.stale) return;
+          if (!res.response.ok) {
+            errEl.textContent = res.response.error.message;
+            errEl.hidden = false;
+            return;
+          }
+          toasts.show({ message: res.response.data.message, tone: "success" });
+          modal.close();
+        };
+      } else if (activeTool === "package") {
+        const dirInput = h("input", { type: "text", className: "k8s-input k8s-mono", placeholder: "/path/to/chart" });
+        const destInput = h("input", { type: "text", className: "k8s-input k8s-mono", placeholder: "/path/to/output" });
+        formHost.append(makeField(t(locale, "helm.chartDir"), dirInput), makeField(t(locale, "helm.destinationOptional"), destInput));
+        runHandler = async () => {
+          const res = await bridge.op({
+            op: "helm.package",
+            params: { chartDir: dirInput.value.trim(), destinationDir: destInput.value.trim() || void 0, confirmed: true }
+          });
+          if (res.stale) return;
+          if (!res.response.ok) {
+            errEl.textContent = res.response.error.message;
+            errEl.hidden = false;
+            return;
+          }
+          toasts.show({ message: res.response.data.message, tone: "success" });
+          modal.close();
+        };
+      } else if (activeTool === "insertDependency") {
+        const dirInput = h("input", { type: "text", className: "k8s-input k8s-mono", placeholder: "/path/to/chart" });
+        const nameInput = h("input", { type: "text", className: "k8s-input k8s-mono", value: options.prefill?.chartName ?? "" });
+        const verInput = h("input", { type: "text", className: "k8s-input k8s-mono", value: options.prefill?.version ?? "" });
+        const repoInput = h("input", { type: "text", className: "k8s-input k8s-mono", value: options.prefill?.repositoryUrl ?? "" });
+        formHost.append(
+          makeField(t(locale, "helm.chartDir"), dirInput),
+          makeField(t(locale, "helm.depName"), nameInput),
+          makeField(t(locale, "helm.depVersion"), verInput),
+          makeField(t(locale, "helm.depRepo"), repoInput)
+        );
+        runHandler = async () => {
+          const res = await bridge.op({
+            op: "helm.insertDependency",
+            params: { chartDir: dirInput.value.trim(), name: nameInput.value.trim(), version: verInput.value.trim(), repository: repoInput.value.trim(), confirmed: true }
+          });
+          if (res.stale) return;
+          if (!res.response.ok) {
+            errEl.textContent = res.response.error.message;
+            errEl.hidden = false;
+            return;
+          }
+          toasts.show({ message: res.response.data.message, tone: "success" });
+          modal.close();
+        };
+      } else if (activeTool === "convertToTemplate") {
+        const yamlArea = h("textarea", { className: "k8s-editor-textarea k8s-code-pane", rows: 6, dir: "ltr" });
+        const fileInput = h("input", { type: "text", className: "k8s-input k8s-mono" });
+        const writeCheck = h("input", { type: "checkbox", disabled: readOnlyMode });
+        const dirInput = h("input", { type: "text", className: "k8s-input k8s-mono" });
+        const tmplInput = h("input", { type: "text", className: "k8s-input k8s-mono", value: "deployment.yaml" });
+        formHost.append(
+          makeField(t(locale, "helm.sourceYaml"), yamlArea),
+          makeField(t(locale, "helm.filePathOptional"), fileInput),
+          h("label", { className: "k8s-checkbox-label" }, writeCheck, h("span", null, t(locale, "helm.writeToDisk"))),
+          makeField(t(locale, "helm.chartDir"), dirInput),
+          makeField(t(locale, "helm.templateName"), tmplInput)
+        );
+        runHandler = async () => {
+          const res = await bridge.op({
+            op: "helm.convertToTemplate",
+            params: {
+              yaml: yamlArea.value || void 0,
+              filePath: fileInput.value.trim() || void 0,
+              writeFile: writeCheck.checked,
+              chartDir: dirInput.value.trim() || void 0,
+              templateName: tmplInput.value.trim() || void 0,
+              confirmed: writeCheck.checked ? true : void 0
+            }
+          });
+          if (res.stale) return;
+          if (!res.response.ok) {
+            errEl.textContent = res.response.error.message;
+            errEl.hidden = false;
+            return;
+          }
+          options.onResult({ kind: "convert", data: res.response.data });
+          modal.close();
+        };
+      } else {
+        const tmplArea = h("textarea", { className: "k8s-editor-textarea k8s-code-pane", rows: 5, dir: "ltr" });
+        const valsArea = h("textarea", { className: "k8s-editor-textarea k8s-code-pane", rows: 3, dir: "ltr" });
+        const propInput = h("input", { type: "text", className: "k8s-input k8s-mono", placeholder: "spec.replicas" });
+        const paramInput = h("input", { type: "text", className: "k8s-input k8s-mono", placeholder: "replicaCount" });
+        const writeCheck = h("input", { type: "checkbox", disabled: readOnlyMode });
+        const dirInput = h("input", { type: "text", className: "k8s-input k8s-mono" });
+        const relInput = h("input", { type: "text", className: "k8s-input k8s-mono", value: "templates/deployment.yaml" });
+        formHost.append(
+          makeField(t(locale, "helm.templateYaml"), tmplArea),
+          makeField(t(locale, "helm.valuesYaml"), valsArea),
+          makeField(t(locale, "helm.propertyPath"), propInput),
+          makeField(t(locale, "helm.parameterName"), paramInput),
+          h("label", { className: "k8s-checkbox-label" }, writeCheck, h("span", null, t(locale, "helm.writeToDisk"))),
+          makeField(t(locale, "helm.chartDir"), dirInput),
+          makeField(t(locale, "helm.templateRelPath"), relInput)
+        );
+        runHandler = async () => {
+          const res = await bridge.op({
+            op: "helm.parameterise",
+            params: {
+              templateYaml: tmplArea.value,
+              valuesYaml: valsArea.value || void 0,
+              propertyPath: propInput.value.trim(),
+              parameterName: paramInput.value.trim(),
+              writeFile: writeCheck.checked,
+              chartDir: dirInput.value.trim() || void 0,
+              templateRelPath: relInput.value.trim() || void 0,
+              confirmed: writeCheck.checked ? true : void 0
+            }
+          });
+          if (res.stale) return;
+          if (!res.response.ok) {
+            errEl.textContent = res.response.error.message;
+            errEl.hidden = false;
+            return;
+          }
+          options.onResult({ kind: "parameterise", data: res.response.data });
+          modal.close();
+        };
+      }
+    };
+    const modal = new Modal({
+      title: t(locale, "helm.chartTools"),
+      body: [navHost, formHost, errEl],
+      footer: [closeBtn, runBtn],
+      width: "lg"
+    });
+    renderToolForm();
+    modal.open();
+    return modal;
+  }
+  async function openMinikubeActionDialog(options) {
+    const { action, bridge, toasts, locale, readOnlyMode, context } = options;
+    if (readOnlyMode) {
+      toasts.show({ message: t(locale, "helm.readOnlyBlocked"), tone: "warning" });
+      return false;
+    }
+    const { promise } = openConfirmDialog({
+      title: t(locale, action === "start" ? "minikube.startTitle" : "minikube.stopTitle", context),
+      message: t(locale, action === "start" ? "minikube.startMsg" : "minikube.stopMsg", context),
+      confirmLabel: t(locale, action === "start" ? "action.minikubeStart" : "action.minikubeStop"),
+      cancelLabel: t(locale, "dialog.cancel"),
+      danger: action === "stop"
+    });
+    const confirmed = await promise;
+    if (!confirmed) return false;
+    const res = await bridge.op({
+      op: action === "start" ? "minikube.start" : "minikube.stop",
+      context,
+      params: { context, confirmed: true }
+    });
+    if (res.stale) return false;
+    if (!res.response.ok) {
+      toasts.show({ message: res.response.error.message, tone: "error" });
+      return false;
+    }
+    toasts.show({ message: res.response.data.message, tone: "success" });
+    options.onSuccess?.();
+    return true;
+  }
+
   // src/panel/views/inspector-pane.ts
   var InspectorPane = class {
     element;
@@ -16242,6 +17434,15 @@ ${h2.join(`
     watchCount = 0;
     terminalCount = 0;
     portForwardCount = 0;
+    // Phase 5 Helm / Minikube viewer state
+    helmState = {
+      loading: false,
+      error: null,
+      payload: null,
+      releaseSubTab: "manifest",
+      valuesRevealed: false,
+      selectedDocIndex: -1
+    };
     constructor(options) {
       this.bridge = options.bridge;
       this.toasts = options.toasts;
@@ -16341,6 +17542,80 @@ ${h2.join(`
     }
     syncTypography() {
       this.terminalView.syncTypography();
+    }
+    showHelmLoading(loading, error = null) {
+      this.activeTab = "helm";
+      this.helmState = {
+        ...this.helmState,
+        loading,
+        error
+      };
+      this.renderWorkspace();
+    }
+    showHelmPayload(payload) {
+      this.activeTab = "helm";
+      this.helmState = {
+        loading: false,
+        error: null,
+        payload,
+        releaseSubTab: "manifest",
+        valuesRevealed: false,
+        selectedDocIndex: -1
+      };
+      this.renderWorkspace();
+    }
+    async openHelmReleaseGet(node) {
+      const releaseName = node.resource?.release ?? node.resource?.name ?? "";
+      const revision = node.resource?.revision ?? 1;
+      const namespace = node.namespace ?? node.resource?.namespace ?? "default";
+      if (!releaseName) return;
+      this.activeTab = "helm";
+      this.helmState = {
+        loading: true,
+        error: null,
+        payload: null,
+        releaseSubTab: "manifest",
+        valuesRevealed: false,
+        selectedDocIndex: -1
+      };
+      this.renderWorkspace();
+      const res = await this.bridge.op(
+        {
+          op: "helm.release.get",
+          context: node.context,
+          namespace,
+          params: {
+            context: node.context,
+            namespace,
+            releaseName,
+            revision
+          }
+        },
+        { scope: "helm.release.get" }
+      );
+      if (res.stale) return;
+      if (!res.response.ok) {
+        this.showHelmLoading(false, res.response.error.message);
+        return;
+      }
+      this.showHelmPayload({ kind: "release-get", data: res.response.data });
+    }
+    async openMinikubeStatus(context) {
+      this.showHelmLoading(true, null);
+      const res = await this.bridge.op(
+        {
+          op: "minikube.status",
+          context,
+          params: { context }
+        },
+        { scope: "minikube.status" }
+      );
+      if (res.stale) return;
+      if (!res.response.ok) {
+        this.showHelmLoading(false, res.response.error.message);
+        return;
+      }
+      this.showHelmPayload({ kind: "minikube-status", data: res.response.data });
     }
     getTerminalView() {
       return this.terminalView;
@@ -16810,6 +18085,14 @@ ${h2.join(`
           render: () => this.watchesView.element
         });
       }
+      if (actions.has("helmGet") || this.helmState.payload !== null || this.helmState.loading || this.helmState.error !== null || this.activeTab === "helm") {
+        tabsList.push({
+          id: "helm",
+          label: t(locale, "helm.tabTitle"),
+          icon: "helm",
+          render: () => this.renderHelmTab()
+        });
+      }
       if (tabsList.length === 0) {
         return;
       }
@@ -16839,6 +18122,8 @@ ${h2.join(`
             void this.openClusterInfo(node.context);
           } else if (tabId === "watches") {
             void this.watchesView.refreshList(node.context);
+          } else if (tabId === "helm" && actions.has("helmGet") && !this.helmState.payload && !this.helmState.loading) {
+            void this.openHelmReleaseGet(node);
           }
         }
       });
@@ -16941,6 +18226,18 @@ ${h2.join(`
           { type: "button", className: "k8s-btn k8s-btn-xs", onClick: () => void this.openClusterInfo(dto.context) },
           createIcon("cluster", "", 12),
           t(locale, "action.clusterInfo")
+        ) : null,
+        actions.has("helmGet") ? h(
+          "button",
+          { type: "button", className: "k8s-btn k8s-btn-xs k8s-btn-primary", onClick: () => void this.openHelmReleaseGet(dto) },
+          createIcon("helm", "", 12),
+          t(locale, "action.helmGet")
+        ) : null,
+        actions.has("minikubeStatus") ? h(
+          "button",
+          { type: "button", className: "k8s-btn k8s-btn-xs", onClick: () => void this.openMinikubeStatus(dto.context) },
+          createIcon("info", "", 12),
+          t(locale, "action.minikubeStatus")
         ) : null
       );
       const grid = h(
@@ -17177,6 +18474,26 @@ ${h2.join(`
         info: this.clusterInfo,
         onRefresh: () => {
           if (ctx) void this.openClusterInfo(ctx);
+        }
+      });
+    }
+    renderHelmTab() {
+      return renderHelmInspectorView({
+        locale: this.getLocale(),
+        bridge: this.bridge,
+        toasts: this.toasts,
+        state: this.helmState,
+        onSelectReleaseSubTab: (tab) => {
+          this.helmState = { ...this.helmState, releaseSubTab: tab };
+          this.renderWorkspace();
+        },
+        onToggleValuesReveal: () => {
+          this.helmState = { ...this.helmState, valuesRevealed: !this.helmState.valuesRevealed };
+          this.renderWorkspace();
+        },
+        onSelectPreviewDoc: (index) => {
+          this.helmState = { ...this.helmState, selectedDocIndex: index };
+          this.renderWorkspace();
         }
       });
     }
@@ -18258,10 +19575,32 @@ ${h2.join(`
           return dto ? this.buildActions(dto, "context") : [];
         }
       });
+      const clustersChevron = h("span", null, createIcon("chevron-down", "", 12));
+      const clustersScroll = h("div", { className: "k8s-pane-scroll" }, this.tree.element);
+      let clustersCollapsed = false;
+      const clustersToggle = h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-section-toggle",
+          attrs: { "aria-expanded": "true" },
+          onClick: () => {
+            clustersCollapsed = !clustersCollapsed;
+            this.primaryContainer.classList.toggle("is-collapsed", clustersCollapsed);
+            clustersScroll.hidden = clustersCollapsed;
+            this.warningsHost.hidden = clustersCollapsed || this.warningsHost.childNodes.length === 0;
+            clustersToggle.setAttribute("aria-expanded", clustersCollapsed ? "false" : "true");
+            clear(clustersChevron);
+            clustersChevron.appendChild(createIcon(clustersCollapsed ? "chevron-right" : "chevron-down", "", 12));
+          }
+        },
+        clustersChevron,
+        h("span", null, t(locale, "app.clusters"))
+      );
       const explorerHeader = h(
         "div",
         { className: "k8s-pane-header" },
-        h("span", null, t(locale, "app.clusters")),
+        clustersToggle,
         h(
           "div",
           { className: "k8s-pane-header-actions" },
@@ -18293,10 +19632,10 @@ ${h2.join(`
       );
       this.primaryContainer = h(
         "div",
-        { className: "k8s-explorer-pane" },
+        { className: "k8s-explorer-pane k8s-explorer-section is-clusters" },
         explorerHeader,
         this.warningsHost,
-        h("div", { className: "k8s-pane-scroll" }, this.tree.element)
+        clustersScroll
       );
       this.renderEmptyInspector();
       void this.restoreSplitRatio();
@@ -18315,6 +19654,17 @@ ${h2.join(`
       if (!this.orca?.storage?.set) return;
       void this.orca.storage.set(SPLIT_RATIO_STORAGE_KEY, ratio).catch(() => {
       });
+    }
+    getActiveNamespace() {
+      return this.lastBootstrap?.activeNamespace ?? "default";
+    }
+    refreshHelmReleasesBranch() {
+      const ctx = this.getActiveContext();
+      if (!ctx) return;
+      const helmGroupId = `${ctx}:group:helm-releases`;
+      if (this.dtoById.has(helmGroupId)) {
+        void this.refreshBranch(helmGroupId);
+      }
     }
     collapseAll() {
       const clearDtoExpanded = (list) => {
@@ -19046,6 +20396,108 @@ ${ctx.server}` : ctx.name,
             icon: "dashboard",
             onSelect: () => this.openDashboard(dto.context)
           });
+        } else if (actionId === "helmGet") {
+          if (surface === "inline" && dto.kind !== "helm-revision") continue;
+          out.push({
+            id: "helmGet",
+            label: t(locale, "action.helmGet"),
+            icon: "helm",
+            onSelect: () => openInspector(() => void this.inspector.openHelmReleaseGet(dto))
+          });
+        } else if (actionId === "helmRollback") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "helmRollback",
+            label: t(locale, "action.helmRollback"),
+            icon: "refresh",
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              const releaseName = dto.resource?.release ?? dto.resource?.name ?? "";
+              if (!releaseName) return;
+              this.activeDialog?.close();
+              this.activeDialog = openHelmRollbackDialog({
+                bridge: this.bridge,
+                toasts: this.toasts,
+                locale,
+                readOnlyMode: this.readOnlyMode,
+                context: dto.context,
+                namespace: dto.namespace ?? dto.resource?.namespace ?? "default",
+                releaseName,
+                initialRevision: dto.resource?.revision ?? 1,
+                onSuccess: () => this.refreshHelmReleasesBranch()
+              });
+            }
+          });
+        } else if (actionId === "helmUninstall") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "helmUninstall",
+            label: t(locale, "action.helmUninstall"),
+            icon: "trash",
+            danger: true,
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              const releaseName = dto.resource?.release ?? dto.resource?.name ?? "";
+              if (!releaseName) return;
+              void openHelmUninstallDialog({
+                bridge: this.bridge,
+                toasts: this.toasts,
+                locale,
+                readOnlyMode: this.readOnlyMode,
+                context: dto.context,
+                namespace: dto.namespace ?? dto.resource?.namespace ?? "default",
+                releaseName,
+                onSuccess: () => this.refreshHelmReleasesBranch()
+              });
+            }
+          });
+        } else if (actionId === "minikubeStatus") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "minikubeStatus",
+            label: t(locale, "action.minikubeStatus"),
+            icon: "info",
+            onSelect: () => openInspector(() => void this.inspector.openMinikubeStatus(dto.context))
+          });
+        } else if (actionId === "minikubeStart") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "minikubeStart",
+            label: t(locale, "action.minikubeStart"),
+            icon: "play",
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              void openMinikubeActionDialog({
+                action: "start",
+                bridge: this.bridge,
+                toasts: this.toasts,
+                locale,
+                readOnlyMode: this.readOnlyMode,
+                context: dto.context,
+                onSuccess: () => void this.refreshExplorer(true)
+              });
+            }
+          });
+        } else if (actionId === "minikubeStop") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "minikubeStop",
+            label: t(locale, "action.minikubeStop"),
+            icon: "stop",
+            danger: true,
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              void openMinikubeActionDialog({
+                action: "stop",
+                bridge: this.bridge,
+                toasts: this.toasts,
+                locale,
+                readOnlyMode: this.readOnlyMode,
+                context: dto.context,
+                onSuccess: () => void this.refreshExplorer(true)
+              });
+            }
+          });
         } else if (actionId === "show-events") {
           if (surface === "inline") continue;
           out.push({
@@ -19376,6 +20828,471 @@ ${ctx.server}` : ctx.name,
     }
   };
 
+  // src/panel/views/helm-repos-explorer.ts
+  var HelmReposExplorer = class {
+    element;
+    tree;
+    bridge;
+    splitView;
+    toasts;
+    announcer;
+    getLocale;
+    getActiveContext;
+    getActiveNamespace;
+    onShowHelmPayload;
+    onShowHelmLoading;
+    onReleaseMutated;
+    bodyWrap;
+    warningEl;
+    chevronHost;
+    toggleBtn;
+    dtoById = /* @__PURE__ */ new Map();
+    loadedIds = /* @__PURE__ */ new Set();
+    rootDtos = [];
+    collapsed = false;
+    readOnlyMode = false;
+    activeDialog = null;
+    constructor(options) {
+      this.bridge = options.bridge;
+      this.splitView = options.splitView;
+      this.toasts = options.toasts;
+      this.announcer = options.announcer;
+      this.getLocale = options.getLocale;
+      this.getActiveContext = options.getActiveContext;
+      this.getActiveNamespace = options.getActiveNamespace;
+      this.onShowHelmPayload = options.onShowHelmPayload;
+      this.onShowHelmLoading = options.onShowHelmLoading;
+      this.onReleaseMutated = options.onReleaseMutated;
+      const locale = this.getLocale();
+      this.warningEl = h("div", { className: "k8s-helm-warning-banner", hidden: true });
+      this.tree = new Tree({
+        ariaLabel: t(locale, "helm.reposTitle"),
+        emptyLabel: t(locale, "helm.reposEmpty"),
+        onSelect: (node) => {
+          this.announcer.announce(node.label);
+        },
+        onActivate: (node) => {
+          const dto = this.dtoById.get(node.id);
+          if (dto && (dto.kind === "helm-chart" || dto.kind === "helm-chart-version")) {
+            void this.inspectChart(dto);
+          }
+        },
+        onToggleExpand: (node, expanded) => {
+          const dto = this.dtoById.get(node.id);
+          if (dto) dto.expanded = expanded;
+          if (!expanded || !dto || !dto.expandable) return;
+          if (this.loadedIds.has(dto.id)) return;
+          void this.loadChildren(dto);
+        },
+        getContextActions: (node) => {
+          const dto = this.dtoById.get(node.id);
+          return dto ? this.buildActions(dto, "context") : [];
+        }
+      });
+      this.chevronHost = h("span", null, createIcon("chevron-down", "", 12));
+      this.toggleBtn = h(
+        "button",
+        {
+          type: "button",
+          className: "k8s-section-toggle",
+          attrs: { "aria-expanded": "true" },
+          onClick: () => this.setSectionCollapsed(!this.collapsed)
+        },
+        this.chevronHost,
+        h("span", null, t(locale, "helm.reposTitle"))
+      );
+      const header = h(
+        "div",
+        { className: "k8s-pane-header" },
+        this.toggleBtn,
+        h(
+          "div",
+          { className: "k8s-pane-header-actions" },
+          h(
+            "button",
+            {
+              type: "button",
+              className: "k8s-icon-btn",
+              title: t(locale, "helm.chartTools"),
+              attrs: { "aria-label": t(locale, "helm.chartTools") },
+              dataset: { action: "helm-chart-tools" },
+              onClick: () => this.openChartTools()
+            },
+            createIcon("helm", "", 13)
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "k8s-icon-btn",
+              title: t(locale, "helm.reposRefresh"),
+              attrs: { "aria-label": t(locale, "helm.reposRefresh") },
+              dataset: { action: "helm-repos-refresh" },
+              onClick: () => void this.refreshRepos()
+            },
+            createIcon("refresh", "", 13)
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "k8s-icon-btn",
+              title: t(locale, "toolbar.collapseAll"),
+              attrs: { "aria-label": t(locale, "toolbar.collapseAll") },
+              onClick: () => this.collapseAll()
+            },
+            createIcon("collapse", "", 13)
+          )
+        )
+      );
+      this.bodyWrap = h(
+        "div",
+        { className: "k8s-pane-scroll" },
+        this.warningEl,
+        this.tree.element
+      );
+      this.element = h(
+        "section",
+        {
+          className: "k8s-explorer-section is-helm-repos",
+          attrs: { "aria-label": t(locale, "helm.reposTitle") }
+        },
+        header,
+        this.bodyWrap
+      );
+    }
+    setReadOnlyMode(readOnly) {
+      this.readOnlyMode = readOnly;
+      this.syncTree();
+    }
+    setSectionCollapsed(collapsed) {
+      this.collapsed = collapsed;
+      this.element.classList.toggle("is-collapsed", collapsed);
+      this.bodyWrap.hidden = collapsed;
+      this.toggleBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      clear(this.chevronHost);
+      this.chevronHost.appendChild(createIcon(collapsed ? "chevron-right" : "chevron-down", "", 12));
+    }
+    collapseAll() {
+      const clearExpanded = (list) => {
+        for (const item of list) {
+          item.expanded = false;
+          if (item.children) clearExpanded(item.children);
+        }
+      };
+      clearExpanded(this.rootDtos);
+      this.tree.collapseAll();
+    }
+    async loadRepos() {
+      this.loadedIds.clear();
+      const res = await this.bridge.op(
+        { op: "helm.repos.list" },
+        { scope: "helm.repos.list", bindEpoch: false }
+      );
+      if (res.stale) return;
+      if (!res.response.ok) {
+        if (res.response.error.code !== "NOT_IMPLEMENTED") {
+          this.showWarning(res.response.error.message);
+        }
+        this.rootDtos = [];
+        this.syncTree();
+        return;
+      }
+      const data = res.response.data;
+      const repos = Array.isArray(data?.repos) ? data.repos : [];
+      const warnings = Array.isArray(data?.warnings) ? data.warnings : [];
+      const nodes = Array.isArray(data?.nodes) ? data.nodes : [];
+      const missingRepos = repos.filter((r) => !r.indexExists);
+      if (warnings.length > 0) {
+        this.showWarning(warnings.join(" "));
+      } else if (missingRepos.length > 0) {
+        this.showWarning(
+          `${missingRepos.map((r) => `${r.name}-index.yaml`).join(", ")}: ${t(this.getLocale(), "helm.reposMissingIndex")}`
+        );
+      } else {
+        this.showWarning(null);
+      }
+      this.rootDtos = nodes;
+      this.syncTree();
+    }
+    async refreshRepos() {
+      const locale = this.getLocale();
+      this.loadedIds.clear();
+      const res = await this.bridge.op(
+        { op: "helm.repos.refresh" },
+        { scope: "helm.repos.refresh", bindEpoch: false }
+      );
+      if (res.stale) return;
+      if (!res.response.ok) {
+        this.toasts.show({ message: res.response.error.message, tone: "error" });
+        return;
+      }
+      const data = res.response.data;
+      this.rootDtos = data.nodes ?? [];
+      this.tree.collapseAll();
+      this.syncTree();
+      if (data.warnings && data.warnings.length > 0) {
+        this.showWarning(data.warnings.join(" "));
+      } else {
+        this.showWarning(null);
+      }
+      this.toasts.show({ message: t(locale, "helm.reposRefreshed"), tone: "success" });
+    }
+    openChartTools(initialTool, prefill) {
+      this.activeDialog?.close();
+      this.activeDialog = openHelmChartToolsDialog({
+        bridge: this.bridge,
+        toasts: this.toasts,
+        locale: this.getLocale(),
+        readOnlyMode: this.readOnlyMode,
+        initialTool,
+        prefill,
+        onResult: (payload) => {
+          this.splitView.setActivePane("secondary");
+          this.onShowHelmPayload(payload);
+        }
+      });
+    }
+    dispose() {
+      this.activeDialog?.close();
+      this.activeDialog = null;
+      this.tree.dispose();
+    }
+    showWarning(message) {
+      if (!message) {
+        this.warningEl.hidden = true;
+        this.warningEl.textContent = "";
+        return;
+      }
+      this.warningEl.textContent = message;
+      this.warningEl.hidden = false;
+    }
+    async loadChildren(dto) {
+      dto.state = "loading";
+      dto.stateMessage = void 0;
+      this.syncTree();
+      const res = await this.bridge.op(
+        {
+          op: "helm.repos.getChildren",
+          params: {
+            nodeId: dto.id,
+            nodeKind: dto.kind,
+            repoName: dto.resource?.repoName,
+            chartName: dto.resource?.chartName
+          }
+        },
+        { scope: `helm.repos.children:${dto.id}`, bindEpoch: false }
+      );
+      if (res.stale) return;
+      if (!res.response.ok) {
+        dto.state = "failed";
+        dto.stateMessage = res.response.error.message;
+        dto.children = [];
+        this.syncTree();
+        return;
+      }
+      const data = res.response.data;
+      if (data.warning && data.nodes.length === 0) {
+        dto.state = "failed";
+        dto.stateMessage = data.warning;
+        dto.children = [];
+        this.showWarning(data.warning);
+        this.syncTree();
+        return;
+      }
+      this.loadedIds.add(dto.id);
+      dto.children = data.nodes;
+      dto.state = data.nodes.length === 0 ? "empty" : "idle";
+      dto.stateMessage = data.warning;
+      this.syncTree();
+    }
+    async inspectChart(dto) {
+      const chartRef = dto.resource?.chartRef;
+      if (!chartRef) return;
+      this.splitView.setActivePane("secondary");
+      this.onShowHelmLoading(true, null);
+      const res = await this.bridge.op(
+        {
+          op: "helm.inspectChart",
+          params: {
+            chartRef,
+            version: dto.kind === "helm-chart-version" ? dto.resource?.chartVersion : void 0
+          }
+        },
+        { scope: "helm.inspectChart", bindEpoch: false }
+      );
+      if (res.stale) return;
+      if (!res.response.ok) {
+        this.onShowHelmLoading(false, res.response.error.message);
+        return;
+      }
+      this.onShowHelmPayload({ kind: "inspect-chart", data: res.response.data });
+    }
+    async fetchValues(dto) {
+      const chartRef = dto.resource?.chartRef;
+      if (!chartRef) return;
+      this.splitView.setActivePane("secondary");
+      this.onShowHelmLoading(true, null);
+      const res = await this.bridge.op(
+        {
+          op: "helm.fetchValues",
+          params: {
+            chartRef,
+            version: dto.kind === "helm-chart-version" ? dto.resource?.chartVersion : void 0
+          }
+        },
+        { scope: "helm.fetchValues", bindEpoch: false }
+      );
+      if (res.stale) return;
+      if (!res.response.ok) {
+        this.onShowHelmLoading(false, res.response.error.message);
+        return;
+      }
+      this.onShowHelmPayload({ kind: "fetch-values", data: res.response.data });
+    }
+    buildActions(dto, surface) {
+      const locale = this.getLocale();
+      const out = [];
+      const chartRef = dto.resource?.chartRef;
+      const version = dto.kind === "helm-chart-version" ? dto.resource?.chartVersion : void 0;
+      for (const actionId of dto.actions) {
+        if (actionId === "refresh-branch") {
+          out.push({
+            id: "refresh-branch",
+            label: t(locale, "helm.reposRefresh"),
+            icon: "refresh",
+            onSelect: () => void this.refreshRepos()
+          });
+        } else if (actionId === "helmInspectChart") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "helmInspectChart",
+            label: t(locale, "action.helmInspectChart"),
+            icon: "info",
+            onSelect: () => void this.inspectChart(dto)
+          });
+        } else if (actionId === "helmFetchValues") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "helmFetchValues",
+            label: t(locale, "action.helmFetchValues"),
+            icon: "download",
+            onSelect: () => void this.fetchValues(dto)
+          });
+        } else if (actionId === "helmTemplate" || actionId === "helmTemplatePreview" || actionId === "helmDryRun") {
+          if (surface === "inline") continue;
+          const mode = actionId === "helmTemplate" ? "template" : actionId === "helmTemplatePreview" ? "templatePreview" : "dryRun";
+          const labelKey = actionId === "helmTemplate" ? "action.helmTemplate" : actionId === "helmTemplatePreview" ? "action.helmTemplatePreview" : "action.helmDryRun";
+          out.push({
+            id: actionId,
+            label: t(locale, labelKey),
+            icon: actionId === "helmDryRun" ? "play" : "file",
+            onSelect: () => {
+              this.activeDialog?.close();
+              this.activeDialog = openHelmRenderDialog({
+                mode,
+                bridge: this.bridge,
+                toasts: this.toasts,
+                locale,
+                context: this.getActiveContext(),
+                namespace: this.getActiveNamespace(),
+                initialChartRef: chartRef,
+                initialVersion: version,
+                onResult: (payload) => {
+                  this.splitView.setActivePane("secondary");
+                  this.onShowHelmPayload(payload);
+                }
+              });
+            }
+          });
+        } else if (actionId === "helmInstall") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "helmInstall",
+            label: t(locale, "action.helmInstall"),
+            icon: "plus",
+            disabled: this.readOnlyMode,
+            onSelect: () => {
+              this.activeDialog?.close();
+              this.activeDialog = openHelmInstallDialog({
+                bridge: this.bridge,
+                toasts: this.toasts,
+                locale,
+                readOnlyMode: this.readOnlyMode,
+                context: this.getActiveContext(),
+                namespace: this.getActiveNamespace(),
+                initialChartRef: chartRef,
+                initialVersion: version,
+                onSuccess: () => this.onReleaseMutated?.()
+              });
+            }
+          });
+        } else if (actionId === "helmFetch") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "helmFetch",
+            label: t(locale, "action.helmFetch"),
+            icon: "download",
+            disabled: this.readOnlyMode,
+            onSelect: () => this.openChartTools("fetch", {
+              chartRef,
+              version: dto.resource?.chartVersion
+            })
+          });
+        } else if (actionId === "helmInsertReq") {
+          if (surface === "inline") continue;
+          out.push({
+            id: "helmInsertReq",
+            label: t(locale, "action.helmInsertReq"),
+            icon: "plus",
+            disabled: this.readOnlyMode,
+            onSelect: () => this.openChartTools("insertDependency", {
+              chartName: dto.resource?.chartName,
+              version: dto.resource?.chartVersion,
+              repositoryUrl: dto.resource?.repositoryUrl
+            })
+          });
+        } else if (actionId === "copy-name") {
+          out.push({
+            id: "copy-name",
+            label: t(locale, "action.copyName"),
+            icon: "copy",
+            onSelect: () => {
+              const val = dto.copyValue || dto.label;
+              const ok = copyTextSync(val);
+              this.toasts.show({
+                message: ok ? t(locale, "toast.copied", val) : t(locale, "toast.copyFailed"),
+                tone: ok ? "success" : "warning"
+              });
+            }
+          });
+        }
+      }
+      return out;
+    }
+    syncTree() {
+      this.dtoById.clear();
+      const convert = (dto) => {
+        this.dtoById.set(dto.id, dto);
+        return {
+          id: dto.id,
+          label: dto.label,
+          description: dto.description,
+          tooltip: dto.tooltip,
+          icon: dto.icon,
+          tone: dto.tone,
+          expandable: dto.expandable,
+          expanded: dto.expandable ? this.tree.isExpanded(dto.id) || Boolean(dto.expanded) : false,
+          state: dto.state,
+          stateMessage: dto.stateMessage,
+          inlineActions: this.buildActions(dto, "inline"),
+          children: dto.children ? dto.children.map(convert) : void 0
+        };
+      };
+      this.tree.setNodes(this.rootDtos.map(convert));
+    }
+  };
+
   // src/panel/main.ts
   function isRtlLocale2(locale) {
     return isRtlLocale(locale);
@@ -19448,6 +21365,7 @@ ${ctx.server}` : ctx.name,
     );
     const contextBadge = h("span", { className: "k8s-badge k8s-mono", hidden: true }, "");
     let explorerRef = null;
+    let helmReposRef = null;
     const splitView = new SplitView({
       initialRatio: 0.32,
       minPrimaryPx: 180,
@@ -19466,6 +21384,7 @@ ${ctx.server}` : ctx.name,
       onSettingsSynced: (settings) => {
         currentSettings = settings;
         readOnlyBadge.hidden = !settings.readOnlyMode;
+        helmReposRef?.setReadOnlyMode(settings.readOnlyMode);
       },
       onBootstrapSynced: (payload) => {
         if (payload.activeContext) {
@@ -19477,6 +21396,19 @@ ${ctx.server}` : ctx.name,
       }
     });
     explorerRef = explorer;
+    const helmRepos = new HelmReposExplorer({
+      bridge,
+      splitView,
+      toasts,
+      announcer,
+      getLocale: () => bridge.getLocale(),
+      getActiveContext: () => explorer.getActiveContext(),
+      getActiveNamespace: () => explorer.getActiveNamespace(),
+      onShowHelmPayload: (payload) => explorer.inspector.showHelmPayload(payload),
+      onShowHelmLoading: (loading, error) => explorer.inspector.showHelmLoading(loading, error),
+      onReleaseMutated: () => explorer.refreshHelmReleasesBranch()
+    });
+    helmReposRef = helmRepos;
     const header = h(
       "header",
       { className: "k8s-header" },
@@ -19604,7 +21536,13 @@ ${ctx.server}` : ctx.name,
         t(locale, "app.backToClusters")
       )
     );
-    splitView.primaryPane.appendChild(explorer.primaryContainer);
+    const explorerStack = h(
+      "div",
+      { className: "k8s-explorer-stack" },
+      explorer.primaryContainer,
+      helmRepos.element
+    );
+    splitView.primaryPane.appendChild(explorerStack);
     splitView.secondaryPane.appendChild(mobileBackBar);
     splitView.secondaryPane.appendChild(explorer.inspectorHost);
     const workspace = h("main", { className: "k8s-workspace" }, splitView.element);
@@ -19618,6 +21556,7 @@ ${ctx.server}` : ctx.name,
         currentSettings = settings;
         readOnlyBadge.hidden = !settings.readOnlyMode;
         explorer.setReadOnlyMode(settings.readOnlyMode);
+        helmRepos.setReadOnlyMode(settings.readOnlyMode);
         explorer.inspector.syncWatchSetting(settings.enableWatchStream);
       })
     );
@@ -19625,6 +21564,7 @@ ${ctx.server}` : ctx.name,
       bridge.onEvent("k8s:status", (status) => {
         readOnlyBadge.hidden = !status.readOnlyMode;
         explorer.setReadOnlyMode(status.readOnlyMode);
+        helmRepos.setReadOnlyMode(status.readOnlyMode);
         if (status.activeContext) {
           contextBadge.hidden = false;
           contextBadge.textContent = status.activeNamespace ? `${status.activeContext} (${status.activeNamespace})` : status.activeContext;
@@ -19638,13 +21578,19 @@ ${ctx.server}` : ctx.name,
         explorer.handleCommandEvent(commandId, currentSettings.readOnlyMode);
       })
     );
-    const refresh = (forceReload = false) => explorer.refreshExplorer(forceReload);
+    const refresh = async (forceReload = false) => {
+      await explorer.refreshExplorer(forceReload);
+      if (bridge.isConnectedToHost()) {
+        await helmRepos.loadRepos();
+      }
+    };
     if (bridge.isConnectedToHost()) {
       void refresh(false);
     }
     return {
       bridge,
       explorer,
+      helmRepos,
       inspector: explorer.inspector,
       tree: explorer.tree,
       splitView,
@@ -19652,6 +21598,7 @@ ${ctx.server}` : ctx.name,
       refresh,
       dispose: () => {
         explorer.dispose();
+        helmRepos.dispose();
         splitView.dispose();
         toasts.clearAll();
         announcer.dispose();

@@ -13,7 +13,7 @@ import {
   type TreeBranchRequest,
   type TreeBranchResponse,
 } from '../../shared/tree-types.ts';
-import type { KubeconfigSnapshot } from '../kubeconfig/loader.ts';
+import { isMinikubeContext, type KubeconfigSnapshot } from '../kubeconfig/loader.ts';
 import { extractConfigMapKeyNames, extractSecretKeyNames } from '../security/kubernetes.ts';
 import type { QueryCoordinator } from './coordinator.ts';
 import { listCrdDefinitions, listCrdInstances } from './crd-service.ts';
@@ -221,8 +221,17 @@ export class ClustersTreeService {
     for (const ctx of snapshot.contexts.values()) {
       const cluster = snapshot.clusters.get(ctx.cluster);
       const isCurrent = snapshot.activeContext === ctx.name;
+      const isMinikube = isMinikubeContext(ctx.name, ctx.cluster, cluster?.server);
       const effectiveNs =
         (isCurrent ? snapshot.activeNamespace : undefined) ?? ctx.namespace ?? 'default';
+
+      const baseActions: ExplorerActionId[] = isCurrent
+        ? ['refresh-branch', 'cluster-info', 'dashboard', 'show-events', 'follow-events', 'explain']
+        : ['useContext'];
+      if (isMinikube) {
+        baseActions.push('minikubeStatus', 'minikubeStart', 'minikubeStop');
+      }
+      baseActions.push('deleteContext', 'copy-name', 'show-info');
 
       nodes.push({
         id: `context:${ctx.name}`,
@@ -240,9 +249,7 @@ export class ClustersTreeService {
         context: ctx.name,
         namespace: effectiveNs,
         resource: { kind: 'Context', name: ctx.name, namespace: effectiveNs },
-        actions: isCurrent
-          ? ['refresh-branch', 'cluster-info', 'dashboard', 'show-events', 'follow-events', 'explain', 'deleteContext', 'copy-name', 'show-info']
-          : ['useContext', 'deleteContext', 'copy-name', 'show-info'],
+        actions: baseActions,
         children: isCurrent ? this.buildGroupNodes(ctx.name, effectiveNs) : undefined,
       });
     }
@@ -1091,7 +1098,7 @@ export class ClustersTreeService {
         appVersion: group.appVersion,
         updated: group.updated,
       },
-      actions: ['refresh-branch', 'copy-name', 'show-info'],
+      actions: ['refresh-branch', 'helmGet', 'helmRollback', 'helmUninstall', 'copy-name', 'show-info'],
     }));
 
     return { nodes, fetchedAt: this.now() };
@@ -1141,7 +1148,7 @@ export class ClustersTreeService {
           appVersion: rev.appVersion,
           updated: rev.updated,
         },
-        actions: ['copy-name', 'show-info'],
+        actions: ['helmGet', 'helmRollback', 'copy-name', 'show-info'],
       };
     });
 

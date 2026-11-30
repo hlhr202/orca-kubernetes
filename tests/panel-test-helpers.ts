@@ -345,4 +345,202 @@ export function createPhase4MockHarness(): Phase4MockHarness {
   };
 }
 
+export interface Phase5MockHarness {
+  calledOps: Array<{ op: string; params?: Record<string, unknown> }>;
+  savedFiles: Array<{ suggestedName?: string; data: string | ArrayBuffer }>;
+  orca: OrcaFrameApi;
+}
+
+export function createPhase5MockHarness(): Phase5MockHarness {
+  const savedFiles: Array<{ suggestedName?: string; data: string | ArrayBuffer }> = [];
+  const calledOps: Array<{ op: string; params?: Record<string, unknown> }> = [];
+  const epoch = 'k8s-phase5-ui';
+
+  const orca = {
+    api: { major: 1, minor: 10 },
+    locale: 'en-US',
+    host: { has: () => false, call: async () => undefined as never },
+    files: {
+      saveAs: async (opts: { suggestedName?: string; data: string | ArrayBuffer }) => {
+        savedFiles.push(opts);
+        return true;
+      },
+    },
+    storage: {
+      get: async () => undefined,
+      set: async () => {},
+      delete: async () => {},
+      keys: async () => [],
+      onDidChange: () => ({ dispose: () => {} }),
+    },
+    settings: {
+      get: async () => undefined,
+      set: async () => {},
+      onDidChange: () => ({ dispose: () => {} }),
+    },
+    on: () => ({ dispose: () => {} }),
+    plugin: {
+      on: () => ({ dispose: () => {} }),
+      request: async (name: string, input: unknown) => {
+        if (name === 'k8s:bootstrap') {
+          const payload: BootstrapPayload = {
+            pluginVersion: '1.0.0',
+            apiVersion: { major: 1, minor: 10 },
+            identityEpoch: epoch,
+            settings: { ...DEFAULT_PLUGIN_SETTINGS },
+            contexts: [
+              { name: 'minikube', cluster: 'minikube', isCurrent: true, isMinikube: true, namespace: 'default' },
+              { name: 'prod-eks', cluster: 'prod-eks', isCurrent: false, isMinikube: false, namespace: 'default' },
+            ],
+            activeContext: 'minikube',
+            activeNamespace: 'default',
+            warnings: [],
+            rootNodes: [
+              {
+                id: 'context:minikube',
+                kind: 'context',
+                label: 'minikube',
+                copyValue: 'minikube',
+                expandable: true,
+                expanded: true,
+                context: 'minikube',
+                namespace: 'default',
+                actions: ['refresh-branch', 'minikubeStatus', 'minikubeStart', 'minikubeStop', 'copy-name'],
+                children: [],
+              },
+              {
+                id: 'context:prod-eks',
+                kind: 'context',
+                label: 'prod-eks',
+                copyValue: 'prod-eks',
+                expandable: false,
+                context: 'prod-eks',
+                namespace: 'default',
+                actions: ['useContext', 'copy-name'],
+              },
+            ],
+            capabilities: { statusBar: true, notifications: true },
+          };
+          return okResponse(payload, epoch);
+        }
+        const opReq = input as OperationRequestInput;
+        calledOps.push({ op: opReq.op, params: opReq.params });
+        if (opReq.op === 'helm.repos.list') {
+          return okResponse(
+            {
+              repos: [
+                { name: 'bitnami', url: 'https://charts.bitnami.com/bitnami', indexExists: true, indexPath: '/tmp/b.yaml' },
+                { name: 'missing', url: 'https://charts.example/missing', indexExists: false, indexPath: '/tmp/m.yaml', warning: 'missing-index.yaml missing' },
+              ],
+              cacheDir: '/tmp/iso',
+              warnings: [],
+              nodes: [
+                {
+                  id: 'helm-repo:bitnami',
+                  kind: 'helm-repo',
+                  label: 'bitnami',
+                  copyValue: 'bitnami',
+                  expandable: true,
+                  context: '',
+                  resource: { repoName: 'bitnami', indexExists: true },
+                  actions: ['refresh-branch', 'copy-name'],
+                },
+                {
+                  id: 'helm-repo:missing',
+                  kind: 'helm-repo',
+                  label: 'missing',
+                  copyValue: 'missing',
+                  description: 'Index missing',
+                  expandable: true,
+                  state: 'stale',
+                  context: '',
+                  resource: { repoName: 'missing', indexExists: false },
+                  actions: ['refresh-branch', 'copy-name'],
+                },
+              ],
+            },
+            epoch
+          );
+        }
+        if (opReq.op === 'helm.repos.getChildren' && opReq.params?.nodeKind === 'helm-repo') {
+          if (opReq.params?.repoName === 'missing') {
+            return okResponse({ nodes: [], warning: 'Repository index "missing-index.yaml" is missing locally.' }, epoch);
+          }
+          return okResponse(
+            {
+              nodes: [
+                {
+                  id: 'helm-chart:bitnami:nginx',
+                  kind: 'helm-chart',
+                  label: 'nginx',
+                  copyValue: 'bitnami/nginx',
+                  description: '18.1.0',
+                  expandable: true,
+                  context: '',
+                  resource: { repoName: 'bitnami', chartName: 'nginx', chartRef: 'bitnami/nginx' },
+                  actions: ['helmInspectChart', 'helmFetchValues', 'helmInstall', 'copy-name'],
+                },
+              ],
+            },
+            epoch
+          );
+        }
+        if (opReq.op === 'helm.repos.getChildren' && opReq.params?.nodeKind === 'helm-chart') {
+          return okResponse(
+            {
+              nodes: [
+                {
+                  id: 'helm-chart-version:bitnami:nginx:18.1.0',
+                  kind: 'helm-chart-version',
+                  label: '18.1.0',
+                  copyValue: 'bitnami/nginx:18.1.0',
+                  tooltip: 'bitnami/nginx · 18.1.0\nApp Version: 1.27.0\nNGINX server',
+                  expandable: false,
+                  context: '',
+                  resource: { repoName: 'bitnami', chartName: 'nginx', chartVersion: '18.1.0', chartRef: 'bitnami/nginx' },
+                  actions: ['helmInspectChart', 'helmFetchValues', 'helmInstall', 'copy-name'],
+                },
+              ],
+            },
+            epoch
+          );
+        }
+        if (opReq.op === 'helm.release.get') {
+          return okResponse(
+            {
+              context: 'minikube',
+              namespace: 'default',
+              releaseName: 'ingress-nginx',
+              revision: 2,
+              status: 'deployed',
+              chart: 'ingress-nginx-4.10.0',
+              appVersion: '1.10.0',
+              manifest: 'kind: Service\nmetadata:\n  name: ingress-nginx\n',
+              notes: 'Ingress controller ready.',
+              valuesYaml: 'adminSecret: TOP_SECRET_HELM_VAL\n',
+              truncated: false,
+            },
+            epoch
+          );
+        }
+        if (opReq.op === 'helm.release.uninstall') {
+          return okResponse({ action: 'uninstall', ok: true, target: 'default/ingress-nginx', output: '', message: 'Uninstalled.' }, epoch);
+        }
+        if (opReq.op === 'clusters.getNodeInfo') {
+          return okResponse(
+            { nodeId: String(opReq.params?.nodeId ?? ''), nodeKind: 'context', title: 'Context', fields: [] },
+            epoch
+          );
+        }
+        if (opReq.op === 'terminal.list' || opReq.op === 'portforward.list') {
+          return okResponse({ sessions: [] }, epoch);
+        }
+        return okResponse({}, epoch);
+      },
+    },
+  } as unknown as OrcaFrameApi;
+
+  return { calledOps, savedFiles, orca };
+}
+
 export type { EditorTypography, ThemeChangeEvent };

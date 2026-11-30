@@ -24,6 +24,18 @@ export const WRITE_OPERATIONS = Object.freeze([
   'kubeconfig.deleteContext',
   'kubeconfig.merge',
   'kubeconfig.save',
+  'helm.fetch',
+  'helm.depUp',
+  'helm.create',
+  'helm.package',
+  'helm.insertDependency',
+  'helm.convertToTemplate',
+  'helm.parameterise',
+  'helm.release.install',
+  'helm.release.rollback',
+  'helm.release.uninstall',
+  'minikube.start',
+  'minikube.stop',
 ] as const);
 
 export type WriteOperationName = (typeof WRITE_OPERATIONS)[number];

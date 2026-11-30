@@ -6,6 +6,7 @@
 
 @import '@xterm/xterm/css/xterm.css';
 @import './styles/sessions.css';
+@import './styles/helm.css';
 
 :root {
   --k8s-code-font: var(--orca-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);

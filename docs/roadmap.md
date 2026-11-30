@@ -182,20 +182,20 @@ Because Orca plugins run as isolated right-sidebar HTML panels + `trusted-worker
 
 ### Phase 5 — Helm Repositories, Charts, Releases & Minikube Controls (+23 → 63 / 63 Commands)
 
-- [ ] **P5.1 `Helm Repos` Explorer Tree**:
+- [x] **P5.1 `Helm Repos` Explorer Tree**:
   - Read local Helm `repositories.yaml` and cached index YAML files read-only into `Repository → Chart (prefix stripped) → Version` nodes (tooltips show description & `appVersion`).
   - Report missing indexes explicitly without downloading on expand; explicit `Refresh Helm Repos` updates only an isolated cache without mutating user repository configuration.
-- [ ] **P5.2 Helm Chart Inspection & Authoring (15 Commands)**:
+- [x] **P5.2 Helm Chart Inspection & Authoring (15 Commands)**:
   - Fixed-argument Helm CLI adapter (`settings.helmPath` or `helm` on `PATH`; reports missing/incompatible binary cleanly without auto-install).
   - Inspection & preview: `Version`, `Inspect Chart`, `Dependencies`, `Fetch Values` (`orca.files.saveAs`), `Template`, `Template Preview`, `Lint`, `Dry Run`.
   - Chart authoring & packaging (targeting user-specified local chart directory or in-panel buffer with path/link/byte-budget validation): `Fetch`, `Dep Up`, `Create`, `Package`, `Insert Dependency`, `Convert to Template`, `Parameterise`.
-- [ ] **P5.3 Helm Release Lifecycle (`Helm Releases` Tree)**:
+- [x] **P5.3 Helm Release Lifecycle (`Helm Releases` Tree)**:
   - `Get` exact revision manifest/notes/values (masked/on-demand, never leaked into tree rows).
   - `Install` (from chart/version + values editor), `Rollback` (to specific revision), and `Uninstall` (exact release name confirmation; no separate Upgrade command).
   - Server-side Helm writes pass credentials via restricted child process environment (and restricted temp public-CA file only if required)—never writing credential-bearing kubeconfigs to regular files.
-- [ ] **P5.4 Minikube Context Controls (3 Commands)**:
+- [x] **P5.4 Minikube Context Controls (3 Commands)**:
   - `Minikube Start`, `Minikube Stop`, `Minikube Status` shown only on applicable Minikube context nodes via fixed-argument `minikube` CLI adapter (reports missing `minikube` cleanly without auto-installing; no cluster creation wizard).
-- [ ] **P5.5 Gate**: Pass consolidated `tests/helm.test.ts` using synthetic Helm repository indexes, synthetic release Secrets, and synthetic Helm/Minikube CLI shims inside Docker.
+- [x] **P5.5 Gate**: Pass consolidated `tests/helm.test.ts` using synthetic Helm repository indexes, synthetic release Secrets, and synthetic Helm/Minikube CLI shims inside Docker.
 
 ---
 
@@ -266,29 +266,29 @@ Because Orca plugins run as isolated right-sidebar HTML panels + `trusted-worker
 - [x] `extension.vsKubernetesDashboard` (`Dashboard` — loopback proxy + `openExternal`)
 
 #### Helm & Minikube (Phase 5 — 23)
-- [ ] `extension.vsKubernetesRefreshHelmRepoExplorer` (`Helm Repos` tree & `Refresh Helm Repos`)
-- [ ] `extension.helmGet` (`Helm Get` — release revision manifest/notes/values)
-- [ ] `extension.helmInstall` (`Helm Install`)
-- [ ] `extension.helmRollback` (`Helm Rollback`)
-- [ ] `extension.helmUninstall` (`Helm Uninstall`)
-- [ ] `extension.helmVersion` (`Helm Version`)
-- [ ] `extension.helmInspectChart` (`Helm Inspect Chart`)
-- [ ] `extension.helmFetchValues` (`Helm Fetch Values`)
-- [ ] `extension.helmDependencies` (`Helm Dependencies`)
-- [ ] `extension.helmFetch` (`Helm Fetch`)
-- [ ] `extension.helmTemplate` (`Helm Template`)
-- [ ] `extension.helmTemplatePreview` (`Helm Template Preview`)
-- [ ] `extension.helmLint` (`Helm Lint`)
-- [ ] `extension.helmDryRun` (`Helm Dry Run`)
-- [ ] `extension.helmDepUp` (`Helm Dependency Update`)
-- [ ] `extension.helmCreate` (`Helm Create`)
-- [ ] `extension.helmPackage` (`Helm Package`)
-- [ ] `extension.helmInsertReq` (`Helm Insert Dependency`)
-- [ ] `extension.helmConvertToTemplate` (`Helm Convert to Template`)
-- [ ] `extension.helmParameterise` (`Helm Parameterise`)
-- [ ] `extension.vsMinikubeStart` (`Minikube Start`)
-- [ ] `extension.vsMinikubeStop` (`Minikube Stop`)
-- [ ] `extension.vsMinikubeStatus` (`Minikube Status`)
+- [x] `extension.vsKubernetesRefreshHelmRepoExplorer` (`Helm Repos` tree & `Refresh Helm Repos`)
+- [x] `extension.helmGet` (`Helm Get` — release revision manifest/notes/values)
+- [x] `extension.helmInstall` (`Helm Install`)
+- [x] `extension.helmRollback` (`Helm Rollback`)
+- [x] `extension.helmUninstall` (`Helm Uninstall`)
+- [x] `extension.helmVersion` (`Helm Version`)
+- [x] `extension.helmInspectChart` (`Helm Inspect Chart`)
+- [x] `extension.helmFetchValues` (`Helm Fetch Values`)
+- [x] `extension.helmDependencies` (`Helm Dependencies`)
+- [x] `extension.helmFetch` (`Helm Fetch`)
+- [x] `extension.helmTemplate` (`Helm Template`)
+- [x] `extension.helmTemplatePreview` (`Helm Template Preview`)
+- [x] `extension.helmLint` (`Helm Lint`)
+- [x] `extension.helmDryRun` (`Helm Dry Run`)
+- [x] `extension.helmDepUp` (`Helm Dependency Update`)
+- [x] `extension.helmCreate` (`Helm Create`)
+- [x] `extension.helmPackage` (`Helm Package`)
+- [x] `extension.helmInsertReq` (`Helm Insert Dependency`)
+- [x] `extension.helmConvertToTemplate` (`Helm Convert to Template`)
+- [x] `extension.helmParameterise` (`Helm Parameterise`)
+- [x] `extension.vsMinikubeStart` (`Minikube Start`)
+- [x] `extension.vsMinikubeStop` (`Minikube Stop`)
+- [x] `extension.vsMinikubeStatus` (`Minikube Status`)
 
 ---
 

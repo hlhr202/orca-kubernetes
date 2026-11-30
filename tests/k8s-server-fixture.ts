@@ -1217,6 +1217,45 @@ export class MockK8sServer {
       return;
     }
 
+    if (pathname === '/api/v1/namespaces/default/secrets/sh.helm.release.v1.ingress-nginx.v2') {
+      this.sendJson(
+        res,
+        200,
+        encodeHelmReleaseSecret({
+          name: 'ingress-nginx',
+          namespace: 'default',
+          version: 2,
+          status: 'deployed',
+          lastDeployed: '2026-11-29T00:00:00Z',
+          chartName: 'ingress-nginx',
+          chartVersion: '4.11.0',
+          appVersion: '1.11.0',
+          secretValues: { token: 'HELM_SECRET_777', nested: { secret: 'NEVER_EXPOSE_IN_TREE_ROW' } },
+          manifest: 'apiVersion: v1\nkind: Service\nmetadata:\n  name: ingress-nginx\n',
+        })
+      );
+      return;
+    }
+
+    if (pathname === '/api/v1/namespaces/default/secrets/sh.helm.release.v1.huge-rel.v1') {
+      this.sendJson(
+        res,
+        200,
+        encodeHelmReleaseSecret({
+          name: 'huge-rel',
+          namespace: 'default',
+          version: 1,
+          status: 'deployed',
+          lastDeployed: '2026-11-29T00:00:00Z',
+          chartName: 'huge',
+          chartVersion: '1.0.0',
+          appVersion: '1.0.0',
+          manifest: 'm'.repeat(900 * 1024),
+        })
+      );
+      return;
+    }
+
     if (pathname === '/api/v1/namespaces/default/secrets/db-creds') {
       this.sendJson(res, 200, {
         kind: 'Secret',

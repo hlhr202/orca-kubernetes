@@ -38,6 +38,11 @@ import {
   openExecDialog,
   openPortForwardDialog,
 } from './session-dialogs.ts';
+import {
+  openHelmRollbackDialog,
+  openHelmUninstallDialog,
+  openMinikubeActionDialog,
+} from './helm-dialogs.ts';
 
 const SPLIT_RATIO_STORAGE_KEY = 'ui.splitRatio';
 
@@ -167,10 +172,33 @@ export class ClustersExplorer {
       },
     });
 
+    const clustersChevron = h('span', null, createIcon('chevron-down', '', 12));
+    const clustersScroll = h('div', { className: 'k8s-pane-scroll' }, this.tree.element);
+    let clustersCollapsed = false;
+    const clustersToggle = h(
+      'button',
+      {
+        type: 'button',
+        className: 'k8s-section-toggle',
+        attrs: { 'aria-expanded': 'true' },
+        onClick: () => {
+          clustersCollapsed = !clustersCollapsed;
+          this.primaryContainer.classList.toggle('is-collapsed', clustersCollapsed);
+          clustersScroll.hidden = clustersCollapsed;
+          this.warningsHost.hidden = clustersCollapsed || this.warningsHost.childNodes.length === 0;
+          clustersToggle.setAttribute('aria-expanded', clustersCollapsed ? 'false' : 'true');
+          clear(clustersChevron);
+          clustersChevron.appendChild(createIcon(clustersCollapsed ? 'chevron-right' : 'chevron-down', '', 12));
+        },
+      },
+      clustersChevron,
+      h('span', null, t(locale, 'app.clusters'))
+    );
+
     const explorerHeader = h(
       'div',
       { className: 'k8s-pane-header' },
-      h('span', null, t(locale, 'app.clusters')),
+      clustersToggle,
       h(
         'div',
         { className: 'k8s-pane-header-actions' },
@@ -203,10 +231,10 @@ export class ClustersExplorer {
 
     this.primaryContainer = h(
       'div',
-      { className: 'k8s-explorer-pane' },
+      { className: 'k8s-explorer-pane k8s-explorer-section is-clusters' },
       explorerHeader,
       this.warningsHost,
-      h('div', { className: 'k8s-pane-scroll' }, this.tree.element)
+      clustersScroll
     );
 
     this.renderEmptyInspector();
@@ -230,6 +258,19 @@ export class ClustersExplorer {
     void this.orca.storage.set(SPLIT_RATIO_STORAGE_KEY, ratio).catch(() => {
       // non-fatal UI preference failure
     });
+  }
+
+  public getActiveNamespace(): string {
+    return this.lastBootstrap?.activeNamespace ?? 'default';
+  }
+
+  public refreshHelmReleasesBranch(): void {
+    const ctx = this.getActiveContext();
+    if (!ctx) return;
+    const helmGroupId = `${ctx}:group:helm-releases`;
+    if (this.dtoById.has(helmGroupId)) {
+      void this.refreshBranch(helmGroupId);
+    }
   }
 
   public collapseAll(): void {
@@ -1053,6 +1094,108 @@ export class ClustersExplorer {
           label: t(locale, 'action.dashboard'),
           icon: 'dashboard',
           onSelect: () => this.openDashboard(dto.context),
+        });
+      } else if (actionId === 'helmGet') {
+        if (surface === 'inline' && dto.kind !== 'helm-revision') continue;
+        out.push({
+          id: 'helmGet',
+          label: t(locale, 'action.helmGet'),
+          icon: 'helm',
+          onSelect: () => openInspector(() => void this.inspector.openHelmReleaseGet(dto)),
+        });
+      } else if (actionId === 'helmRollback') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'helmRollback',
+          label: t(locale, 'action.helmRollback'),
+          icon: 'refresh',
+          disabled: this.readOnlyMode,
+          onSelect: () => {
+            const releaseName = dto.resource?.release ?? dto.resource?.name ?? '';
+            if (!releaseName) return;
+            this.activeDialog?.close();
+            this.activeDialog = openHelmRollbackDialog({
+              bridge: this.bridge,
+              toasts: this.toasts,
+              locale,
+              readOnlyMode: this.readOnlyMode,
+              context: dto.context,
+              namespace: dto.namespace ?? dto.resource?.namespace ?? 'default',
+              releaseName,
+              initialRevision: dto.resource?.revision ?? 1,
+              onSuccess: () => this.refreshHelmReleasesBranch(),
+            });
+          },
+        });
+      } else if (actionId === 'helmUninstall') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'helmUninstall',
+          label: t(locale, 'action.helmUninstall'),
+          icon: 'trash',
+          danger: true,
+          disabled: this.readOnlyMode,
+          onSelect: () => {
+            const releaseName = dto.resource?.release ?? dto.resource?.name ?? '';
+            if (!releaseName) return;
+            void openHelmUninstallDialog({
+              bridge: this.bridge,
+              toasts: this.toasts,
+              locale,
+              readOnlyMode: this.readOnlyMode,
+              context: dto.context,
+              namespace: dto.namespace ?? dto.resource?.namespace ?? 'default',
+              releaseName,
+              onSuccess: () => this.refreshHelmReleasesBranch(),
+            });
+          },
+        });
+      } else if (actionId === 'minikubeStatus') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'minikubeStatus',
+          label: t(locale, 'action.minikubeStatus'),
+          icon: 'info',
+          onSelect: () => openInspector(() => void this.inspector.openMinikubeStatus(dto.context)),
+        });
+      } else if (actionId === 'minikubeStart') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'minikubeStart',
+          label: t(locale, 'action.minikubeStart'),
+          icon: 'play',
+          disabled: this.readOnlyMode,
+          onSelect: () => {
+            void openMinikubeActionDialog({
+              action: 'start',
+              bridge: this.bridge,
+              toasts: this.toasts,
+              locale,
+              readOnlyMode: this.readOnlyMode,
+              context: dto.context,
+              onSuccess: () => void this.refreshExplorer(true),
+            });
+          },
+        });
+      } else if (actionId === 'minikubeStop') {
+        if (surface === 'inline') continue;
+        out.push({
+          id: 'minikubeStop',
+          label: t(locale, 'action.minikubeStop'),
+          icon: 'stop',
+          danger: true,
+          disabled: this.readOnlyMode,
+          onSelect: () => {
+            void openMinikubeActionDialog({
+              action: 'stop',
+              bridge: this.bridge,
+              toasts: this.toasts,
+              locale,
+              readOnlyMode: this.readOnlyMode,
+              context: dto.context,
+              onSuccess: () => void this.refreshExplorer(true),
+            });
+          },
         });
       } else if (actionId === 'show-events') {
         if (surface === 'inline') continue;
