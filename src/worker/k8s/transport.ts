@@ -259,9 +259,33 @@ export class K8sTransport {
       }
 
       let settled = false;
+      let activeRes: IncomingMessage | undefined;
+      let activeDecompressor: ReturnType<typeof createGunzip> | ReturnType<typeof createInflate> | undefined;
+
+      const teardownStreams = (): void => {
+        if (activeDecompressor) {
+          try {
+            activeRes?.unpipe(activeDecompressor);
+            activeDecompressor.destroy();
+          } catch {
+            // ignore stream destroy error
+          }
+          activeDecompressor = undefined;
+        }
+        if (activeRes) {
+          try {
+            activeRes.destroy();
+          } catch {
+            // ignore response destroy error
+          }
+          activeRes = undefined;
+        }
+      };
+
       const finishError = (err: K8sTransportError): void => {
         if (settled) return;
         settled = true;
+        teardownStreams();
         cleanup();
         reject(err);
       };
@@ -300,6 +324,7 @@ export class K8sTransport {
       };
 
       const req = requestFn(reqOptions, (res: IncomingMessage) => {
+        activeRes = res;
         const statusCode = res.statusCode ?? 0;
 
         // Strict 3xx redirect refusal
@@ -321,7 +346,6 @@ export class K8sTransport {
         if (typeof contentLengthHeader === 'string') {
           const declaredLength = Number(contentLengthHeader);
           if (Number.isFinite(declaredLength) && declaredLength > params.maxBytes) {
-            res.destroy();
             req.destroy();
             finishError(
               new K8sTransportError(
@@ -343,10 +367,32 @@ export class K8sTransport {
         let stream: NodeJS.ReadableStream = res;
         if (encoding === 'gzip') {
           const gunzip = createGunzip();
+          activeDecompressor = gunzip;
+          res.on('error', (err: Error) => {
+            req.destroy();
+            finishError(
+              new K8sTransportError(
+                'UNAVAILABLE',
+                `Failed reading Kubernetes API response: ${redactErrorMessage(err, auth.secretValues)}`,
+                statusCode
+              )
+            );
+          });
           res.pipe(gunzip);
           stream = gunzip;
         } else if (encoding === 'deflate') {
           const inflate = createInflate();
+          activeDecompressor = inflate;
+          res.on('error', (err: Error) => {
+            req.destroy();
+            finishError(
+              new K8sTransportError(
+                'UNAVAILABLE',
+                `Failed reading Kubernetes API response: ${redactErrorMessage(err, auth.secretValues)}`,
+                statusCode
+              )
+            );
+          });
           res.pipe(inflate);
           stream = inflate;
         }
@@ -359,7 +405,6 @@ export class K8sTransport {
           const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
           totalBytes += buf.byteLength;
           if (totalBytes > params.maxBytes) {
-            res.destroy();
             req.destroy();
             finishError(
               new K8sTransportError(
@@ -379,6 +424,7 @@ export class K8sTransport {
         });
 
         stream.on('error', (err: Error) => {
+          req.destroy();
           finishError(
             new K8sTransportError(
               'UNAVAILABLE',

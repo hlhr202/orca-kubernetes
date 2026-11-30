@@ -207,16 +207,16 @@ export async function listCrdInstances(
 
   const expectedUid = cursor?.crdUid ?? resource?.uid;
   const expectedRv = cursor?.crdResourceVersion ?? resource?.resourceVersion;
-  if (expectedUid && liveUid && expectedUid !== liveUid) {
+  if (expectedUid && expectedUid !== liveUid) {
     throw new K8sTransportError(
       'RESOURCE_CHANGED',
-      `CRD "${crdName}" UID changed (${expectedUid} -> ${liveUid}). Refresh Custom Resources and retry.`
+      `CRD "${crdName}" UID changed (${expectedUid} -> ${liveUid || '<missing>'}). Refresh Custom Resources and retry.`
     );
   }
-  if (expectedRv && liveRv && expectedRv !== liveRv) {
+  if (expectedRv && expectedRv !== liveRv) {
     throw new K8sTransportError(
       'RESOURCE_CHANGED',
-      `CRD "${crdName}" resourceVersion changed (${expectedRv} -> ${liveRv}). Refresh Custom Resources and retry.`
+      `CRD "${crdName}" resourceVersion changed (${expectedRv} -> ${liveRv || '<missing>'}). Refresh Custom Resources and retry.`
     );
   }
 
@@ -344,10 +344,9 @@ export async function listCrdInstances(
     signal,
   });
   const recheckMeta = getMetadata(recheckRes.data);
-  if (
-    (liveUid && recheckMeta.uid && recheckMeta.uid !== liveUid) ||
-    (liveRv && recheckMeta.resourceVersion && recheckMeta.resourceVersion !== liveRv)
-  ) {
+  const recheckUid = recheckMeta.uid ?? '';
+  const recheckRv = recheckMeta.resourceVersion ?? '';
+  if ((liveUid && recheckUid !== liveUid) || (liveRv && recheckRv !== liveRv)) {
     throw new K8sTransportError(
       'RESOURCE_CHANGED',
       `CRD "${crdName}" definition changed while listing instances. Refresh Custom Resources and retry.`

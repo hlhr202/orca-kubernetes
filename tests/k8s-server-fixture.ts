@@ -306,6 +306,8 @@ export interface MockK8sFaultConfig {
   requireMtls?: boolean;
   redirectPath?: string;
   oversizedPath?: string;
+  gzipPath?: string;
+  gzipOversizedPath?: string;
   fail401Count?: number;
   crdDriftOnSecondRead?: boolean;
   crdUnservedGroup?: string;
@@ -435,6 +437,31 @@ export class MockK8sServer {
     // Fault: oversized streaming response
     if (this.faults.oversizedPath && pathname === this.faults.oversizedPath) {
       this.sendOversized(res);
+      return;
+    }
+
+    // Gzip response (valid small JSON)
+    if (this.faults.gzipPath && pathname === this.faults.gzipPath) {
+      const gz = gzipSync(Buffer.from(JSON.stringify({ kind: 'NamespaceList', items: [{ metadata: { name: 'gzipped-ns' } }] }), 'utf8'));
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Content-Encoding': 'gzip',
+        'Content-Length': String(gz.byteLength),
+      });
+      res.end(gz);
+      return;
+    }
+
+    // Gzip bomb / inflated budget overflow (>2MB inflated, tiny compressed)
+    if (this.faults.gzipOversizedPath && pathname === this.faults.gzipOversizedPath) {
+      const huge = Buffer.from('{"pad":"' + 'Z'.repeat(2_200_000) + '"}', 'utf8');
+      const gz = gzipSync(huge);
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Content-Encoding': 'gzip',
+        'Content-Length': String(gz.byteLength),
+      });
+      res.end(gz);
       return;
     }
 
@@ -613,7 +640,15 @@ export class MockK8sServer {
       }
     }
 
-    // 5. Deployments (full list)
+    // 5. Deployments (full list + single Deployment GET)
+    if (pathname === '/apis/apps/v1/namespaces/default/deployments/web') {
+      this.sendJson(res, 200, {
+        metadata: { name: 'web', namespace: 'default', uid: 'dep-web', resourceVersion: '401' },
+        spec: { replicas: 2, selector: { matchLabels: { app: 'web' } } },
+        status: { readyReplicas: 2, availableReplicas: 2 },
+      });
+      return;
+    }
     if (pathname === '/apis/apps/v1/namespaces/default/deployments') {
       const items = [
         {

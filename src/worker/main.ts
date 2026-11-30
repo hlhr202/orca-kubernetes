@@ -201,6 +201,11 @@ async function handleBootstrap(
   if (input?.context) {
     state.activeContextOverride = input.context;
   }
+  if (input?.forceReload) {
+    // Explicitly invalidate query & auth caches even if kubeconfig identityEpoch did not change
+    state.coordinator.clearAll();
+    state.authResolver.clearCache();
+  }
   if (input?.forceReload || input?.context || state.snapshot.existingSources.length === 0) {
     await reloadSnapshot(state);
     broadcastStatus(state);

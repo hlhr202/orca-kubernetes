@@ -1943,6 +1943,10 @@
       this.lastBootstrap = payload;
       this.onSettingsSynced?.(payload.settings);
       this.onBootstrapSynced?.(payload);
+      if (forceReload) {
+        this.loadedNodeIds.clear();
+        this.tree.collapseAll();
+      }
       this.renderWarnings(payload.kubeconfigWarnings, payload.warnings);
       this.rootDtos = this.deriveRootDtos(payload);
       this.syncTreeFromDtos();
@@ -2042,6 +2046,7 @@
         return;
       }
       this.loadedNodeIds.clear();
+      this.tree.collapseAll();
       if (res.response.identityEpoch) {
         this.bridge.resetBoundary(res.response.identityEpoch);
       }
@@ -2159,6 +2164,18 @@ ${ctx.server}` : ctx.name,
         )
       );
     }
+    purgeDescendants(parent) {
+      const walk = (children) => {
+        if (!children) return;
+        for (const child of children) {
+          this.loadedNodeIds.delete(child.id);
+          this.tree.setExpanded(child.id, false, false);
+          child.expanded = false;
+          walk(child.children);
+        }
+      };
+      walk(parent.children);
+    }
     async loadBranch(dto, forceRefresh) {
       const locale = this.getLocale();
       dto.state = "loading";
@@ -2184,6 +2201,7 @@ ${ctx.server}` : ctx.name,
         return;
       }
       if (!result.response.ok) {
+        this.purgeDescendants(dto);
         dto.state = "failed";
         dto.stateMessage = result.response.error.message;
         dto.children = [];
@@ -2195,6 +2213,7 @@ ${ctx.server}` : ctx.name,
         return;
       }
       const branch = result.response.data;
+      this.purgeDescendants(dto);
       dto.children = branch.nodes;
       dto.expanded = true;
       this.loadedNodeIds.add(dto.id);
@@ -2348,7 +2367,11 @@ ${ctx.server}` : ctx.name,
               "dl",
               { className: "k8s-info-grid" },
               ...info.fields.flatMap((field) => [
-                h("dt", { className: "k8s-info-key" }, field.label),
+                h(
+                  "dt",
+                  { className: "k8s-info-key" },
+                  field.labelKey ? t(locale, field.labelKey) : field.label
+                ),
                 h(
                   "dd",
                   { className: field.mono ? "k8s-info-val k8s-mono" : "k8s-info-val" },
@@ -2356,11 +2379,18 @@ ${ctx.server}` : ctx.name,
                 )
               ])
             );
-            const warningsBlock = info.warnings && info.warnings.length > 0 ? h(
+            const hasHiddenSecretKey = Boolean(info.warningKeys?.includes("info.secretValuesHidden"));
+            const renderedWarnings = [
+              ...(info.warningKeys ?? []).map((key) => t(locale, key)),
+              ...(info.warnings ?? []).filter(
+                (w) => !(hasHiddenSecretKey && w === "Secret values are never exposed in tree listings.")
+              )
+            ];
+            const warningsBlock = renderedWarnings.length > 0 ? h(
               "div",
               { className: "k8s-info-warnings" },
               h("div", { className: "k8s-info-warnings-title" }, t(locale, "info.warningsTitle")),
-              ...info.warnings.map((w) => h("p", { className: "k8s-info-warning-item" }, w))
+              ...renderedWarnings.map((w) => h("p", { className: "k8s-info-warning-item" }, w))
             ) : null;
             return h(
               "div",

@@ -108,14 +108,14 @@ Deliver real, zero-login Kubernetes cluster browsing in Orca's right sidebar wit
 - **Command**: `docker compose run --rm dev pnpm check`
 - **Typecheck (`tsgo --noEmit`)**: PASSED (0 errors)
 - **Build (`tsx scripts/build.ts`)**: PASSED
-  - `dist/worker.js` — `396.9 KiB` (Node 22 ESM, zero unexpected externals)
-  - `dist/panel.js` — `92.7 KiB` (browser ES2022 IIFE, zero externals)
+  - `dist/worker.js` — `400.8 KiB` (Node 22 ESM, zero unexpected externals)
+  - `dist/panel.js` — `93.7 KiB` (browser ES2022 IIFE, zero externals)
   - `dist/panel.css` — `23.4 KiB` (zero hex color literals, all 22 `--orca-*` tokens)
   - `dist/panel.html` — `0.4 KiB`
   - `THIRD_PARTY_NOTICES.txt` — `1` bundled package (`yaml`)
-- **Offline Manifest & Rules Validation (`tsx scripts/validate-manifest.ts`)**: PASSED (`58 files`, `1118.8 KiB total`, `36 source files checked`, all authored files `.ts` and strictly `<= 2,000` lines)
-- **Consolidated Test Suites (`node --import tsx --test tests/*.test.ts`)**: **23 / 23 PASSED** (`4` suites, `0` failed, `426.9ms` total):
-  - `tests/kubeconfig-auth.test.ts`: 4/4 passed (discovery precedence, explicit `$KUBECONFIG` no-fallback, first-definition-wins merge, lazy zero-auth discovery, mTLS/tokenFile/bearer/basic/`ExecCredential` single-flight & 401 cache invalidation without replay, post-auth source identity recheck, `3xx` refusal, `2_000_000`-byte streaming cap, 3-layer redaction)
-  - `tests/explorer-tree.test.ts`: 6/6 passed (root contexts & exact 8 groups, `* ` active namespace, Nodes/Deployments/StatefulSets/DaemonSets/Jobs/Services → Pods with invalid-selector refusal, Pods → 2 info leaves, ConfigMap/Secret keys-only zero-value guarantee, CRD UID/RV/live GVR/listKind verification + post-list recheck + `Load more` cursor binding + 3 budget failure stages, Helm v3 Secrets zero-value decoding & gunzip cap, `QueryCoordinator` priority/LRU/cooldown, `820 KiB` IPC DTO cap, full worker IPC & `statusBar.update` E2E)
-  - `tests/panel-ui.test.ts`: 7/7 passed (`ClustersExplorer` lazy expansion, `Refresh Explorer`, `Refresh Branch`, `Collapse All`, `Copy Name`, `Show Info`, `Load more`, `storage:own` splitter ratio, `en` + `zh-CN` i18n preserving English group names, plus Phase 0 UI primitives & `PanelBridge`)
+- **Offline Manifest & Rules Validation (`tsx scripts/validate-manifest.ts`)**: PASSED (`58 files`, `1142.3 KiB total`, `36 source files checked`, all authored files `.ts` and strictly `<= 2,000` lines)
+- **Consolidated Test Suites (`node --import tsx --test tests/*.test.ts`)**: **23 / 23 PASSED** (`4` suites, `0` failed, `585.8ms` total):
+  - `tests/kubeconfig-auth.test.ts`: 4/4 passed (discovery precedence, explicit `$KUBECONFIG` no-fallback, first-definition-wins merge, lazy zero-auth discovery, mTLS/tokenFile/bearer/basic/`ExecCredential` single-flight & caller abort isolation, 401 cache invalidation without replay, unconditional post-auth source identity recheck, `3xx` refusal, `2_000_000`-byte streaming & gzip-inflated cap with clean stream teardown, recursive 3-layer redaction across nested `Secret`/`ExecCredential` wrappers)
+  - `tests/explorer-tree.test.ts`: 6/6 passed (root contexts & exact 8 groups, `* ` active namespace, Nodes/Deployments/StatefulSets/DaemonSets/Jobs/Services → Pods with invalid-selector refusal and `forceRefresh` owner selector re-fetch, Pods → 2 info leaves, ConfigMap/Secret keys-only zero-value guarantee, CRD strict UID/RV/live GVR/listKind verification + post-list recheck + cross-namespace cursor replay rejection + `Load more` cursor binding + 3 budget failure stages, Helm v3 Secrets zero-value decoding & gunzip cap, `QueryCoordinator` priority/LRU/cooldown, `820 KiB` IPC DTO cap, full worker IPC including `bootstrap { forceReload: true }` cache invalidation & `statusBar.update` E2E)
+  - `tests/panel-ui.test.ts`: 7/7 passed (`ClustersExplorer` lazy expansion, `Refresh Explorer` stale-expansion reset, `Refresh Branch` descendant purge & re-expansion reload, `Collapse All`, `Copy Name`, `Show Info` localized `zh-CN` fields/warnings, `Load more`, `storage:own` splitter ratio, `en` + `zh-CN` i18n preserving English group names, plus Phase 0 UI primitives & `PanelBridge`)
   - `tests/packaging.test.ts`: 6/6 passed (Manifest v2, dist bundle isolation, CSS token/zero-hex hygiene, CSP security scan, built `dist/worker.js` lifecycle)

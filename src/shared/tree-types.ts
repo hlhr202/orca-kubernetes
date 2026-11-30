@@ -1,3 +1,5 @@
+import type { LocaleKey } from './locales/en.ts';
+
 export type ExplorerNodeKind =
   | 'context'
   | 'group'
@@ -226,6 +228,7 @@ export interface NodeInfoRequest {
 
 export interface NodeInfoField {
   label: string;
+  labelKey?: LocaleKey;
   value: string;
   mono?: boolean;
 }
@@ -238,4 +241,5 @@ export interface NodeInfoSummary {
   tone?: NodeStatusTone;
   fields: NodeInfoField[];
   warnings?: string[];
+  warningKeys?: LocaleKey[];
 }

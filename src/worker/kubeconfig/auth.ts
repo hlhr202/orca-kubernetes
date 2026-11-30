@@ -94,12 +94,36 @@ function resolveExecCommandPath(command: string, sourceDir: string): string {
   return command;
 }
 
+function raceWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) {
+    return promise;
+  }
+  if (signal.aborted) {
+    return Promise.reject(new KubeAuthError('CANCELLED', 'ExecCredential plugin was cancelled.'));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => {
+      reject(new KubeAuthError('CANCELLED', 'ExecCredential plugin was cancelled.'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      }
+    );
+  });
+}
+
 function runExecFile(
   command: string,
   args: string[],
   env: NodeJS.ProcessEnv,
-  timeoutMs: number,
-  signal?: AbortSignal
+  timeoutMs: number
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
@@ -110,15 +134,10 @@ function runExecFile(
         timeout: timeoutMs,
         maxBuffer: EXEC_MAX_BUFFER_BYTES,
         windowsHide: true,
-        signal,
       },
       (error, stdout, stderr) => {
         if (error) {
           const errObj = error as NodeJS.ErrnoException & { killed?: boolean };
-          if (errObj.name === 'AbortError' || signal?.aborted) {
-            reject(new KubeAuthError('CANCELLED', 'ExecCredential plugin was cancelled.'));
-            return;
-          }
           if (errObj.killed) {
             reject(
               new KubeAuthError(
@@ -217,7 +236,6 @@ export class AuthResolver {
       ? snapshot.users.get(context.user)
       : undefined;
 
-    let performedAsyncAuth = false;
     const secretValues: string[] = [];
 
     const ca = await readMaterial(
@@ -251,7 +269,6 @@ export class AuthResolver {
       }
 
       if (user.exec) {
-        performedAsyncAuth = true;
         cacheKey = `${snapshot.sourceIdentity}:${user.name}`;
         const execCred = await this.resolveExecCredential(
           cacheKey,
@@ -270,7 +287,6 @@ export class AuthResolver {
         }
         authMethod = 'exec';
       } else if (user.tokenFile) {
-        performedAsyncAuth = true;
         const resolvedTokenFile = resolveRelativeFile(user.tokenFile, user.sourceDir);
         let tokenContent: string;
         try {
@@ -303,17 +319,16 @@ export class AuthResolver {
       }
     }
 
-    if (performedAsyncAuth) {
-      const stillValid = await this.loader.verifySourceIdentity(snapshot);
-      if (!stillValid) {
-        if (cacheKey) {
-          this.execCache.delete(cacheKey);
-        }
-        throw new KubeAuthError(
-          'EXPIRED',
-          'Kubeconfig source changed during authentication. Refresh explorer state before retrying.'
-        );
+    // Always verify source identity after resolving TLS/credential material
+    const stillValid = await this.loader.verifySourceIdentity(snapshot);
+    if (!stillValid) {
+      if (cacheKey) {
+        this.execCache.delete(cacheKey);
       }
+      throw new KubeAuthError(
+        'EXPIRED',
+        'Kubeconfig source changed during authentication. Refresh explorer state before retrying.'
+      );
     }
 
     return {
@@ -344,6 +359,10 @@ export class AuthResolver {
       );
     }
 
+    if (signal?.aborted) {
+      throw new KubeAuthError('CANCELLED', 'ExecCredential plugin was cancelled.');
+    }
+
     const nowMs = this.now();
     const cached = this.execCache.get(cacheKey);
     if (cached && cached.expiresAt > nowMs) {
@@ -352,9 +371,11 @@ export class AuthResolver {
 
     const existingFlight = this.execInFlight.get(cacheKey);
     if (existingFlight) {
-      return existingFlight;
+      return raceWithAbort(existingFlight, signal);
     }
 
+    // Decouple shared single-flight execFile from caller AbortSignal so cancelling
+    // caller A never aborts caller B sharing the same in-flight ExecCredential call.
     const promise = (async (): Promise<ExecCredentialCacheEntry> => {
       const apiVersion = execCfg.apiVersion ?? 'client.authentication.k8s.io/v1';
       const execInfo: Record<string, unknown> = {
@@ -387,7 +408,7 @@ export class AuthResolver {
 
       const command = resolveExecCommandPath(execCfg.command, sourceDir);
       const args = execCfg.args ?? [];
-      const stdout = await runExecFile(command, args, env, this.execTimeoutMs, signal);
+      const stdout = await runExecFile(command, args, env, this.execTimeoutMs);
 
       let parsed: unknown;
       try {
@@ -450,10 +471,13 @@ export class AuthResolver {
     })();
 
     this.execInFlight.set(cacheKey, promise);
-    try {
-      return await promise;
-    } finally {
-      this.execInFlight.delete(cacheKey);
-    }
+    const cleanupFlight = (): void => {
+      if (this.execInFlight.get(cacheKey) === promise) {
+        this.execInFlight.delete(cacheKey);
+      }
+    };
+    promise.then(cleanupFlight, cleanupFlight);
+
+    return raceWithAbort(promise, signal);
   }
 }

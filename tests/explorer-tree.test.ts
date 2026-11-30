@@ -201,6 +201,24 @@ users:
     });
     assert.deepEqual(webDepPods.nodes.map((p) => p.label), ['web-1']);
 
+    // forceRefresh re-fetches owner spec.selector rather than trusting stale client DTO selector
+    const reqBeforeForceOwner = server.requests.length;
+    const forcedOwnerPods = await treeService.getChildren(snapshot, {
+      nodeId: webDep.id,
+      nodeKind: 'deployment',
+      context: 'dev-cluster',
+      namespace: 'default',
+      resource: { ...webDep.resource, selector: 'app=stale-selector' },
+      forceRefresh: true,
+    });
+    assert.deepEqual(forcedOwnerPods.nodes.map((p) => p.label), ['web-1']);
+    assert.ok(
+      server.requests
+        .slice(reqBeforeForceOwner)
+        .some((r) => r.pathname === '/apis/apps/v1/namespaces/default/deployments/web'),
+      'forceRefresh must re-fetch owner Deployment selector from API server'
+    );
+
     const reqCountBeforeBroken = server.requests.length;
     const brokenDepPods = await treeService.getChildren(snapshot, {
       nodeId: brokenDep.id,
@@ -440,6 +458,20 @@ users:
           namespace: 'default',
           resource: loadMoreNode.resource,
           cursor: { ...loadMoreNode.cursor!, expiresAt: Date.now() - 1000 },
+        }),
+      (err: unknown) => err instanceof K8sTransportError && err.code === 'EXPIRED'
+    );
+
+    // Cross-namespace cursor replay within the same identityEpoch strictly rejected with EXPIRED
+    await assert.rejects(
+      () =>
+        treeService.getChildren(snapshot, {
+          nodeId: loadMoreNode.id,
+          nodeKind: 'load-more',
+          context: 'dev-cluster',
+          namespace: 'staging',
+          resource: loadMoreNode.resource,
+          cursor: loadMoreNode.cursor,
         }),
       (err: unknown) => err instanceof K8sTransportError && err.code === 'EXPIRED'
     );
@@ -732,7 +764,8 @@ users:
         assert.equal(listCtxRes.data.contexts.length, 2);
       }
 
-      // clusters.getChildren (Namespaces)
+      // clusters.getChildren (Namespaces) populates cache
+      server.reset();
       const nsRes = (await opFn(
         {
           op: 'clusters.getChildren',
@@ -750,6 +783,44 @@ users:
       if (nsRes.ok) {
         assert.equal(nsRes.data.nodes[0]?.label, '* default');
       }
+      assert.equal(server.requests.length, 1);
+
+      // Cached read hits QueryCoordinator (no additional server request)
+      await opFn(
+        {
+          op: 'clusters.getChildren',
+          identityEpoch: epoch,
+          params: {
+            nodeId: 'dev-cluster:group:namespaces',
+            nodeKind: 'group',
+            context: 'dev-cluster',
+            resource: { groupKey: 'namespaces' },
+          },
+        },
+        ctx
+      );
+      assert.equal(server.requests.length, 1);
+
+      // k8s:bootstrap { forceReload: true } invalidates QueryCoordinator cache even when identityEpoch is unchanged
+      const forceBootRes = (await panelHandlers.get('k8s:bootstrap')!({ forceReload: true }, ctx)) as ApiResponse<BootstrapPayload>;
+      assert.equal(forceBootRes.ok, true);
+      if (forceBootRes.ok) {
+        assert.equal(forceBootRes.data.identityEpoch, epoch);
+      }
+      await opFn(
+        {
+          op: 'clusters.getChildren',
+          identityEpoch: epoch,
+          params: {
+            nodeId: 'dev-cluster:group:namespaces',
+            nodeKind: 'group',
+            context: 'dev-cluster',
+            resource: { groupKey: 'namespaces' },
+          },
+        },
+        ctx
+      );
+      assert.equal(server.requests.length, 2, 'bootstrap forceReload: true must invalidate worker query cache');
 
       // clusters.getNodeInfo
       const infoRes = (await opFn(

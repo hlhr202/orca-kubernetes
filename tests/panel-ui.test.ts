@@ -611,6 +611,7 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
 
     const storageMap = new Map<string, unknown>([['ui.splitRatio', 0.42]]);
     let nsFetchCount = 0;
+    let depFetchCount = 0;
 
     const mockBootstrap: BootstrapPayload = {
       pluginVersion: '1.0.0',
@@ -657,6 +658,48 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
                       namespace: 'default',
                       resource: { kind: 'Namespace', name: 'default' },
                       actions: ['copy-name', 'show-info'],
+                    },
+                  ],
+                  fetchedAt: Date.now(),
+                };
+                return okResponse(branch, mockBootstrap.identityEpoch);
+              }
+              if (p.nodeKind === 'group' && (p.resource as { groupKey?: string })?.groupKey === 'workloads') {
+                const branch: TreeBranchResponse = {
+                  nodes: [
+                    {
+                      id: 'dev-ctx:subgroup:deployments',
+                      kind: 'subgroup',
+                      label: 'Deployments',
+                      copyValue: 'Deployments',
+                      icon: 'deployment',
+                      expandable: true,
+                      context: 'dev-ctx',
+                      namespace: 'default',
+                      resource: { subgroupKey: 'deployments' },
+                      actions: ['refresh-branch', 'show-info'],
+                    },
+                  ],
+                  fetchedAt: Date.now(),
+                };
+                return okResponse(branch, mockBootstrap.identityEpoch);
+              }
+              if (p.nodeKind === 'subgroup' && (p.resource as { subgroupKey?: string })?.subgroupKey === 'deployments') {
+                depFetchCount += 1;
+                const branch: TreeBranchResponse = {
+                  nodes: [
+                    {
+                      id: 'dev-ctx:deployment:default:web',
+                      kind: 'deployment',
+                      label: 'web',
+                      copyValue: 'web',
+                      icon: 'status-ready',
+                      tone: 'ready',
+                      expandable: true,
+                      context: 'dev-ctx',
+                      namespace: 'default',
+                      resource: { kind: 'Deployment', name: 'web', namespace: 'default' },
+                      actions: ['refresh-branch', 'copy-name', 'show-info'],
                     },
                   ],
                   fetchedAt: Date.now(),
@@ -731,9 +774,11 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
                 title: 'default',
                 subtitle: 'Namespace',
                 fields: [
-                  { label: 'Context', value: 'dev-ctx', mono: true },
-                  { label: 'Name', value: 'default', mono: true },
+                  { label: 'Context', labelKey: 'info.fieldContext', value: 'dev-ctx', mono: true },
+                  { label: 'Name', labelKey: 'info.fieldName', value: 'default', mono: true },
                 ],
+                warnings: ['Secret values are never exposed in tree listings.'],
+                warningKeys: ['info.secretValuesHidden'],
               };
               return okResponse(info, mockBootstrap.identityEpoch);
             }
@@ -808,16 +853,49 @@ describe('Panel UI Primitives & PanelBridge (happy-dom)', () => {
     copyBtn.click();
     assert.equal(copiedText, 'default');
 
-    // Show Info renders structured info grid in secondary pane
+    // Show Info renders localized zh-CN field labels & warning in secondary pane
     const infoBtn = nsRow.querySelector<HTMLButtonElement>('button[aria-label="显示信息"]')!;
     assert.ok(infoBtn);
     infoBtn.click();
     await new Promise((r) => setTimeout(r, 10));
-    assert.ok(appRoot.querySelector('.k8s-info-grid')?.textContent?.includes('dev-ctx'));
+    const infoGridText = appRoot.querySelector('.k8s-info-grid')?.textContent ?? '';
+    assert.ok(infoGridText.includes('dev-ctx'));
+    assert.ok(infoGridText.includes('上下文'), 'Show Info fields must localize in zh-CN');
+    assert.ok(infoGridText.includes('名称'), 'Show Info fields must localize in zh-CN');
+    assert.ok(
+      appRoot.querySelector('.k8s-info-warnings')?.textContent?.includes('树列表绝不展示 Secret 的值。'),
+      'Show Info warning keys must localize in zh-CN'
+    );
+
+    // Refresh Branch on parent purges expanded child loadedNodeIds & expanded state so re-expanding child fetches fresh data
+    handle.tree.setExpanded('dev-ctx:group:workloads', true);
+    await new Promise((r) => setTimeout(r, 10));
+    handle.tree.setExpanded('dev-ctx:subgroup:deployments', true);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(depFetchCount, 1);
+    assert.ok(appRoot.querySelector('[data-node-id="dev-ctx:deployment:default:web"]'));
+
+    await handle.explorer.refreshBranch('dev-ctx:group:workloads');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(handle.tree.isExpanded('dev-ctx:subgroup:deployments'), false, 'Descendant must collapse when parent refreshes');
+    handle.tree.setExpanded('dev-ctx:subgroup:deployments', true);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(depFetchCount, 2, 'Re-expanding descendant after parent Refresh Branch must trigger a fresh load');
 
     // Refresh Branch forces fresh worker fetch
     await handle.explorer.refreshBranch('dev-ctx:group:namespaces');
     assert.equal(nsFetchCount, 2);
+
+    // Refresh Explorer clears stale expandedIds so previously expanded groups do not render aria-expanded="true" with zero children
+    await handle.refresh(true);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(handle.tree.isExpanded('context:dev-ctx'), true);
+    assert.equal(handle.tree.isExpanded('dev-ctx:group:namespaces'), false);
+    const nsGroupRowAfterRefresh = appRoot.querySelector<HTMLElement>('[data-node-id="dev-ctx:group:namespaces"]')!;
+    assert.equal(nsGroupRowAfterRefresh.getAttribute('aria-expanded'), 'false');
+    handle.tree.setExpanded('dev-ctx:group:namespaces', true);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(nsFetchCount, 3, 'Expanding group after Refresh Explorer must trigger fresh fetch');
 
     // Load more replaces continuation node in place with next page
     handle.tree.setExpanded('dev-ctx:group:custom-resources', true);

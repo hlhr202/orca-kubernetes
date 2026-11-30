@@ -7603,7 +7603,31 @@ function resolveExecCommandPath(command, sourceDir) {
   }
   return command;
 }
-function runExecFile(command, args, env, timeoutMs, signal) {
+function raceWithAbort(promise, signal) {
+  if (!signal) {
+    return promise;
+  }
+  if (signal.aborted) {
+    return Promise.reject(new KubeAuthError("CANCELLED", "ExecCredential plugin was cancelled."));
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      reject(new KubeAuthError("CANCELLED", "ExecCredential plugin was cancelled."));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (err) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(err);
+      }
+    );
+  });
+}
+function runExecFile(command, args, env, timeoutMs) {
   return new Promise((resolve, reject) => {
     execFile(
       command,
@@ -7612,16 +7636,11 @@ function runExecFile(command, args, env, timeoutMs, signal) {
         env,
         timeout: timeoutMs,
         maxBuffer: EXEC_MAX_BUFFER_BYTES,
-        windowsHide: true,
-        signal
+        windowsHide: true
       },
       (error, stdout, stderr) => {
         if (error) {
           const errObj = error;
-          if (errObj.name === "AbortError" || signal?.aborted) {
-            reject(new KubeAuthError("CANCELLED", "ExecCredential plugin was cancelled."));
-            return;
-          }
           if (errObj.killed) {
             reject(
               new KubeAuthError(
@@ -7703,7 +7722,6 @@ var AuthResolver = class {
       );
     }
     const user = context.user ? snapshot.users.get(context.user) : void 0;
-    let performedAsyncAuth = false;
     const secretValues = [];
     const ca = await readMaterial(
       cluster.certificateAuthorityData,
@@ -7733,7 +7751,6 @@ var AuthResolver = class {
         authMethod = "mtls";
       }
       if (user.exec) {
-        performedAsyncAuth = true;
         cacheKey = `${snapshot.sourceIdentity}:${user.name}`;
         const execCred = await this.resolveExecCredential(
           cacheKey,
@@ -7752,7 +7769,6 @@ var AuthResolver = class {
         }
         authMethod = "exec";
       } else if (user.tokenFile) {
-        performedAsyncAuth = true;
         const resolvedTokenFile = resolveRelativeFile(user.tokenFile, user.sourceDir);
         let tokenContent;
         try {
@@ -7784,17 +7800,15 @@ var AuthResolver = class {
         authMethod = "basic";
       }
     }
-    if (performedAsyncAuth) {
-      const stillValid = await this.loader.verifySourceIdentity(snapshot);
-      if (!stillValid) {
-        if (cacheKey) {
-          this.execCache.delete(cacheKey);
-        }
-        throw new KubeAuthError(
-          "EXPIRED",
-          "Kubeconfig source changed during authentication. Refresh explorer state before retrying."
-        );
+    const stillValid = await this.loader.verifySourceIdentity(snapshot);
+    if (!stillValid) {
+      if (cacheKey) {
+        this.execCache.delete(cacheKey);
       }
+      throw new KubeAuthError(
+        "EXPIRED",
+        "Kubeconfig source changed during authentication. Refresh explorer state before retrying."
+      );
     }
     return {
       server: cluster.server.replace(/\/+$/, ""),
@@ -7816,6 +7830,9 @@ var AuthResolver = class {
         "Interactive-only ExecCredential plugins (interactiveMode: Always) are not supported in non-interactive worker mode."
       );
     }
+    if (signal?.aborted) {
+      throw new KubeAuthError("CANCELLED", "ExecCredential plugin was cancelled.");
+    }
     const nowMs = this.now();
     const cached = this.execCache.get(cacheKey);
     if (cached && cached.expiresAt > nowMs) {
@@ -7823,7 +7840,7 @@ var AuthResolver = class {
     }
     const existingFlight = this.execInFlight.get(cacheKey);
     if (existingFlight) {
-      return existingFlight;
+      return raceWithAbort(existingFlight, signal);
     }
     const promise = (async () => {
       const apiVersion = execCfg.apiVersion ?? "client.authentication.k8s.io/v1";
@@ -7853,7 +7870,7 @@ var AuthResolver = class {
       }
       const command = resolveExecCommandPath(execCfg.command, sourceDir);
       const args = execCfg.args ?? [];
-      const stdout = await runExecFile(command, args, env, this.execTimeoutMs, signal);
+      const stdout = await runExecFile(command, args, env, this.execTimeoutMs);
       let parsed;
       try {
         parsed = JSON.parse(stdout);
@@ -7899,11 +7916,13 @@ var AuthResolver = class {
       return entry;
     })();
     this.execInFlight.set(cacheKey, promise);
-    try {
-      return await promise;
-    } finally {
-      this.execInFlight.delete(cacheKey);
-    }
+    const cleanupFlight = () => {
+      if (this.execInFlight.get(cacheKey) === promise) {
+        this.execInFlight.delete(cacheKey);
+      }
+    };
+    promise.then(cleanupFlight, cleanupFlight);
+    return raceWithAbort(promise, signal);
   }
 };
 
@@ -8054,9 +8073,29 @@ var K8sTransport = class {
         return;
       }
       let settled = false;
+      let activeRes;
+      let activeDecompressor;
+      const teardownStreams = () => {
+        if (activeDecompressor) {
+          try {
+            activeRes?.unpipe(activeDecompressor);
+            activeDecompressor.destroy();
+          } catch {
+          }
+          activeDecompressor = void 0;
+        }
+        if (activeRes) {
+          try {
+            activeRes.destroy();
+          } catch {
+          }
+          activeRes = void 0;
+        }
+      };
       const finishError = (err) => {
         if (settled) return;
         settled = true;
+        teardownStreams();
         cleanup();
         reject(err);
       };
@@ -8084,6 +8123,7 @@ var K8sTransport = class {
         } : {}
       };
       const req = requestFn(reqOptions, (res) => {
+        activeRes = res;
         const statusCode = res.statusCode ?? 0;
         if (statusCode >= 300 && statusCode < 400) {
           res.resume();
@@ -8102,7 +8142,6 @@ var K8sTransport = class {
         if (typeof contentLengthHeader === "string") {
           const declaredLength = Number(contentLengthHeader);
           if (Number.isFinite(declaredLength) && declaredLength > params.maxBytes) {
-            res.destroy();
             req.destroy();
             finishError(
               new K8sTransportError(
@@ -8123,10 +8162,32 @@ var K8sTransport = class {
         let stream = res;
         if (encoding === "gzip") {
           const gunzip = createGunzip();
+          activeDecompressor = gunzip;
+          res.on("error", (err) => {
+            req.destroy();
+            finishError(
+              new K8sTransportError(
+                "UNAVAILABLE",
+                `Failed reading Kubernetes API response: ${redactErrorMessage(err, auth.secretValues)}`,
+                statusCode
+              )
+            );
+          });
           res.pipe(gunzip);
           stream = gunzip;
         } else if (encoding === "deflate") {
           const inflate = createInflate();
+          activeDecompressor = inflate;
+          res.on("error", (err) => {
+            req.destroy();
+            finishError(
+              new K8sTransportError(
+                "UNAVAILABLE",
+                `Failed reading Kubernetes API response: ${redactErrorMessage(err, auth.secretValues)}`,
+                statusCode
+              )
+            );
+          });
           res.pipe(inflate);
           stream = inflate;
         }
@@ -8137,7 +8198,6 @@ var K8sTransport = class {
           const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
           totalBytes += buf.byteLength;
           if (totalBytes > params.maxBytes) {
-            res.destroy();
             req.destroy();
             finishError(
               new K8sTransportError(
@@ -8156,6 +8216,7 @@ var K8sTransport = class {
           chunks.push(buf);
         });
         stream.on("error", (err) => {
+          req.destroy();
           finishError(
             new K8sTransportError(
               "UNAVAILABLE",
@@ -8439,11 +8500,17 @@ var EXPLORER_GROUP_SPECS = Object.freeze([
 
 // src/worker/security/kubernetes.ts
 var LAST_APPLIED_ANNOTATION = "kubectl.kubernetes.io/last-applied-configuration";
-function isRecord2(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function isPlainRecord(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  if (Buffer.isBuffer(value) || value instanceof Error || value instanceof Date || value instanceof RegExp || value instanceof Map || value instanceof Set) {
+    return false;
+  }
+  return true;
 }
 function redactRecordValues(map) {
-  if (!isRecord2(map)) {
+  if (!isPlainRecord(map)) {
     return void 0;
   }
   const out = {};
@@ -8458,7 +8525,7 @@ function sanitizeLastAppliedAnnotation(rawValue, parentIsSecret) {
   }
   try {
     const parsed = JSON.parse(rawValue);
-    if (isRecord2(parsed)) {
+    if (isPlainRecord(parsed)) {
       const isSecret = parentIsSecret || parsed.kind === "Secret";
       if (isSecret) {
         const sanitized = sanitizeKubernetesObject(parsed);
@@ -8472,61 +8539,77 @@ function sanitizeLastAppliedAnnotation(rawValue, parentIsSecret) {
   }
   return redactText(rawValue);
 }
-function sanitizeKubernetesObject(obj) {
-  if (!isRecord2(obj)) {
+function sanitizeKubernetesObject(obj, seen = /* @__PURE__ */ new WeakSet()) {
+  if (Array.isArray(obj)) {
+    if (seen.has(obj)) {
+      return "[Circular]";
+    }
+    seen.add(obj);
+    return obj.map((item) => sanitizeKubernetesObject(item, seen));
+  }
+  if (!isPlainRecord(obj)) {
     return obj;
   }
-  const clone = { ...obj };
-  const kind = typeof clone.kind === "string" ? clone.kind : "";
+  if (seen.has(obj)) {
+    return "[Circular]";
+  }
+  seen.add(obj);
+  const kind = typeof obj.kind === "string" ? obj.kind : "";
   const isSecret = kind === "Secret";
-  if (isSecret) {
-    if ("data" in clone) {
-      clone.data = redactRecordValues(clone.data);
+  const isExecCred = kind === "ExecCredential";
+  const clone = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (isSecret && (key === "data" || key === "stringData")) {
+      clone[key] = redactRecordValues(value);
+      continue;
     }
-    if ("stringData" in clone) {
-      clone.stringData = redactRecordValues(clone.stringData);
-    }
-  }
-  if (kind === "ExecCredential" && isRecord2(clone.status)) {
-    const statusClone = { ...clone.status };
-    if (typeof statusClone.token === "string") {
-      statusClone.token = REDACTED;
-    }
-    if (typeof statusClone.clientKeyData === "string") {
-      statusClone.clientKeyData = REDACTED;
-    }
-    clone.status = statusClone;
-  }
-  if (isRecord2(clone.metadata)) {
-    const metaClone = { ...clone.metadata };
-    if (isRecord2(metaClone.annotations)) {
-      const annotationsClone = { ...metaClone.annotations };
-      if (LAST_APPLIED_ANNOTATION in annotationsClone) {
-        annotationsClone[LAST_APPLIED_ANNOTATION] = sanitizeLastAppliedAnnotation(
-          annotationsClone[LAST_APPLIED_ANNOTATION],
-          isSecret
-        );
+    if (isExecCred && key === "status" && isPlainRecord(value)) {
+      const statusClone = {};
+      for (const [sk, sv] of Object.entries(value)) {
+        if ((sk === "token" || sk === "clientKeyData") && typeof sv === "string") {
+          statusClone[sk] = REDACTED;
+        } else {
+          statusClone[sk] = sanitizeKubernetesObject(sv, seen);
+        }
       }
-      metaClone.annotations = annotationsClone;
+      clone[key] = statusClone;
+      continue;
     }
-    clone.metadata = metaClone;
-  }
-  if (Array.isArray(clone.items)) {
-    clone.items = clone.items.map((item) => sanitizeKubernetesObject(item));
+    if (key === "metadata" && isPlainRecord(value)) {
+      const metaClone = {};
+      for (const [mk, mv] of Object.entries(value)) {
+        if (mk === "annotations" && isPlainRecord(mv)) {
+          const annotationsClone = {};
+          for (const [ak, av] of Object.entries(mv)) {
+            if (ak === LAST_APPLIED_ANNOTATION) {
+              annotationsClone[ak] = sanitizeLastAppliedAnnotation(av, isSecret);
+            } else {
+              annotationsClone[ak] = sanitizeKubernetesObject(av, seen);
+            }
+          }
+          metaClone[mk] = annotationsClone;
+        } else {
+          metaClone[mk] = sanitizeKubernetesObject(mv, seen);
+        }
+      }
+      clone[key] = metaClone;
+      continue;
+    }
+    clone[key] = sanitizeKubernetesObject(value, seen);
   }
   return clone;
 }
 function extractSecretKeyNames(secretObj) {
-  if (!isRecord2(secretObj)) {
+  if (!isPlainRecord(secretObj)) {
     return [];
   }
   const keys = /* @__PURE__ */ new Set();
-  if (isRecord2(secretObj.data)) {
+  if (isPlainRecord(secretObj.data)) {
     for (const key of Object.keys(secretObj.data)) {
       keys.add(key);
     }
   }
-  if (isRecord2(secretObj.stringData)) {
+  if (isPlainRecord(secretObj.stringData)) {
     for (const key of Object.keys(secretObj.stringData)) {
       keys.add(key);
     }
@@ -8534,16 +8617,16 @@ function extractSecretKeyNames(secretObj) {
   return [...keys].sort((a, b) => a.localeCompare(b));
 }
 function extractConfigMapKeyNames(configMapObj) {
-  if (!isRecord2(configMapObj)) {
+  if (!isPlainRecord(configMapObj)) {
     return [];
   }
   const keys = /* @__PURE__ */ new Set();
-  if (isRecord2(configMapObj.data)) {
+  if (isPlainRecord(configMapObj.data)) {
     for (const key of Object.keys(configMapObj.data)) {
       keys.add(key);
     }
   }
-  if (isRecord2(configMapObj.binaryData)) {
+  if (isPlainRecord(configMapObj.binaryData)) {
     for (const key of Object.keys(configMapObj.binaryData)) {
       keys.add(key);
     }
@@ -8574,11 +8657,11 @@ var CONFIGURATION_SUBGROUPS = [
   { key: "configmaps", label: "Config Maps", icon: "config" },
   { key: "secrets", label: "Secrets", icon: "secret" }
 ];
-function isRecord3(value) {
+function isRecord2(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function getMetadata(item) {
-  if (!isRecord3(item) || !isRecord3(item.metadata)) return {};
+  if (!isRecord2(item) || !isRecord2(item.metadata)) return {};
   return item.metadata;
 }
 function sortByName(items, getName) {
@@ -8589,13 +8672,13 @@ function encodeSeg(value) {
 }
 function derivePodStatus(pod) {
   const meta = getMetadata(pod);
-  const spec = isRecord3(pod.spec) ? pod.spec : {};
-  const statusObj = isRecord3(pod.status) ? pod.status : {};
+  const spec = isRecord2(pod.spec) ? pod.spec : {};
+  const statusObj = isRecord2(pod.status) ? pod.status : {};
   const phase = typeof statusObj.phase === "string" ? statusObj.phase : "Unknown";
   const podIp = typeof statusObj.podIP === "string" ? statusObj.podIP : "";
   const specContainers = Array.isArray(spec.containers) ? spec.containers : [];
-  const containerStatuses = Array.isArray(statusObj.containerStatuses) ? statusObj.containerStatuses.filter(isRecord3) : [];
-  const initStatuses = Array.isArray(statusObj.initContainerStatuses) ? statusObj.initContainerStatuses.filter(isRecord3) : [];
+  const containerStatuses = Array.isArray(statusObj.containerStatuses) ? statusObj.containerStatuses.filter(isRecord2) : [];
+  const initStatuses = Array.isArray(statusObj.initContainerStatuses) ? statusObj.initContainerStatuses.filter(isRecord2) : [];
   const totalCount = Math.max(specContainers.length, containerStatuses.length);
   const readyCount = containerStatuses.filter((c) => c.ready === true).length;
   if (meta.deletionTimestamp) {
@@ -8611,9 +8694,9 @@ function derivePodStatus(pod) {
   let errorReason;
   let progressingReason;
   for (const cs of [...initStatuses, ...containerStatuses]) {
-    const state = isRecord3(cs.state) ? cs.state : void 0;
-    const waiting = state && isRecord3(state.waiting) ? state.waiting : void 0;
-    const terminated = state && isRecord3(state.terminated) ? state.terminated : void 0;
+    const state = isRecord2(cs.state) ? cs.state : void 0;
+    const waiting = state && isRecord2(state.waiting) ? state.waiting : void 0;
+    const terminated = state && isRecord2(state.terminated) ? state.terminated : void 0;
     if (waiting && typeof waiting.reason === "string" && waiting.reason) {
       const reason = waiting.reason;
       if (reason === "CrashLoopBackOff" || reason === "ImagePullBackOff" || reason === "ErrImagePull" || reason === "CreateContainerConfigError" || reason === "InvalidImageName" || reason === "RunContainerError") {
@@ -8665,12 +8748,12 @@ function derivePodStatus(pod) {
   return { status: phase, readyCount, totalCount, podIp, tone: "muted", icon: "status-unknown" };
 }
 function deriveDeploymentStatus(dep) {
-  const spec = isRecord3(dep.spec) ? dep.spec : {};
-  const status = isRecord3(dep.status) ? dep.status : {};
+  const spec = isRecord2(dep.spec) ? dep.spec : {};
+  const status = isRecord2(dep.status) ? dep.status : {};
   const desired = typeof spec.replicas === "number" ? spec.replicas : 1;
   const ready = typeof status.readyReplicas === "number" ? status.readyReplicas : 0;
   const available = typeof status.availableReplicas === "number" ? status.availableReplicas : 0;
-  const conditions = Array.isArray(status.conditions) ? status.conditions.filter(isRecord3) : [];
+  const conditions = Array.isArray(status.conditions) ? status.conditions.filter(isRecord2) : [];
   const replicaFailure = conditions.find((c) => c.type === "ReplicaFailure" && c.status === "True");
   const progressDeadline = conditions.find(
     (c) => c.type === "Progressing" && c.status === "False" && c.reason === "ProgressDeadlineExceeded"
@@ -8699,7 +8782,7 @@ function formatServicePorts(spec) {
   if (!Array.isArray(spec.ports)) return "";
   const parts = [];
   for (const p of spec.ports) {
-    if (!isRecord3(p)) continue;
+    if (!isRecord2(p)) continue;
     if (typeof p.port === "number") {
       const proto = typeof p.protocol === "string" ? p.protocol : "TCP";
       parts.push(`${p.port}/${proto}`);
@@ -8711,12 +8794,12 @@ function mapPodsToNodes(contextName, items, idScope, includeNamespaceInDesc) {
   const sorted = sortByName(items, (item) => getMetadata(item).name ?? "");
   const out = [];
   for (const item of sorted) {
-    if (!isRecord3(item)) continue;
+    if (!isRecord2(item)) continue;
     const meta = getMetadata(item);
     const name = meta.name;
     if (!name) continue;
     const ns = meta.namespace ?? "default";
-    const spec = isRecord3(item.spec) ? item.spec : {};
+    const spec = isRecord2(item.spec) ? item.spec : {};
     const nodeName = typeof spec.nodeName === "string" ? spec.nodeName : void 0;
     const podInfo = derivePodStatus(item);
     const readyText = `${podInfo.readyCount}/${podInfo.totalCount}`;
@@ -8832,45 +8915,101 @@ function buildNodeInfoSummary(snapshot, req) {
   const res = req.resource;
   const fields = [];
   const warnings = [];
-  fields.push({ label: "Context", value: req.context, mono: true });
-  if (ctx?.cluster) fields.push({ label: "Cluster", value: ctx.cluster, mono: true });
-  if (cluster?.server) fields.push({ label: "API Server", value: cluster.server, mono: true });
-  if (req.namespace ?? res?.namespace) {
-    fields.push({ label: "Namespace", value: req.namespace ?? res?.namespace, mono: true });
+  const warningKeys = [];
+  fields.push({ label: "Context", labelKey: "info.fieldContext", value: req.context, mono: true });
+  if (ctx?.cluster) {
+    fields.push({ label: "Cluster", labelKey: "info.fieldCluster", value: ctx.cluster, mono: true });
   }
-  if (res?.kind) fields.push({ label: "Kind", value: res.kind });
-  if (res?.name) fields.push({ label: "Name", value: res.name, mono: true });
+  if (cluster?.server) {
+    fields.push({ label: "API Server", labelKey: "info.fieldServer", value: cluster.server, mono: true });
+  }
+  if (req.namespace ?? res?.namespace) {
+    fields.push({
+      label: "Namespace",
+      labelKey: "info.fieldNamespace",
+      value: req.namespace ?? res?.namespace,
+      mono: true
+    });
+  }
+  if (res?.kind) {
+    fields.push({ label: "Kind", labelKey: "info.fieldKind", value: res.kind });
+  }
+  if (res?.name) {
+    fields.push({ label: "Name", labelKey: "info.fieldName", value: res.name, mono: true });
+  }
   if (res?.group !== void 0 || res?.version) {
     const apiVer = res.group ? `${res.group}/${res.version ?? ""}` : res.version ?? "";
-    if (apiVer) fields.push({ label: "API Version", value: apiVer, mono: true });
+    if (apiVer) {
+      fields.push({ label: "API Version", labelKey: "info.fieldApiVersion", value: apiVer, mono: true });
+    }
   }
-  if (res?.uid) fields.push({ label: "UID", value: res.uid, mono: true });
-  if (res?.resourceVersion) fields.push({ label: "Resource Version", value: res.resourceVersion, mono: true });
+  if (res?.uid) {
+    fields.push({ label: "UID", labelKey: "info.fieldUid", value: res.uid, mono: true });
+  }
+  if (res?.resourceVersion) {
+    fields.push({
+      label: "Resource Version",
+      labelKey: "info.fieldResourceVersion",
+      value: res.resourceVersion,
+      mono: true
+    });
+  }
   if (res?.namespaced !== void 0) {
-    fields.push({ label: "Scope", value: res.namespaced ? "Namespaced" : "Cluster" });
+    fields.push({
+      label: "Scope",
+      labelKey: "info.fieldScope",
+      value: res.namespaced ? "Namespaced" : "Cluster"
+    });
   }
   if (res?.status ?? res?.podStatus) {
-    fields.push({ label: "Status", value: res.status ?? res.podStatus });
+    fields.push({ label: "Status", labelKey: "info.fieldStatus", value: res.status ?? res.podStatus });
   }
-  if (res?.podReady) fields.push({ label: "Ready", value: res.podReady, mono: true });
-  if (res?.podIp) fields.push({ label: "Pod IP", value: res.podIp, mono: true });
-  if (res?.nodeName) fields.push({ label: "Node", value: res.nodeName, mono: true });
-  if (res?.replicas) fields.push({ label: "Replicas", value: res.replicas, mono: true });
-  if (res?.serviceType) fields.push({ label: "Service Type", value: res.serviceType });
-  if (res?.clusterIp) fields.push({ label: "Cluster IP", value: res.clusterIp, mono: true });
-  if (res?.ports) fields.push({ label: "Ports", value: res.ports, mono: true });
-  if (res?.key) fields.push({ label: "Key", value: res.key, mono: true });
-  if (res?.chart) fields.push({ label: "Chart", value: res.chart, mono: true });
-  if (res?.appVersion) fields.push({ label: "App Version", value: res.appVersion, mono: true });
-  if (res?.revision !== void 0) fields.push({ label: "Revision", value: String(res.revision), mono: true });
-  if (res?.updated) fields.push({ label: "Updated", value: res.updated, mono: true });
-  if (res?.creationTimestamp) fields.push({ label: "Created", value: res.creationTimestamp, mono: true });
+  if (res?.podReady) {
+    fields.push({ label: "Ready", labelKey: "info.fieldReady", value: res.podReady, mono: true });
+  }
+  if (res?.podIp) {
+    fields.push({ label: "Pod IP", labelKey: "info.fieldPodIp", value: res.podIp, mono: true });
+  }
+  if (res?.nodeName) {
+    fields.push({ label: "Node", labelKey: "info.fieldNode", value: res.nodeName, mono: true });
+  }
+  if (res?.replicas) {
+    fields.push({ label: "Replicas", labelKey: "info.fieldReplicas", value: res.replicas, mono: true });
+  }
+  if (res?.serviceType) {
+    fields.push({ label: "Type", labelKey: "info.fieldServiceType", value: res.serviceType });
+  }
+  if (res?.clusterIp) {
+    fields.push({ label: "Cluster IP", labelKey: "info.fieldClusterIp", value: res.clusterIp, mono: true });
+  }
+  if (res?.ports) {
+    fields.push({ label: "Ports", labelKey: "info.fieldPorts", value: res.ports, mono: true });
+  }
+  if (res?.key) {
+    fields.push({ label: "Key", labelKey: "info.fieldKey", value: res.key, mono: true });
+  }
+  if (res?.chart) {
+    fields.push({ label: "Chart", labelKey: "info.fieldChart", value: res.chart, mono: true });
+  }
+  if (res?.appVersion) {
+    fields.push({ label: "App Version", labelKey: "info.fieldAppVersion", value: res.appVersion, mono: true });
+  }
+  if (res?.revision !== void 0) {
+    fields.push({ label: "Revision", labelKey: "info.fieldRevision", value: String(res.revision), mono: true });
+  }
+  if (res?.updated) {
+    fields.push({ label: "Updated", labelKey: "info.fieldUpdated", value: res.updated, mono: true });
+  }
+  if (res?.creationTimestamp) {
+    fields.push({ label: "Created", labelKey: "info.fieldCreated", value: res.creationTimestamp, mono: true });
+  }
   if (req.nodeKind === "context" && ctx?.sourcePath) {
-    fields.push({ label: "Kubeconfig Source", value: ctx.sourcePath, mono: true });
+    fields.push({ label: "Kubeconfig Source", labelKey: "info.fieldSource", value: ctx.sourcePath, mono: true });
   }
   if (res?.selectorError) warnings.push(res.selectorError);
   if (req.nodeKind === "secret" || req.nodeKind === "data-key" && res?.kind === "Secret") {
     warnings.push("Secret values are never exposed in tree listings.");
+    warningKeys.push("info.secretValuesHidden");
   }
   return {
     nodeId: req.nodeId,
@@ -8878,7 +9017,8 @@ function buildNodeInfoSummary(snapshot, req) {
     title: res?.key ?? res?.name ?? req.context,
     subtitle: res?.kind ? `${res.kind}${req.namespace ? ` \xB7 ${req.namespace}` : ""}` : req.nodeKind,
     fields,
-    ...warnings.length > 0 ? { warnings } : {}
+    ...warnings.length > 0 ? { warnings } : {},
+    ...warningKeys.length > 0 ? { warningKeys } : {}
   };
 }
 
@@ -9002,16 +9142,16 @@ async function listCrdInstances(deps, snapshot, contextName, activeNs, resource,
   const liveRv = liveMeta.resourceVersion ?? "";
   const expectedUid = cursor?.crdUid ?? resource?.uid;
   const expectedRv = cursor?.crdResourceVersion ?? resource?.resourceVersion;
-  if (expectedUid && liveUid && expectedUid !== liveUid) {
+  if (expectedUid && expectedUid !== liveUid) {
     throw new K8sTransportError(
       "RESOURCE_CHANGED",
-      `CRD "${crdName}" UID changed (${expectedUid} -> ${liveUid}). Refresh Custom Resources and retry.`
+      `CRD "${crdName}" UID changed (${expectedUid} -> ${liveUid || "<missing>"}). Refresh Custom Resources and retry.`
     );
   }
-  if (expectedRv && liveRv && expectedRv !== liveRv) {
+  if (expectedRv && expectedRv !== liveRv) {
     throw new K8sTransportError(
       "RESOURCE_CHANGED",
-      `CRD "${crdName}" resourceVersion changed (${expectedRv} -> ${liveRv}). Refresh Custom Resources and retry.`
+      `CRD "${crdName}" resourceVersion changed (${expectedRv} -> ${liveRv || "<missing>"}). Refresh Custom Resources and retry.`
     );
   }
   const group = crdObj.spec?.group;
@@ -9110,7 +9250,9 @@ async function listCrdInstances(deps, snapshot, contextName, activeNs, resource,
     signal
   });
   const recheckMeta = getMetadata(recheckRes.data);
-  if (liveUid && recheckMeta.uid && recheckMeta.uid !== liveUid || liveRv && recheckMeta.resourceVersion && recheckMeta.resourceVersion !== liveRv) {
+  const recheckUid = recheckMeta.uid ?? "";
+  const recheckRv = recheckMeta.resourceVersion ?? "";
+  if (liveUid && recheckUid !== liveUid || liveRv && recheckRv !== liveRv) {
     throw new K8sTransportError(
       "RESOURCE_CHANGED",
       `CRD "${crdName}" definition changed while listing instances. Refresh Custom Resources and retry.`
@@ -9201,7 +9343,7 @@ ${itemNs ? `${itemNs}/${name}` : name}`,
 import { gunzipSync } from "node:zlib";
 var MAX_HELM_INFLATED_BYTES = 2 * 1024 * 1024;
 var MAX_HELM_ENCODED_BYTES = 2 * 1024 * 1024;
-function isRecord4(value) {
+function isRecord3(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function isGzipMagic(buf) {
@@ -9231,9 +9373,9 @@ function formatRelativeTime(isoTimestamp, nowMs = Date.now()) {
   return `${diffMo}mo ago`;
 }
 function decodeHelmReleaseSecret(secretObj, maxInflatedBytes = MAX_HELM_INFLATED_BYTES) {
-  if (!isRecord4(secretObj)) return null;
-  const meta = isRecord4(secretObj.metadata) ? secretObj.metadata : void 0;
-  const labels = meta && isRecord4(meta.labels) ? meta.labels : void 0;
+  if (!isRecord3(secretObj)) return null;
+  const meta = isRecord3(secretObj.metadata) ? secretObj.metadata : void 0;
+  const labels = meta && isRecord3(meta.labels) ? meta.labels : void 0;
   const secretName = typeof meta?.name === "string" ? meta.name : "";
   const namespace = typeof meta?.namespace === "string" ? meta.namespace : "default";
   const owner = typeof labels?.owner === "string" ? labels.owner : "";
@@ -9241,7 +9383,7 @@ function decodeHelmReleaseSecret(secretObj, maxInflatedBytes = MAX_HELM_INFLATED
   if (owner !== "helm" && secretType !== "helm.sh/release.v1") {
     return null;
   }
-  const data = isRecord4(secretObj.data) ? secretObj.data : void 0;
+  const data = isRecord3(secretObj.data) ? secretObj.data : void 0;
   const encodedRelease = typeof data?.release === "string" ? data.release.trim() : "";
   if (!encodedRelease || Buffer.byteLength(encodedRelease, "utf8") > MAX_HELM_ENCODED_BYTES) {
     return null;
@@ -9276,16 +9418,16 @@ function decodeHelmReleaseSecret(secretObj, maxInflatedBytes = MAX_HELM_INFLATED
   } catch {
     return null;
   }
-  if (!isRecord4(parsed)) return null;
+  if (!isRecord3(parsed)) return null;
   const releaseName = typeof parsed.name === "string" && parsed.name.trim() || typeof labels?.name === "string" && labels.name.trim() || "";
   if (!releaseName) return null;
   const rawRevision = typeof parsed.version === "number" ? parsed.version : typeof labels?.version === "string" ? Number(labels.version) : NaN;
   if (!Number.isInteger(rawRevision) || rawRevision < 1) {
     return null;
   }
-  const info = isRecord4(parsed.info) ? parsed.info : void 0;
-  const chartObj = isRecord4(parsed.chart) ? parsed.chart : void 0;
-  const chartMeta = chartObj && isRecord4(chartObj.metadata) ? chartObj.metadata : void 0;
+  const info = isRecord3(parsed.info) ? parsed.info : void 0;
+  const chartObj = isRecord3(parsed.chart) ? parsed.chart : void 0;
+  const chartMeta = chartObj && isRecord3(chartObj.metadata) ? chartObj.metadata : void 0;
   const status = typeof info?.status === "string" && info.status.trim() || typeof labels?.status === "string" && labels.status.trim() || "unknown";
   const chartName = typeof chartMeta?.name === "string" ? chartMeta.name : void 0;
   const chartVersion = typeof chartMeta?.version === "string" ? chartMeta.version : void 0;
@@ -9337,7 +9479,7 @@ function groupHelmReleaseSecrets(secretItems, maxInflatedBytes = MAX_HELM_INFLAT
 var LABEL_PREFIX_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
 var LABEL_NAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$/;
 var LABEL_VALUE_RE = /^(?:[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?)?$/;
-function isRecord5(value) {
+function isRecord4(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function isValidLabelKey(key) {
@@ -9357,12 +9499,12 @@ function isValidLabelValue(value) {
   return value.length <= 63 && LABEL_VALUE_RE.test(value);
 }
 function buildControllerLabelSelector(rawSelector) {
-  if (!isRecord5(rawSelector)) {
+  if (!isRecord4(rawSelector)) {
     return { valid: false, reason: "Selector is missing or not an object." };
   }
   const clauses = [];
   if (rawSelector.matchLabels !== void 0) {
-    if (!isRecord5(rawSelector.matchLabels)) {
+    if (!isRecord4(rawSelector.matchLabels)) {
       return { valid: false, reason: "selector.matchLabels must be a key-value map." };
     }
     const entries = Object.entries(rawSelector.matchLabels).sort(([a], [b]) => a.localeCompare(b));
@@ -9384,7 +9526,7 @@ function buildControllerLabelSelector(rawSelector) {
       return { valid: false, reason: "selector.matchExpressions must be an array." };
     }
     for (const expr of rawSelector.matchExpressions) {
-      if (!isRecord5(expr)) {
+      if (!isRecord4(expr)) {
         return { valid: false, reason: "matchExpressions entry must be an object." };
       }
       const key = typeof expr.key === "string" ? expr.key : "";
@@ -9435,7 +9577,7 @@ function buildControllerLabelSelector(rawSelector) {
   return { valid: true, selector: clauses.join(",") };
 }
 function buildServiceLabelSelector(rawSelector) {
-  if (!isRecord5(rawSelector)) {
+  if (!isRecord4(rawSelector)) {
     return { valid: false, reason: "Service has no selector." };
   }
   const entries = Object.entries(rawSelector).sort(([a], [b]) => a.localeCompare(b));
@@ -9720,7 +9862,7 @@ Namespace: ${effectiveNs}`,
           this.crdDeps,
           snapshot,
           contextName,
-          req.cursor.namespace ?? activeNs,
+          activeNs,
           req.resource,
           req.cursor,
           true,
@@ -9946,12 +10088,12 @@ Namespace: ${effectiveNs}`,
     );
     const items = sortByName(list.items ?? [], (item) => getMetadata(item).name ?? "");
     const nodes = items.map((item) => {
-      if (!isRecord3(item)) return null;
+      if (!isRecord2(item)) return null;
       const meta = getMetadata(item);
       const name = meta.name;
       if (!name) return null;
       const itemNs = meta.namespace ?? namespace;
-      const spec = isRecord3(item.spec) ? item.spec : {};
+      const spec = isRecord2(item.spec) ? item.spec : {};
       const depStatus = deriveDeploymentStatus(item);
       const sel = buildControllerLabelSelector(spec.selector);
       return {
@@ -9999,12 +10141,12 @@ Ready: ${depStatus.ready}/${depStatus.desired}`,
     );
     const items = sortByName(list.items ?? [], (item) => getMetadata(item).name ?? "");
     const nodes = items.map((item) => {
-      if (!isRecord3(item)) return null;
+      if (!isRecord2(item)) return null;
       const meta = getMetadata(item);
       const name = meta.name;
       if (!name) return null;
       const itemNs = meta.namespace ?? namespace;
-      const spec = isRecord3(item.spec) ? item.spec : {};
+      const spec = isRecord2(item.spec) ? item.spec : {};
       const svcType = typeof spec.type === "string" ? spec.type : "ClusterIP";
       const clusterIp = typeof spec.clusterIP === "string" ? spec.clusterIP : "";
       const ports = formatServicePorts(spec);
@@ -10066,8 +10208,8 @@ Ports: ${ports}` : ""}`,
   async listPodsForOwner(snapshot, contextName, namespace, ownerKind, resource, forceRefresh, signal) {
     const ownerName = resource?.name ?? "";
     if (!ownerName) return { nodes: [], fetchedAt: this.now() };
-    let selector = resource?.selector;
-    let selectorError = resource?.selectorError;
+    let selector = forceRefresh ? void 0 : resource?.selector;
+    let selectorError = forceRefresh ? void 0 : resource?.selectorError;
     if (!selector && !selectorError) {
       const ns = encodeSeg(namespace);
       const n = encodeSeg(ownerName);
@@ -10087,7 +10229,7 @@ Ports: ${ports}` : ""}`,
           signal
         })).data
       );
-      const spec = isRecord3(obj.spec) ? obj.spec : {};
+      const spec = isRecord2(obj.spec) ? obj.spec : {};
       const built = ownerKind === "service" ? buildServiceLabelSelector(spec.selector) : buildControllerLabelSelector(spec.selector);
       if (built.valid) selector = built.selector;
       else selectorError = built.reason;
@@ -10311,7 +10453,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { readFile as readFile2, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import path2 from "node:path";
-function isRecord6(value) {
+function isRecord5(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function asNonEmptyString(value) {
@@ -10357,7 +10499,7 @@ function isMinikubeContext(contextName, clusterName, server) {
   return false;
 }
 function parseExecConfig(raw) {
-  if (!isRecord6(raw)) return void 0;
+  if (!isRecord5(raw)) return void 0;
   const command = asNonEmptyString(raw.command);
   if (!command) return void 0;
   const args = Array.isArray(raw.args) ? raw.args.filter((item) => typeof item === "string") : void 0;
@@ -10365,7 +10507,7 @@ function parseExecConfig(raw) {
   if (Array.isArray(raw.env)) {
     env = [];
     for (const entry of raw.env) {
-      if (isRecord6(entry) && typeof entry.name === "string" && typeof entry.value === "string") {
+      if (isRecord5(entry) && typeof entry.name === "string" && typeof entry.value === "string") {
         env.push({ name: entry.name, value: entry.value });
       }
     }
@@ -10515,7 +10657,7 @@ var KubeconfigLoader = class {
         });
         continue;
       }
-      if (!isRecord6(parsed)) {
+      if (!isRecord5(parsed)) {
         warnings.push({
           code: "KUBECONFIG_INVALID_ROOT",
           message: `Kubeconfig ${filePath} did not parse into an object.`,
@@ -10532,9 +10674,9 @@ var KubeconfigLoader = class {
       }
       if (Array.isArray(parsed.clusters)) {
         for (const item of parsed.clusters) {
-          if (!isRecord6(item)) continue;
+          if (!isRecord5(item)) continue;
           const name = asNonEmptyString(item.name);
-          const clusterObj = isRecord6(item.cluster) ? item.cluster : void 0;
+          const clusterObj = isRecord5(item.cluster) ? item.cluster : void 0;
           const server = clusterObj ? asNonEmptyString(clusterObj.server) : void 0;
           if (!name || !clusterObj || !server) continue;
           if (clusters.has(name)) continue;
@@ -10551,9 +10693,9 @@ var KubeconfigLoader = class {
       }
       if (Array.isArray(parsed.users)) {
         for (const item of parsed.users) {
-          if (!isRecord6(item)) continue;
+          if (!isRecord5(item)) continue;
           const name = asNonEmptyString(item.name);
-          const userObj = isRecord6(item.user) ? item.user : {};
+          const userObj = isRecord5(item.user) ? item.user : {};
           if (!name) continue;
           if (users.has(name)) continue;
           users.set(name, {
@@ -10574,9 +10716,9 @@ var KubeconfigLoader = class {
       }
       if (Array.isArray(parsed.contexts)) {
         for (const item of parsed.contexts) {
-          if (!isRecord6(item)) continue;
+          if (!isRecord5(item)) continue;
           const name = asNonEmptyString(item.name);
-          const ctxObj = isRecord6(item.context) ? item.context : void 0;
+          const ctxObj = isRecord5(item.context) ? item.context : void 0;
           if (!name || !ctxObj) continue;
           if (contexts.has(name)) continue;
           contexts.set(name, {
@@ -10806,6 +10948,10 @@ function mapErrorToResponse(err, identityEpoch) {
 async function handleBootstrap(state, input) {
   if (input?.context) {
     state.activeContextOverride = input.context;
+  }
+  if (input?.forceReload) {
+    state.coordinator.clearAll();
+    state.authResolver.clearCache();
   }
   if (input?.forceReload || input?.context || state.snapshot.existingSources.length === 0) {
     await reloadSnapshot(state);

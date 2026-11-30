@@ -356,7 +356,7 @@ export class ClustersTreeService {
           this.crdDeps,
           snapshot,
           contextName,
-          req.cursor.namespace ?? activeNs,
+          activeNs,
           req.resource,
           req.cursor,
           true,
@@ -817,8 +817,8 @@ export class ClustersTreeService {
     const ownerName = resource?.name ?? '';
     if (!ownerName) return { nodes: [], fetchedAt: this.now() };
 
-    let selector = resource?.selector;
-    let selectorError = resource?.selectorError;
+    let selector = forceRefresh ? undefined : resource?.selector;
+    let selectorError = forceRefresh ? undefined : resource?.selectorError;
 
     if (!selector && !selectorError) {
       const ns = encodeSeg(namespace);

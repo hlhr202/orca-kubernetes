@@ -10,6 +10,7 @@ import type {
   ResourceRef,
   TreeBranchResponse,
 } from '../../shared/tree-types.ts';
+import type { LocaleKey } from '../../shared/locales/en.ts';
 import type { KubeconfigSnapshot } from '../kubeconfig/loader.ts';
 
 export interface K8sMetadata {
@@ -404,46 +405,102 @@ export function buildNodeInfoSummary(
   const res = req.resource;
   const fields: NodeInfoField[] = [];
   const warnings: string[] = [];
+  const warningKeys: LocaleKey[] = [];
 
-  fields.push({ label: 'Context', value: req.context, mono: true });
-  if (ctx?.cluster) fields.push({ label: 'Cluster', value: ctx.cluster, mono: true });
-  if (cluster?.server) fields.push({ label: 'API Server', value: cluster.server, mono: true });
-  if (req.namespace ?? res?.namespace) {
-    fields.push({ label: 'Namespace', value: (req.namespace ?? res?.namespace)!, mono: true });
+  fields.push({ label: 'Context', labelKey: 'info.fieldContext', value: req.context, mono: true });
+  if (ctx?.cluster) {
+    fields.push({ label: 'Cluster', labelKey: 'info.fieldCluster', value: ctx.cluster, mono: true });
   }
-  if (res?.kind) fields.push({ label: 'Kind', value: res.kind });
-  if (res?.name) fields.push({ label: 'Name', value: res.name, mono: true });
+  if (cluster?.server) {
+    fields.push({ label: 'API Server', labelKey: 'info.fieldServer', value: cluster.server, mono: true });
+  }
+  if (req.namespace ?? res?.namespace) {
+    fields.push({
+      label: 'Namespace',
+      labelKey: 'info.fieldNamespace',
+      value: (req.namespace ?? res?.namespace)!,
+      mono: true,
+    });
+  }
+  if (res?.kind) {
+    fields.push({ label: 'Kind', labelKey: 'info.fieldKind', value: res.kind });
+  }
+  if (res?.name) {
+    fields.push({ label: 'Name', labelKey: 'info.fieldName', value: res.name, mono: true });
+  }
   if (res?.group !== undefined || res?.version) {
     const apiVer = res.group ? `${res.group}/${res.version ?? ''}` : (res.version ?? '');
-    if (apiVer) fields.push({ label: 'API Version', value: apiVer, mono: true });
+    if (apiVer) {
+      fields.push({ label: 'API Version', labelKey: 'info.fieldApiVersion', value: apiVer, mono: true });
+    }
   }
-  if (res?.uid) fields.push({ label: 'UID', value: res.uid, mono: true });
-  if (res?.resourceVersion) fields.push({ label: 'Resource Version', value: res.resourceVersion, mono: true });
+  if (res?.uid) {
+    fields.push({ label: 'UID', labelKey: 'info.fieldUid', value: res.uid, mono: true });
+  }
+  if (res?.resourceVersion) {
+    fields.push({
+      label: 'Resource Version',
+      labelKey: 'info.fieldResourceVersion',
+      value: res.resourceVersion,
+      mono: true,
+    });
+  }
   if (res?.namespaced !== undefined) {
-    fields.push({ label: 'Scope', value: res.namespaced ? 'Namespaced' : 'Cluster' });
+    fields.push({
+      label: 'Scope',
+      labelKey: 'info.fieldScope',
+      value: res.namespaced ? 'Namespaced' : 'Cluster',
+    });
   }
   if (res?.status ?? res?.podStatus) {
-    fields.push({ label: 'Status', value: (res.status ?? res.podStatus)! });
+    fields.push({ label: 'Status', labelKey: 'info.fieldStatus', value: (res.status ?? res.podStatus)! });
   }
-  if (res?.podReady) fields.push({ label: 'Ready', value: res.podReady, mono: true });
-  if (res?.podIp) fields.push({ label: 'Pod IP', value: res.podIp, mono: true });
-  if (res?.nodeName) fields.push({ label: 'Node', value: res.nodeName, mono: true });
-  if (res?.replicas) fields.push({ label: 'Replicas', value: res.replicas, mono: true });
-  if (res?.serviceType) fields.push({ label: 'Service Type', value: res.serviceType });
-  if (res?.clusterIp) fields.push({ label: 'Cluster IP', value: res.clusterIp, mono: true });
-  if (res?.ports) fields.push({ label: 'Ports', value: res.ports, mono: true });
-  if (res?.key) fields.push({ label: 'Key', value: res.key, mono: true });
-  if (res?.chart) fields.push({ label: 'Chart', value: res.chart, mono: true });
-  if (res?.appVersion) fields.push({ label: 'App Version', value: res.appVersion, mono: true });
-  if (res?.revision !== undefined) fields.push({ label: 'Revision', value: String(res.revision), mono: true });
-  if (res?.updated) fields.push({ label: 'Updated', value: res.updated, mono: true });
-  if (res?.creationTimestamp) fields.push({ label: 'Created', value: res.creationTimestamp, mono: true });
+  if (res?.podReady) {
+    fields.push({ label: 'Ready', labelKey: 'info.fieldReady', value: res.podReady, mono: true });
+  }
+  if (res?.podIp) {
+    fields.push({ label: 'Pod IP', labelKey: 'info.fieldPodIp', value: res.podIp, mono: true });
+  }
+  if (res?.nodeName) {
+    fields.push({ label: 'Node', labelKey: 'info.fieldNode', value: res.nodeName, mono: true });
+  }
+  if (res?.replicas) {
+    fields.push({ label: 'Replicas', labelKey: 'info.fieldReplicas', value: res.replicas, mono: true });
+  }
+  if (res?.serviceType) {
+    fields.push({ label: 'Type', labelKey: 'info.fieldServiceType', value: res.serviceType });
+  }
+  if (res?.clusterIp) {
+    fields.push({ label: 'Cluster IP', labelKey: 'info.fieldClusterIp', value: res.clusterIp, mono: true });
+  }
+  if (res?.ports) {
+    fields.push({ label: 'Ports', labelKey: 'info.fieldPorts', value: res.ports, mono: true });
+  }
+  if (res?.key) {
+    fields.push({ label: 'Key', labelKey: 'info.fieldKey', value: res.key, mono: true });
+  }
+  if (res?.chart) {
+    fields.push({ label: 'Chart', labelKey: 'info.fieldChart', value: res.chart, mono: true });
+  }
+  if (res?.appVersion) {
+    fields.push({ label: 'App Version', labelKey: 'info.fieldAppVersion', value: res.appVersion, mono: true });
+  }
+  if (res?.revision !== undefined) {
+    fields.push({ label: 'Revision', labelKey: 'info.fieldRevision', value: String(res.revision), mono: true });
+  }
+  if (res?.updated) {
+    fields.push({ label: 'Updated', labelKey: 'info.fieldUpdated', value: res.updated, mono: true });
+  }
+  if (res?.creationTimestamp) {
+    fields.push({ label: 'Created', labelKey: 'info.fieldCreated', value: res.creationTimestamp, mono: true });
+  }
   if (req.nodeKind === 'context' && ctx?.sourcePath) {
-    fields.push({ label: 'Kubeconfig Source', value: ctx.sourcePath, mono: true });
+    fields.push({ label: 'Kubeconfig Source', labelKey: 'info.fieldSource', value: ctx.sourcePath, mono: true });
   }
   if (res?.selectorError) warnings.push(res.selectorError);
   if (req.nodeKind === 'secret' || (req.nodeKind === 'data-key' && res?.kind === 'Secret')) {
     warnings.push('Secret values are never exposed in tree listings.');
+    warningKeys.push('info.secretValuesHidden');
   }
 
   return {
@@ -455,5 +512,6 @@ export function buildNodeInfoSummary(
       : req.nodeKind,
     fields,
     ...(warnings.length > 0 ? { warnings } : {}),
+    ...(warningKeys.length > 0 ? { warningKeys } : {}),
   };
 }

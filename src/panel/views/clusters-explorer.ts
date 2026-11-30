@@ -229,6 +229,13 @@ export class ClustersExplorer {
     this.onSettingsSynced?.(payload.settings);
     this.onBootstrapSynced?.(payload);
 
+    if (forceReload) {
+      // Clear stale expanded & loaded state before mounting fresh root DTOs so
+      // previously expanded groups never render aria-expanded="true" with zero children.
+      this.loadedNodeIds.clear();
+      this.tree.collapseAll();
+    }
+
     this.renderWarnings(payload.kubeconfigWarnings, payload.warnings);
     this.rootDtos = this.deriveRootDtos(payload);
     this.syncTreeFromDtos();
@@ -343,6 +350,7 @@ export class ClustersExplorer {
     }
 
     this.loadedNodeIds.clear();
+    this.tree.collapseAll();
     if (res.response.identityEpoch) {
       this.bridge.resetBoundary(res.response.identityEpoch);
     }
@@ -479,6 +487,19 @@ export class ClustersExplorer {
     );
   }
 
+  private purgeDescendants(parent: ExplorerNodeDto): void {
+    const walk = (children?: ExplorerNodeDto[]): void => {
+      if (!children) return;
+      for (const child of children) {
+        this.loadedNodeIds.delete(child.id);
+        this.tree.setExpanded(child.id, false, false);
+        child.expanded = false;
+        walk(child.children);
+      }
+    };
+    walk(parent.children);
+  }
+
   private async loadBranch(dto: ExplorerNodeDto, forceRefresh: boolean): Promise<void> {
     const locale = this.getLocale();
     dto.state = 'loading';
@@ -507,6 +528,7 @@ export class ClustersExplorer {
     }
 
     if (!result.response.ok) {
+      this.purgeDescendants(dto);
       dto.state = 'failed';
       dto.stateMessage = result.response.error.message;
       dto.children = [];
@@ -519,6 +541,7 @@ export class ClustersExplorer {
     }
 
     const branch = result.response.data;
+    this.purgeDescendants(dto);
     dto.children = branch.nodes;
     dto.expanded = true;
     this.loadedNodeIds.add(dto.id);
@@ -694,7 +717,11 @@ export class ClustersExplorer {
             'dl',
             { className: 'k8s-info-grid' },
             ...info.fields.flatMap((field) => [
-              h('dt', { className: 'k8s-info-key' }, field.label),
+              h(
+                'dt',
+                { className: 'k8s-info-key' },
+                field.labelKey ? t(locale, field.labelKey) : field.label
+              ),
               h(
                 'dd',
                 { className: field.mono ? 'k8s-info-val k8s-mono' : 'k8s-info-val' },
@@ -703,13 +730,21 @@ export class ClustersExplorer {
             ])
           );
 
+          const hasHiddenSecretKey = Boolean(info.warningKeys?.includes('info.secretValuesHidden'));
+          const renderedWarnings: string[] = [
+            ...(info.warningKeys ?? []).map((key) => t(locale, key)),
+            ...(info.warnings ?? []).filter(
+              (w) => !(hasHiddenSecretKey && w === 'Secret values are never exposed in tree listings.')
+            ),
+          ];
+
           const warningsBlock =
-            info.warnings && info.warnings.length > 0
+            renderedWarnings.length > 0
               ? h(
                   'div',
                   { className: 'k8s-info-warnings' },
                   h('div', { className: 'k8s-info-warnings-title' }, t(locale, 'info.warningsTitle')),
-                  ...info.warnings.map((w) => h('p', { className: 'k8s-info-warning-item' }, w))
+                  ...renderedWarnings.map((w) => h('p', { className: 'k8s-info-warning-item' }, w))
                 )
               : null;
 

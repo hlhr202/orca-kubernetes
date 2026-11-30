@@ -321,6 +321,20 @@ users:
       (err: unknown) => err instanceof KubeAuthError && err.code === 'UNAUTHORIZED'
     );
 
+    // 8. Single-flight ExecCredential abort isolation: cancelling caller A must NOT abort caller B
+    authResolver.clearCache();
+    const acA = new AbortController();
+    const acB = new AbortController();
+    const pA = authResolver.resolveAuth(snapshot, 'ctx-exec', acA.signal);
+    const pB = authResolver.resolveAuth(snapshot, 'ctx-exec', acB.signal);
+    acA.abort();
+    await assert.rejects(
+      () => pA,
+      (err: unknown) => err instanceof KubeAuthError && err.code === 'CANCELLED'
+    );
+    const resolvedB = await pB;
+    assert.equal(resolvedB.headers.Authorization, 'Bearer exec-token-live-001');
+
     transport.close();
   });
 
@@ -394,8 +408,28 @@ users:
       (err: unknown) => err instanceof K8sTransportError && err.code === 'TOO_LARGE'
     );
 
-    // Clean up file modification
-    await writeFile(driftKcPath, '', 'utf8');
+    // Gzip response decompression + gzip inflated budget overflow teardown
+    server.reset();
+    server.faults = { gzipPath: '/api/v1/gzip-ok', gzipOversizedPath: '/api/v1/gzip-bomb' };
+    const gzRes = await transport.requestJson<{ items: Array<{ metadata: { name: string } }> }>(
+      snap,
+      'ctx-plain',
+      { path: '/api/v1/gzip-ok' }
+    );
+    assert.equal(gzRes.statusCode, 200);
+    assert.equal(gzRes.data.items[0]?.metadata.name, 'gzipped-ns');
+
+    await assert.rejects(
+      () => transport.requestJson(snap, 'ctx-plain', { path: '/api/v1/gzip-bomb' }),
+      (err: unknown) => err instanceof K8sTransportError && err.code === 'TOO_LARGE'
+    );
+
+    // Clean up file modification & verify static-token auth also catches source drift unconditionally
+    await writeFile(driftKcPath, '# changed after snapshot\n', 'utf8');
+    await assert.rejects(
+      () => authResolver.resolveAuth(snap, 'ctx-plain'),
+      (err: unknown) => err instanceof KubeAuthError && err.code === 'EXPIRED'
+    );
     transport.close();
   });
 
@@ -446,16 +480,33 @@ users:
     const safeErr = redactErrorMessage(new Error('Failed with my-runtime-secret-token'), ['my-runtime-secret-token']);
     assert.equal(safeErr.includes('my-runtime-secret-token'), false);
 
-    // Layer 3: Redacted structured worker logger
+    // Layer 3: Redacted structured worker logger (including nested Secret/ExecCredential under non-sensitive wrapper keys)
     const logLines: string[] = [];
     const logger = createWorkerLogger((line) => logLines.push(line));
+    const execCredObj = {
+      apiVersion: 'client.authentication.k8s.io/v1',
+      kind: 'ExecCredential',
+      status: {
+        token: 'exec-nested-secret-tok',
+        clientKeyData: '-----BEGIN PRIVATE KEY-----\nnestedKeyData\n-----END PRIVATE KEY-----',
+      },
+    };
     logger.error('Request failed with Bearer secret-log-token-123', {
-      secret: secretObj,
+      resource: secretObj,
+      body: execCredObj,
       headers: { authorization: 'Bearer nested-token-456' },
     });
     assert.equal(logLines.length, 1);
     assert.equal(logLines[0]!.includes('secret-log-token-123'), false);
     assert.equal(logLines[0]!.includes('nested-token-456'), false);
     assert.equal(logLines[0]!.includes('c3VwZXItc2VjcmV0'), false);
+    assert.equal(logLines[0]!.includes('YWRtaW4='), false);
+    assert.equal(logLines[0]!.includes('plaintext-secret-999'), false);
+    assert.equal(logLines[0]!.includes('exec-nested-secret-tok'), false);
+    assert.equal(logLines[0]!.includes('nestedKeyData'), false);
+    // Preserves Secret metadata & key names under non-sensitive wrapper key `resource`
+    assert.ok(logLines[0]!.includes('"name":"prod-secret"'));
+    assert.ok(logLines[0]!.includes('"dbPass":"[REDACTED]"'));
+    assert.ok(logLines[0]!.includes('"user":"[REDACTED]"'));
   });
 });
